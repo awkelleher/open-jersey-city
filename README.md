@@ -4,6 +4,9 @@
 
 **Try it: [citizenlee.github.io/openbrookline](https://citizenlee.github.io/openbrookline/)**
 
+![Coolidge Corner in Open Brookline — cycling past the S.S. Pierce Building and Coolidge Corner Theatre in day, night, rain, and snow](screenshots/coolidge-corner-hero.png)
+*Street-level cycling past the S.S. Pierce Building (Beacon St & Harvard St) and Coolidge Corner Theatre (Harvard St) in day, night, rain, and snow.*
+
 Open Brookline is an open, contributable 3D model and civic digital twin of the Town of Brookline. It runs in a browser. You can orbit the whole town, walk Beacon Street at eye level, and click any building, parcel, street tree, street or MBTA stop to see the public record behind it: which dataset it came from, when that dataset was captured, and whether a value is **measured**, **estimated** or **community-verified**.
 
 It is inspired by [Open Cambridge](https://github.com/burhanazeem/open-cambridge). Everything here is built from real public data: Town of Brookline GIS, MassGIS (including the 2025 aerial imagery), OpenStreetMap, the MBTA, MassDOT traffic volumes and USGS elevation. Values we derive are labelled as derived. Details that are illustrative are labelled as illustrative: tree crown shapes, and in the realistic look the wall materials, colours, windows, doors and porches, which are drawn by documented rules from the assessor's building style, year built, storeys and use, because no open dataset records what Brookline's walls look like.
@@ -12,7 +15,6 @@ Version 0.2 adds a realistic look (procedural facades and roofs, aerial-imagery 
 
 Version 0.3 adds **construction signs**: large hovering signs over the town's major building projects, from public Brookline records checked on 26 December 2026, each with a plain-English card, status, caveat and source links (see [Construction signs](#construction-signs)). It also fixes the v0.2 review findings: bike lanes drawn on the correct side, no driving off the road network, a jet pack that falls when it walks off a roof, traffic that follows the clock in place, better MassDOT matching on divided Beacon Street, sharper facade detail at street distance, cars with wheels and glass, and working deep links.
 
-![Coolidge Corner in 3D](screenshots/01-coolidge-corner-3d.png)
 
 | | |
 |---|---|

@@ -1,0 +1,474 @@
+{
+  "date": "2026-12-28T03:54:58.370Z",
+  "version": "0.2",
+  "viewport": "1600x1000",
+  "gl": {
+    "webgl2": true,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)"
+  },
+  "screenshots": [
+    {
+      "name": "07-facades-coolidge-beacon.png",
+      "mean": 91.5,
+      "sd": 58,
+      "colours": 401,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 626,
+      "triangles": 15652447
+    },
+    {
+      "name": "08-facades-triple-deckers.png",
+      "mean": 108.8,
+      "sd": 44,
+      "colours": 152,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 110,
+      "triangles": 7687046
+    },
+    {
+      "name": "09-bike-lane-beacon.png",
+      "mean": 84.6,
+      "sd": 58.9,
+      "colours": 355,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 554,
+      "triangles": 8979941,
+      "hud": {
+        "kind": "bike",
+        "speedKmh": 22.621239167601896,
+        "grip": 1,
+        "gripLabel": "Dry: full grip",
+        "sliding": false,
+        "firstPerson": false,
+        "street": "Beacon Street",
+        "bikeLane": "In buffered bike lane (right side)",
+        "lateral": -1.17,
+        "lane": {
+          "centre": -1.05,
+          "half": 1.05,
+          "side": -1
+        },
+        "inLane": true
+      }
+    },
+    {
+      "name": "10-jetpack-air.png",
+      "mean": 123.9,
+      "sd": 61.3,
+      "colours": 417,
+      "ok": true,
+      "fps": 59.996129281981304,
+      "calls": 295,
+      "triangles": 10574629,
+      "hud": {
+        "kind": "jet",
+        "speedKmh": 46.74154174536266,
+        "grip": 1,
+        "gripLabel": "",
+        "sliding": false,
+        "firstPerson": false,
+        "altitude": 62.96682796379043,
+        "landed": false,
+        "falling": false,
+        "street": "Beacon Street"
+      }
+    },
+    {
+      "name": "11-driving-traffic.png",
+      "mean": 123.7,
+      "sd": 65.3,
+      "colours": 253,
+      "ok": true,
+      "fps": 60.007742934571525,
+      "calls": 367,
+      "triangles": 8229380,
+      "hud": {
+        "kind": "drive",
+        "speedKmh": 49.068480231471455,
+        "grip": 1,
+        "gripLabel": "Dry: full grip",
+        "sliding": false,
+        "firstPerson": true,
+        "wrongWayMetres": 0,
+        "street": "Beacon Street",
+        "lateral": 0.22,
+        "lane": null,
+        "inLane": false
+      }
+    },
+    {
+      "name": "12-weather-rain-drive.png",
+      "mean": 83.3,
+      "sd": 51.9,
+      "colours": 206,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 357,
+      "triangles": 8194338,
+      "hud": {
+        "kind": "drive",
+        "speedKmh": 39.110945470950135,
+        "grip": 0.68,
+        "gripLabel": "Wet: longer braking, wider turns",
+        "sliding": false,
+        "firstPerson": true,
+        "wrongWayMetres": 0,
+        "street": "Beacon Street",
+        "lateral": 0,
+        "lane": null,
+        "inLane": false
+      }
+    },
+    {
+      "name": "13-weather-snow-bike.png",
+      "mean": 145.5,
+      "sd": 46.8,
+      "colours": 285,
+      "ok": true,
+      "fps": 60.007742934571525,
+      "calls": 282,
+      "triangles": 8592084,
+      "hud": {
+        "kind": "bike",
+        "speedKmh": 17.39540990710788,
+        "grip": 0.45,
+        "gripLabel": "Snow: slippery, brake early",
+        "sliding": false,
+        "firstPerson": false,
+        "street": "Winchester Street",
+        "bikeLane": "In bike lane (right side)",
+        "lateral": -4.2,
+        "lane": {
+          "centre": -4.2,
+          "half": 0.75,
+          "side": -1
+        },
+        "inLane": true
+      }
+    },
+    {
+      "name": "14-weather-fog-walk.png",
+      "mean": 90.1,
+      "sd": 62.5,
+      "colours": 264,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 1132,
+      "triangles": 13070958
+    },
+    {
+      "name": "15-weather-overcast-atlas.png",
+      "mean": 84.8,
+      "sd": 45.4,
+      "colours": 327,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 361,
+      "triangles": 13369524
+    },
+    {
+      "name": "16-realistic-overview.png",
+      "mean": 200,
+      "sd": 29.5,
+      "colours": 204,
+      "ok": true,
+      "fps": 59.99612928198214,
+      "calls": 659,
+      "triangles": 12822288
+    },
+    {
+      "name": "17-thematic-use.png",
+      "mean": 188.9,
+      "sd": 47.3,
+      "colours": 327,
+      "ok": true,
+      "fps": 60.007742934571525,
+      "calls": 293,
+      "triangles": 13434021
+    },
+    {
+      "name": "18-xray.png",
+      "mean": 205.2,
+      "sd": 38.8,
+      "colours": 411,
+      "ok": true,
+      "fps": 60.007742934573216,
+      "calls": 279,
+      "triangles": 13099729
+    },
+    {
+      "name": "19-night-lit-windows.png",
+      "mean": 29.6,
+      "sd": 52.6,
+      "colours": 258,
+      "ok": true,
+      "fps": 59.99612928198214,
+      "calls": 1409,
+      "triangles": 14685024
+    }
+  ],
+  "huds": {
+    "bike": {
+      "kind": "bike",
+      "speedKmh": 22.621239167601896,
+      "grip": 1,
+      "gripLabel": "Dry: full grip",
+      "sliding": false,
+      "firstPerson": false,
+      "street": "Beacon Street",
+      "bikeLane": "In buffered bike lane (right side)",
+      "lateral": -1.17,
+      "lane": {
+        "centre": -1.05,
+        "half": 1.05,
+        "side": -1
+      },
+      "inLane": true
+    },
+    "jet": {
+      "kind": "jet",
+      "speedKmh": 46.74154174536266,
+      "grip": 1,
+      "gripLabel": "",
+      "sliding": false,
+      "firstPerson": false,
+      "altitude": 62.96682796379043,
+      "landed": false,
+      "falling": false,
+      "street": "Beacon Street"
+    },
+    "drive": {
+      "kind": "drive",
+      "speedKmh": 49.068480231471455,
+      "grip": 1,
+      "gripLabel": "Dry: full grip",
+      "sliding": false,
+      "firstPerson": true,
+      "wrongWayMetres": 0,
+      "street": "Beacon Street",
+      "lateral": 0.22,
+      "lane": null,
+      "inLane": false
+    },
+    "rain": {
+      "kind": "drive",
+      "speedKmh": 39.110945470950135,
+      "grip": 0.68,
+      "gripLabel": "Wet: longer braking, wider turns",
+      "sliding": false,
+      "firstPerson": true,
+      "wrongWayMetres": 0,
+      "street": "Beacon Street",
+      "lateral": 0,
+      "lane": null,
+      "inLane": false
+    },
+    "snow": {
+      "kind": "bike",
+      "speedKmh": 17.39540990710788,
+      "grip": 0.45,
+      "gripLabel": "Snow: slippery, brake early",
+      "sliding": false,
+      "firstPerson": false,
+      "street": "Winchester Street",
+      "bikeLane": "In bike lane (right side)",
+      "lateral": -4.2,
+      "lane": {
+        "centre": -4.2,
+        "half": 0.75,
+        "side": -1
+      },
+      "inLane": true
+    }
+  },
+  "traffic": {
+    "shown": 185,
+    "alive": 185,
+    "expected": 185,
+    "cap": 800,
+    "factor": 2.0233794672000003,
+    "basis": "MassDOT 2024 AADT matched to 1,151 OSM street ways (mostly grown or modeled by MassDOT). Only 5 of 1,988 MassDOT source segments are actual counts; 5 OSM ways take their volume from one of those. Road-class defaults on 1,242 ways (estimated). Hour, weekday and month profiles: estimated."
+  },
+  "smoke": {
+    "modeSwitching": {
+      "ok": true,
+      "log": [
+        {
+          "asked": "walk",
+          "now": "walk",
+          "button": "walk",
+          "hash": "#mode=walk&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "bike",
+          "now": "bike",
+          "button": "bike",
+          "hash": "#mode=bike&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "drive",
+          "now": "drive",
+          "button": "drive",
+          "hash": "#mode=drive&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "jet",
+          "now": "jet",
+          "button": "jet",
+          "hash": "#mode=jet&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "xray",
+          "now": "xray",
+          "button": "xray",
+          "hash": "#mode=xray&view=1667%2C1979%2C320%2C71%2C38&time=900&month=5&day=15&dow=3&look=provenance"
+        },
+        {
+          "asked": "atlas",
+          "now": "atlas",
+          "button": "atlas",
+          "hash": "#view=1667%2C1979%2C320%2C71%2C38&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "bike",
+          "now": "bike",
+          "button": "bike",
+          "hash": "#mode=bike&time=900&month=5&day=15&dow=3"
+        },
+        {
+          "asked": "atlas",
+          "now": "atlas",
+          "button": "atlas",
+          "hash": "#view=1724%2C1998%2C320%2C71%2C38&time=900&month=5&day=15&dow=3"
+        }
+      ]
+    },
+    "weatherSwitching": {
+      "ok": true,
+      "gripOrdering": true,
+      "log": [
+        {
+          "weather": "clear",
+          "now": "clear",
+          "button": "clear",
+          "grip": 1
+        },
+        {
+          "weather": "overcast",
+          "now": "overcast",
+          "button": "overcast",
+          "grip": 1
+        },
+        {
+          "weather": "fog",
+          "now": "fog",
+          "button": "fog",
+          "grip": 0.9
+        },
+        {
+          "weather": "rain",
+          "now": "rain",
+          "button": "rain",
+          "grip": 0.68
+        },
+        {
+          "weather": "snow",
+          "now": "snow",
+          "button": "snow",
+          "grip": 0.45
+        },
+        {
+          "weather": "clear",
+          "now": "clear",
+          "button": "clear",
+          "grip": 1
+        }
+      ]
+    },
+    "slipperyBraking": {
+      "ok": true,
+      "startSpeeds": {
+        "drive": "13.4 m/s (30 mph)",
+        "bike": "6 m/s (13 mph)"
+      },
+      "results": {
+        "drive-clear": {
+          "kind": "drive",
+          "weather": "clear",
+          "v0": 13.4,
+          "distance": 11.47,
+          "seconds": 1.78,
+          "decel": 7.8
+        },
+        "drive-rain": {
+          "kind": "drive",
+          "weather": "rain",
+          "v0": 13.4,
+          "distance": 16.88,
+          "seconds": 2.58,
+          "decel": 5.304
+        },
+        "drive-snow": {
+          "kind": "drive",
+          "weather": "snow",
+          "v0": 13.4,
+          "distance": 25.53,
+          "seconds": 3.85,
+          "decel": 3.51
+        },
+        "bike-clear": {
+          "kind": "bike",
+          "weather": "clear",
+          "v0": 6,
+          "distance": 3.45,
+          "seconds": 1.22,
+          "decel": 5.2
+        },
+        "bike-rain": {
+          "kind": "bike",
+          "weather": "rain",
+          "v0": 6,
+          "distance": 5.07,
+          "seconds": 1.74,
+          "decel": 3.5360000000000005
+        },
+        "bike-snow": {
+          "kind": "bike",
+          "weather": "snow",
+          "v0": 6,
+          "distance": 7.67,
+          "seconds": 2.57,
+          "decel": 2.3400000000000003
+        }
+      }
+    },
+    "realisticPick": {
+      "kind": "Sidewalk",
+      "facadeSection": false,
+      "badges": [
+        "Centreline: OpenStreetMap",
+        "Width: estimated"
+      ]
+    },
+    "search": {
+      "winchester st": [
+        "Winchester Street",
+        "5 Winchester Street",
+        "1 Winchester Street",
+        "14 Winchester Street",
+        "26 Winchester Street"
+      ]
+    },
+    "deepLink": {
+      "mode": "bike",
+      "weather": "snow",
+      "hash": "#mode=bike&weather=snow&time=720&month=1&day=15"
+    }
+  },
+  "problems": [
+    "realistic pick did not open a building with facade provenance: {\"kind\":\"Sidewalk\",\"facadeSection\":false,\"badges\":[\"Centreline: OpenStreetMap\",\"Width: estimated\"]}"
+  ]
+}

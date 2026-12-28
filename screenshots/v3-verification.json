@@ -1,0 +1,412 @@
+{
+  "date": "2026-12-28T03:54:58.369Z",
+  "version": "0.3",
+  "viewport": "1600x1000",
+  "gl": {
+    "webgl2": true,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)"
+  },
+  "screenshots": [
+    {
+      "name": "06-shadow-study-winter.png",
+      "mean": 138.3,
+      "sd": 29.4,
+      "colours": 274,
+      "ok": true,
+      "fps": 59.99612928198172,
+      "calls": 284,
+      "triangles": 13415983
+    },
+    {
+      "name": "07-facades-coolidge-beacon.png",
+      "mean": 91.5,
+      "sd": 58,
+      "colours": 401,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 626,
+      "triangles": 15652447
+    },
+    {
+      "name": "08-facades-triple-deckers.png",
+      "mean": 108.8,
+      "sd": 44,
+      "colours": 152,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 110,
+      "triangles": 7687046
+    },
+    {
+      "name": "09-bike-lane-beacon.png",
+      "mean": 84.6,
+      "sd": 58.9,
+      "colours": 355,
+      "ok": true,
+      "fps": 60.00774293457237,
+      "calls": 554,
+      "triangles": 8979941,
+      "hud": {
+        "kind": "bike",
+        "speedKmh": 22.621239167601896,
+        "grip": 1,
+        "gripLabel": "Dry: full grip",
+        "sliding": false,
+        "firstPerson": false,
+        "street": "Beacon Street",
+        "bikeLane": "In buffered bike lane (right side)",
+        "lateral": -1.17,
+        "lane": {
+          "centre": -1.05,
+          "half": 1.05,
+          "side": -1
+        },
+        "inLane": true
+      }
+    },
+    {
+      "name": "20-driving-rush-hour.png",
+      "mean": 105.5,
+      "sd": 66.2,
+      "colours": 378,
+      "ok": true,
+      "fps": 60.007742934571525,
+      "calls": 1367,
+      "triangles": 13868964
+    },
+    {
+      "name": "21-driving-night.png",
+      "mean": 24,
+      "sd": 31.5,
+      "colours": 283,
+      "ok": true,
+      "fps": 59.99612928198214,
+      "calls": 1363,
+      "triangles": 12313856
+    },
+    {
+      "name": "22-construction-los-amigos-sign.png",
+      "mean": 138.4,
+      "sd": 56.1,
+      "colours": 390,
+      "ok": true,
+      "fps": 60.007742934571525,
+      "calls": 725,
+      "triangles": 15230978
+    },
+    {
+      "name": "23-construction-overview.png",
+      "mean": 191.1,
+      "sd": 30.8,
+      "colours": 220,
+      "ok": true,
+      "fps": 59.99612928198046,
+      "calls": 715,
+      "triangles": 12916671
+    },
+    {
+      "name": "24-construction-sign-card.png",
+      "mean": 132.7,
+      "sd": 67,
+      "colours": 331,
+      "ok": true,
+      "fps": 60.007742934573216,
+      "calls": 265,
+      "triangles": 13364223
+    }
+  ],
+  "busy": {
+    "shown": 322,
+    "alive": 322,
+    "expected": 322,
+    "cap": 800,
+    "factor": 2.0869340352000005,
+    "hud": {
+      "kind": "drive",
+      "speedKmh": 0,
+      "grip": 1,
+      "gripLabel": "Dry: full grip",
+      "sliding": false,
+      "firstPerson": true,
+      "wrongWayMetres": 0,
+      "street": "Beacon Street",
+      "lateral": 0,
+      "lane": null,
+      "inLane": false
+    }
+  },
+  "night": {
+    "shown": 78,
+    "alive": 78,
+    "expected": 78,
+    "cap": 800,
+    "factor": 0.5083899407999999,
+    "hud": {
+      "kind": "drive",
+      "speedKmh": 0,
+      "grip": 1,
+      "gripLabel": "Dry: full grip",
+      "sliding": false,
+      "firstPerson": true,
+      "wrongWayMetres": 0,
+      "street": "Beacon Street",
+      "lateral": 0,
+      "lane": null,
+      "inLane": false
+    }
+  },
+  "winterSun": {
+    "season": "winter",
+    "month": 12,
+    "day": 21,
+    "minutes": 900,
+    "elevation": 10.030338144747391
+  },
+  "bike": {
+    "lane": {
+      "centre": -1.05,
+      "half": 1.05,
+      "side": -1
+    },
+    "lateral": -1.13,
+    "inLane": true,
+    "text": "In buffered bike lane (right side)"
+  },
+  "jet": {
+    "onRoof": {
+      "z": 68.35000000000001,
+      "top": 68.35000000000001
+    },
+    "samples": [
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 35.39,
+        "landed": false,
+        "falling": true
+      },
+      {
+        "gap": 32.49,
+        "landed": false,
+        "falling": true
+      },
+      {
+        "gap": 26.71,
+        "landed": false,
+        "falling": true
+      },
+      {
+        "gap": 18.63,
+        "landed": false,
+        "falling": true
+      },
+      {
+        "gap": 7.7,
+        "landed": false,
+        "falling": true
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      },
+      {
+        "gap": 0,
+        "landed": true,
+        "falling": false
+      }
+    ],
+    "standOnAir": 0,
+    "fell": true
+  },
+  "driveNoRoad": {
+    "mode": "atlas",
+    "toast": "No street within 250 m of the view centre: move closer to a street to drive."
+  },
+  "driveLost": {
+    "offRoadPoint": [
+      806.5,
+      1627.3
+    ],
+    "after": [
+      799.5,
+      1707
+    ],
+    "onRoad": true
+  },
+  "wrongWay": {
+    "moved": 12.1,
+    "warning": "One-way street: turn around (0 m left)"
+  },
+  "reverse": {
+    "moved": 9.4
+  },
+  "traffic": [
+    {
+      "label": "Fri Oct 02:00",
+      "shown": 11,
+      "alive": 11,
+      "expected": 11,
+      "cap": 800,
+      "factor": 0.108710784
+    },
+    {
+      "label": "Fri Oct 17:15",
+      "shown": 200,
+      "alive": 200,
+      "expected": 200,
+      "cap": 800,
+      "factor": 2.0233794672000003
+    },
+    {
+      "label": "Sun Oct 17:15",
+      "shown": 131,
+      "alive": 131,
+      "expected": 131,
+      "cap": 800,
+      "factor": 1.3218228348
+    },
+    {
+      "label": "Sun Jan 17:15",
+      "shown": 114,
+      "alive": 114,
+      "expected": 114,
+      "cap": 800,
+      "factor": 1.1548423224000002
+    },
+    {
+      "label": "Sun Jun 17:15",
+      "shown": 133,
+      "alive": 133,
+      "expected": 133,
+      "cap": 800,
+      "factor": 1.3473160428000002
+    },
+    {
+      "label": "Fri Oct 02:00 again",
+      "shown": 11,
+      "alive": 11,
+      "expected": 11,
+      "cap": 800,
+      "factor": 0.108710784
+    }
+  ],
+  "parksToggle": {
+    "changedSamples": 80886
+  },
+  "panels": {
+    "sidebarBottom": 0,
+    "sun": 0,
+    "tour": 0
+  },
+  "signsByMode": {
+    "atlas": [
+      "cons-waldo-durgin",
+      "cons-71-green-street"
+    ],
+    "walk": [
+      "cons-waldo-durgin",
+      "cons-71-green-street"
+    ],
+    "bike": [
+      "cons-waldo-durgin",
+      "cons-71-green-street"
+    ],
+    "drive": [
+      "cons-waldo-durgin",
+      "cons-71-green-street"
+    ],
+    "jet": [
+      "cons-waldo-durgin",
+      "cons-71-green-street"
+    ]
+  },
+  "keyboard": {
+    "focused": true,
+    "openedTitle": "Waldo–Durgin / The Coolidge",
+    "hasSource": true,
+    "notUnderConstruction": true,
+    "closed": {
+      "hidden": true,
+      "focusBack": true
+    }
+  },
+  "clutter": {
+    "far": 0,
+    "near": 5
+  },
+  "deepLink": {
+    "hash": "#weather=rain&view=1600%2C1990%2C700%2C30%2C40&time=1020&month=1&day=10&dow=4&look=map&quality=medium&layers=permits",
+    "sun": {
+      "season": null,
+      "month": 1,
+      "day": 10,
+      "minutes": 1020,
+      "elevation": -2
+    },
+    "weather": "rain",
+    "quality": "medium",
+    "look": "use",
+    "layers": {
+      "parking": true,
+      "objects": true,
+      "buildings": true,
+      "parcels": false,
+      "streets": true,
+      "bike": true,
+      "trees": true,
+      "parks": true,
+      "transit": true,
+      "landmarks": true,
+      "construction": true,
+      "planning": false,
+      "permits": true
+    }
+  },
+  "problems": [
+    "realistic pick did not open a building with facade provenance: {\"kind\":\"Sidewalk\",\"facadeSection\":false,\"badges\":[\"Centreline: OpenStreetMap\",\"Width: estimated\"]}"
+  ]
+}

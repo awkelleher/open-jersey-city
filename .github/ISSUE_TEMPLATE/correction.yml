@@ -1,0 +1,41 @@
+name: Correction
+description: Point out something wrong or missing in Open Brookline (with a date and source)
+title: "Correction: "
+labels: ["correction"]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Feature id or address
+      description: Shown at the bottom of the inspector (e.g. bldg-2eb31757), or the street address.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What should it be?
+  - type: input
+    id: date
+    attributes:
+      label: Date observed (YYYY-MM-DD)
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      description: Site visit, your own photo (attach it), permit, assessor card, historic atlas, article link…
+    validations:
+      required: true
+  - type: textarea
+    id: json
+    attributes:
+      label: Correction JSON (optional)
+      description: Paste the JSON from "Suggest a correction" in the viewer.
+      render: json

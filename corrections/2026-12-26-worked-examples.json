@@ -1,0 +1,33 @@
+{
+  "$schema": "./schema.json",
+  "about": "Worked examples of the correction format. Each one adds information from a cited public document (method: documentary). None of them is a field measurement, so none changes a height. Replace or extend them with your own observations.",
+  "corrections": [
+    {
+      "id": "c-20261226-jfk-birthplace-note",
+      "target": "bldg-2eb31757",
+      "set": {
+        "historic_note": "Birthplace of John Fitzgerald Kennedy, 35th President of the United States, born here on 29 May 1917. The Kennedy family repurchased the house in 1966; it is preserved as the John Fitzgerald Kennedy National Historic Site (National Park Service)."
+      },
+      "method": "documentary",
+      "source": "National Park Service, John Fitzgerald Kennedy National Historic Site; MACRIS inventory record BKL.2562 (83 Beals St)",
+      "sourceUrl": "https://www.nps.gov/jofi/",
+      "date": "2026-12-26",
+      "evidence": "evidence/2026-12-26-jfk-birthplace-nps.json",
+      "contributor": "Open Brookline maintainers (worked example)",
+      "note": "Adds a historic note only. Footprint and height stay as the Town GIS baseline."
+    },
+    {
+      "id": "c-20261226-coolidge-theatre-name",
+      "target": "bldg-d075d258",
+      "set": {
+        "name": "Coolidge Corner Theatre"
+      },
+      "method": "documentary",
+      "source": "Coolidge Corner Theatre Foundation (published street address 290 Harvard Street); MACRIS inventory record BKL.2518 'Coolidge Corner Theater'",
+      "sourceUrl": "https://coolidge.org/",
+      "date": "2026-12-26",
+      "contributor": "Open Brookline maintainers (worked example)",
+      "note": "The Town GIS footprint at 290 Harvard Street has no NAME attribute; this names it. The theatre complex spans neighbouring footprints. Someone with a site visit should confirm which footprints form the auditorium."
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+// Adapted from Jetpack City (c) 2026 dannomayernotabot, MIT. See public/THIRD-PARTY-LICENSES.txt.
+import * as THREE from 'three';
+import scanUrl from '../assets/folk/rider.bin?url';
+import textureUrl from '../assets/folk/m006.webp?url';
+import { bicycle, BIKE, type Bike } from './bicycle';
+import { cloth } from './cloth';
+import { GRIP, jetpack, type Jetpack } from './jetpack';
+import { type Piece, sheet, small, unpack } from './pack';
+
+// You, from behind. The person is a scan (tools/rider.mjs) with a skeleton that is bent here, once a frame, to fit the bicycle: hips on the
+// saddle, hands on the grips, feet on the pedals or on the street, and the rest follows from that.
+
+
+interface Sheet { picture: string; count: number; bones: { name: string; parent: number; p: [number, number, number] }[]; pos: Piece; nor: Piece; uv: Piece; joint: Piece; weight: Piece; part: Piece; loose: Piece; index: Piece }
+
+/** How the ride goes right now. All angles in radians, all shares from 0 to 1. */
+export interface Ride {
+  /** The foot that goes to the ground, on the side of the kerb: 1 for the right one. */ side: 1 | -1;
+  /** Metres a second. */ v: number; /** Turned handlebars, to the right above zero. */ bars: number; /** Where in the turn of the pedals: 0 with the right one on top. */ phase: number;
+  /** Out of the saddle. */ stand: number; /** Folded up small against the wind. */ tuck: number; /** One foot on the street. */ foot: number; brake: number; push: number;
+  /** How far the bicycle leans, right above zero, and how much of a bend it is, from -1 to 1. */ lean: number; bend: number;
+  /** Where the eyes go. */ lookYaw: number; lookPitch: number;
+  /** Give in arms and legs: below zero squeezed together, above zero stretched. */ give: number;
+  /** How far the street has gone by since the foot was set down. */ slip: number; /** The foot in the air, on its way to a new spot. */ lift: number; /** Up and down at the hips from rough ground. */ shake: number;
+  time: number;
+}
+
+/** Hanging in the air under a jetpack, or standing with it on. */
+export interface Aloft {
+  v: number; thrust: number; tilt: number; turn: number; high: number; wet: boolean; lookYaw: number; lookPitch: number; time: number;
+  /** What pulls at arms and legs, seen from the body, in metres a second squared: weight, wind, and the push of the pack the other way round. */ pull: THREE.Vector3;
+  /** Feet on the ground, from 0 to 1. */ stand: number; /** Feet reaching for the ground. */ ready: number; /** How far the knees give, in metres. */ crouch: number;
+  /** Running out a landing: where in the step, and how much of a run it is. */ run: number; pace: number; /** How the ground lies. */ ground: THREE.Quaternion;
+}
+/** Without a bicycle: where the hips are, how far the back bends forward and to the side, how far the shoulders are pulled up. leg: how far thigh and shin point back, the leg outwards and the toes down. */
+
+const clamp = THREE.MathUtils.clamp;
+const smooth = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+interface Free {
+  hips: THREE.Vector3; bow: number; side: number; shrug: number; stand: number;
+  leg: (side: 1 | -1) => { to: THREE.Vector3; thigh: number; shin: number; out: number; toes: number; flat: number };
+}
+/** A thing on a spring. */
+interface Swing { x: number; v: number }
+const swing = (): Swing => ({ x: 0, v: 0 });
+/** fast: how quickly it swings, in radians a second. calm: 1 comes to rest at once, less swings past. */
+const pulled = (s: Swing, to: number, dt: number, fast: number, calm: number) => { for (let left = Math.min(dt, 0.1); left > 1e-7; left -= 0.012) { const h = Math.min(left, 0.012); s.v += ((to - s.x) * fast * fast - 2 * calm * fast * s.v) * h; s.x += s.v * h; } return s.x; };
+
+const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const about = (a: THREE.Vector3, r: number, out = new THREE.Quaternion()) => out.setFromAxisAngle(a, r);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const m1 = new THREE.Matrix4(), n1 = new THREE.Vector3(), n2 = new THREE.Vector3(), n3 = new THREE.Vector3();
+/** The turn that brings the x axis onto u, and y as near to n as it can be. */
+function basis(u: THREE.Vector3, n: THREE.Vector3, out = new THREE.Quaternion()) { n1.copy(u).normalize(); n3.crossVectors(n1, n).normalize(); n2.crossVectors(n3, n1); return out.setFromRotationMatrix(m1.makeBasis(n1, n2, n3)); }
+
+/** An arm or a leg at rest: its two bones, and the axis of the hinge between them. */
+interface Limb { a: number; half0: number; b: number; half1: number; c: number; la: number; lb: number; rest0: THREE.Quaternion; rest1: THREE.Quaternion; axis: THREE.Vector3; from: number }
+interface Hand { side: 1 | -1; arm: Limb; twist: number; fingers: number[][]; rest: THREE.Quaternion; curl: THREE.Vector3; way: THREE.Vector3; palm: THREE.Vector3 }
+interface Leg { side: 1 | -1; limb: Limb; toe: number; ball: THREE.Vector3; out: number }
+
+class Figure {
+  readonly mesh: THREE.SkinnedMesh;
+  readonly wind = { value: 0 };
+  private rest: THREE.Vector3[]; private at: THREE.Vector3[]; private turn: THREE.Quaternion[]; private parent: number[]; private id: Map<string, number>; private joints: THREE.Bone[];
+  private hands: Hand[]; private legs: Leg[];
+
+  constructor(head: Sheet, view: <T>(k: new (b: ArrayBuffer, at: number, n: number) => T, p: Piece) => T, map: THREE.Texture) {
+    const g = new THREE.BufferGeometry(), attr = (name: string, a: THREE.TypedArray, n: number, norm = false) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm));
+    attr('position', Float32Array.from(view(Int16Array, head.pos), (x) => x / 8192), 3); attr('normal', Float32Array.from(view(Int8Array, head.nor), (x) => x / 127), 3); attr('uv', view(Uint16Array, head.uv), 2, true);
+    attr('skinIndex', view(Uint8Array, head.joint), 4); attr('skinWeight', Float32Array.from(view(Uint8Array, head.weight), (x) => x / 255), 4); attr('part', Float32Array.from(view(Uint8Array, head.part)), 1); attr('loose', view(Uint8Array, head.loose), 1, true);
+    g.setIndex(new THREE.BufferAttribute(view(Uint16Array, head.index), 1));
+    this.rest = head.bones.map((b) => new THREE.Vector3(...b.p)); this.at = this.rest.map((p) => p.clone()); this.turn = head.bones.map(() => new THREE.Quaternion()); this.parent = head.bones.map((b) => b.parent); this.id = new Map(head.bones.map((b, i) => [b.name, i]));
+    // Every matrix says where a bone has gone from its place at rest, so nothing has to be taken back first.
+    this.joints = head.bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
+    this.mesh = new THREE.SkinnedMesh(g, cloth(map, this.wind)); this.mesh.bindMode = THREE.DetachedBindMode; this.mesh.bind(new THREE.Skeleton(this.joints, head.bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+    this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
+
+    const p = (n: string) => this.rest[this.id.get(n)!], i = (n: string) => this.id.get(n)!;
+    const limb = (from: string, half0: string, a: string, half1: string, b: string, c: string, axis: THREE.Vector3 | null): Limb => { const u = p(b).clone().sub(p(a)), f = p(c).clone().sub(p(b)), n = axis ?? u.clone().cross(f).normalize(); return { from: i(from), half0: i(half0), a: i(a), half1: i(half1), b: i(b), c: i(c), la: u.length(), lb: f.length(), rest0: basis(u, n).invert(), rest1: basis(f, n).invert(), axis: f.clone().normalize() }; };
+    this.hands = ([1, -1] as const).map((side) => {
+      const s = side > 0 ? 'R_' : 'L_', way = p(`${s}Finger2`).clone().sub(p(`${s}Hand`)).normalize(), over = p(`${s}Finger1`).clone().sub(p(`${s}Finger4`)).normalize(), palm = way.clone().cross(over).multiplyScalar(-side).normalize();
+      return { side, arm: limb(`${s}Clavicle`, `${s}Shoulder`, `${s}UpperArm`, `${s}Elbow`, `${s}Forearm`, `${s}Hand`, null), twist: i(`${s}Twist`), fingers: [0, 1, 2, 3, 4].map((f) => ['', '1', '2'].map((k) => i(`${s}Finger${f}${k}`))), rest: basis(way, palm).invert(), curl: way.clone().cross(palm).normalize(), way, palm };
+    });
+    this.legs = ([1, -1] as const).map((side) => {
+      const s = side > 0 ? 'R_' : 'L_', out = 0.13 * side, toe = p(`${s}Toe0`);
+      return { side, limb: limb('Pelvis', `${s}Hip`, `${s}Thigh`, `${s}Knee`, `${s}Calf`, `${s}Foot`, X.clone().applyQuaternion(about(Y, -out * 0.7))), toe: i(`${s}Toe0`), ball: new THREE.Vector3(toe.x, 0, toe.z + 0.012), out: Math.atan2(toe.x - p(`${s}Foot`).x, -(toe.z - p(`${s}Foot`).z)) };
+    });
+  }
+
+  /** A point that was at p while the person stood at rest, now that the upper back has moved. */
+  point(p: THREE.Vector3) { return p.sub(this.rest[3]).applyQuaternion(this.turn[3]).add(this.at[3]); }
+  way(d: THREE.Vector3) { return d.applyQuaternion(this.turn[3]); }
+  get back() { return this.joints[3].matrixWorld; }
+  get hips() { return this.rest[0]; }
+  foot(side: 1 | -1) { return this.legs[side > 0 ? 0 : 1].ball.clone(); }
+
+  removeBag() {
+    const g = this.mesh.geometry, part = g.attributes.part, i = g.index!.array, keep: number[] = [];
+    for (let t = 0; t < i.length; t += 3) if (part.getX(i[t]) < 7.5 || part.getX(i[t]) > 12.5) keep.push(i[t], i[t + 1], i[t + 2]);
+
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(keep), 1));
+  }
+  /** Moves the skin after the bones. */
+  settle() { for (let i = 0; i < this.joints.length; i++) { const m = this.joints[i].matrixWorld; m.makeRotationFromQuaternion(this.turn[i]); n1.copy(this.rest[i]).applyQuaternion(this.turn[i]); m.setPosition(this.at[i].x - n1.x, this.at[i].y - n1.y, this.at[i].z - n1.z); } }
+
+  private set(name: string, q: THREE.Quaternion) { this.place(this.id.get(name)!, q); }
+  /** Turns a bone and puts it at the end of its parent. */
+  private place(i: number, q: THREE.Quaternion) { this.turn[i].copy(q); const p = this.parent[i]; if (p >= 0) this.at[i].copy(this.rest[i]).sub(this.rest[p]).applyQuaternion(this.turn[p]).add(this.at[p]); }
+
+  /** Bends a limb so that its end comes to `to`, with the joint in the middle on the side of `pole`. */
+  private reach(l: Limb, to: THREE.Vector3, pole: THREE.Vector3) {
+    this.place(l.a, this.turn[l.from]);
+    const a = this.at[l.a], d = to.clone().sub(a), far = clamp(d.length(), Math.abs(l.la - l.lb) + 0.02, (l.la + l.lb) * 0.9985); d.normalize();
+    const along = (l.la * l.la - l.lb * l.lb + far * far) / (2 * far), up = Math.sqrt(Math.max(0, l.la * l.la - along * along)), side = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), mid = a.clone().addScaledVector(d, along).addScaledVector(side, up), end = a.clone().addScaledVector(d, far);
+    const u = mid.clone().sub(a), f = end.clone().sub(mid), n = side.cross(d).normalize(); // the hinge
+    return { u, f, n, mid, end };
+  }
+
+  pose(s: Ride, sway: THREE.Quaternion, grip: (side: 1 | -1) => { at: THREE.Vector3; along: THREE.Vector3 }, sole: (side: 1 | -1) => THREE.Vector3, ground: THREE.Quaternion, free?: Free) {
+    const { stand, tuck } = s, foot = smooth(0, 1, s.foot), slow = 1 - smooth(1.5, 6, Math.abs(s.v)), beat = Math.sin(s.phase), breath = Math.sin(s.time * (1.6 + s.push * 1.4)) * (0.006 + s.push * 0.01);
+    // How far the back leans forward.
+    const bow = free ? free.bow + breath * 0.5 : (mix(0.7, 0.5, slow) + tuck * 0.46) * (1 - stand) * (1 - foot) + stand * (0.72 + tuck * 0.12) + foot * 0.3 * (1 - stand) + s.brake * -0.07 * (1 - foot) - s.give * 1.5 + breath * 0.5;
+    const hips = new THREE.Vector3(0, 1.004 + s.shake * 0.25, 0.292 + tuck * 0.012 + s.brake * 0.025), up = new THREE.Vector3(0.034 * beat, 1.1 + s.give * 0.9 + 0.012 * Math.abs(beat), 0.1), down = new THREE.Vector3((-0.055 + Math.sin(s.time * 0.63) * 0.005) * s.side, 0.94, 0.045);
+    hips.x += 0.006 * beat * s.push; hips.y += Math.min(0, s.give) * 0.1; hips.applyQuaternion(sway).lerp(up, stand).lerp(down, foot * (1 - stand));
+    if (free) hips.copy(free.hips);
+    const rock = (0.035 * s.push * (1 - stand) + 0.06 * stand) * beat, into = s.bend * 0.1 * (1 - foot) + s.lookYaw * 0.28 * foot * (1 - stand);
+    const spine = (share: number, turn: number, roll: number) => {
+      return about(Y, -turn).multiply(about(Z, roll + (free?.side ?? 0) * share)).multiply(about(X, -bow * share));
+    };
+    this.at[0].copy(hips); this.turn[0].copy(spine(0.66, into * 0.3 - 0.03 * beat * s.push, -rock));
+    /** Where the foot on the street stands, and how. */
+    const street = (g: Leg) => ({ flat: ground.clone().multiply(about(Y, -g.side * 0.16)).multiply(about(Y, g.out - g.side * 0.07)), spot: new THREE.Vector3(g.side * 0.22, Math.sin(Math.min(1, foot) * Math.PI) * 0.09 + s.lift, -0.09 + s.slip).applyQuaternion(ground) });
+    if (foot > 0 && !free) {
+      // A leg is only so long. The hips come down until the sole lies flat on the street, or the heel would hang in the air.
+      const g = this.legs[s.side > 0 ? 0 : 1], l = g.limb, { flat, spot } = street(g), ankle = this.rest[l.c].clone().sub(g.ball).applyQuaternion(flat).add(spot), hip = this.rest[l.a].clone().sub(this.rest[0]).applyQuaternion(this.turn[0]).add(this.at[0]);
+      const tall = Math.sqrt(Math.max(0, ((l.la + l.lb) * 0.99) ** 2 - (hip.x - ankle.x) ** 2 - (hip.z - ankle.z) ** 2)); this.at[0].y -= Math.max(0, hip.y - ankle.y - tall) * foot * (1 - stand);
+    }
+    this.set('Spine', spine(0.86, into * 0.6, -rock * 0.4)); this.set('Spine1', spine(1.06, into * 0.9 + 0.02 * beat * s.push, rock * 0.25)); this.set('Spine2', spine(1.2, into * 1.2 + 0.03 * beat * s.push, rock * 0.5 + s.lean * 0.06));
+    // The head stays nearly upright in a bend and looks to where it leads.
+    const head = about(Y, -s.lookYaw).multiply(about(Z, s.lean * 0.5)).multiply(about(X, s.lookPitch - 0.1 - tuck * 0.1)); this.set('Neck', this.turn[3].clone().slerp(head, 0.52)); this.set('Head', head);
+
+    for (const h of this.hands) {
+      const l = h.arm, g = grip(h.side), shrug = about(Y, h.side * (0.16 + tuck * 0.1 + (1 - foot) * 0.04)).multiply(about(Z, h.side * (0.05 + tuck * 0.05 + (free ? free.shrug : 0))));
+      this.place(l.from, this.turn[3].clone().multiply(shrug));
+      // The hand lies over the grip, its palm down and a little back, the fingers across.
+      const pitch = 0.42 + tuck * 0.1;
+      const over = g.along.clone().multiplyScalar(-1), fore = new THREE.Vector3(0, -Math.sin(pitch), -Math.cos(pitch)); fore.addScaledVector(over, -fore.dot(over)).normalize();
+      const palm = fore.clone().cross(over).multiplyScalar(-h.side).normalize(), hand = basis(fore, palm).multiply(h.rest), wrist = g.at.clone().addScaledVector(fore, -0.078).addScaledVector(palm, -0.0335);
+      const pole = new THREE.Vector3(h.side * mix(0.62, 0.42, tuck), -0.72, 0.4), r = this.reach(l, wrist, pole);
+      const upper = basis(r.u, r.n).multiply(l.rest0), lower = basis(r.f, r.n).multiply(l.rest1);
+      this.place(l.half0, this.turn[l.from].clone().slerp(upper, 0.5)); this.place(l.a, upper); this.place(l.half1, upper.clone().slerp(lower, 0.5)); this.place(l.b, lower);
+      // The part of the hand's turn that goes around the forearm is taken along by the sleeve.
+      const rel = lower.clone().invert().multiply(hand), k = rel.x * l.axis.x + rel.y * l.axis.y + rel.z * l.axis.z, spin = 2 * Math.atan2(k, rel.w), round = Math.atan2(Math.sin(spin), Math.cos(spin));
+      this.place(h.twist, lower.clone().multiply(about(l.axis, round * .85))); this.place(l.c, hand);
+      const pull = s.brake * (1 - foot * 0.4);
+      h.fingers.forEach((f, n) => {
+        if (!n) { // the thumb goes around the other way
+          const q = hand.clone().multiply(about(h.way, h.side * 0.75)).multiply(about(h.curl, 0.1)); this.place(f[0], q); q.multiply(about(h.curl, 0.35)).multiply(about(h.palm, h.side * 0.35)); this.place(f[1], q); q.multiply(about(h.palm, h.side * 0.45)); this.place(f[2], q); return;
+        }
+        const lever = n < 3 ? pull : 0, q = hand.clone(), bend = [mix(1.05, 0.55, lever), mix(1.25, 0.95, lever), mix(0.75, 0.8, lever)];
+        f.forEach((b, k) => { q.multiply(about(h.curl, bend[k] + (n - 2.5) * 0.03)); this.place(b, q); });
+      });
+    }
+
+    for (const g of this.legs) {
+      const l = g.limb, a = s.phase + (g.side > 0 ? 0 : Math.PI), mine = g.side === s.side ? foot : 0;
+      // The heel is lowest when the leg pushes, highest on the way up.
+      const f = free?.leg(g.side), tip = (0.2 - 0.17 * Math.sin(a - 0.25) * (0.4 + 0.6 * s.push) + stand * 0.12) * (1 - foot) + 0.05 * foot, turned = about(Y, g.out - g.side * 0.07);
+      let sit = sway.clone().multiply(about(X, f ? -f.toes : -tip)).multiply(turned), to = f ? f.to : sole(g.side);
+      if (mine > 0) {
+        const { flat, spot } = street(g);
+        sit = sit.slerp(flat, smooth(0.15, 0.85, mine)); to = to.clone().lerp(spot, smooth(0, 1, mine));
+      }
+      const ankle = this.rest[l.c].clone().sub(g.ball);
+      if (f) {
+        // In the air thigh and shin hang as they are pulled; on the ground the foot stays where it stands and the knee follows.
+        const hang = (a: number) => new THREE.Vector3(Math.sin(f.out * g.side) * Math.cos(a), -Math.cos(a) * Math.cos(f.out), Math.sin(a)), hip = this.rest[l.a].clone().sub(this.rest[0]).applyQuaternion(this.turn[0]).add(this.at[0]);
+        const free_ = hip.addScaledVector(hang(f.thigh), l.la).addScaledVector(hang(f.shin), l.lb), flat = ground.clone().multiply(about(Y, -g.side * 0.1)).multiply(about(X, -f.flat)).multiply(turned);
+        sit = sit.slerp(flat, free!.stand); ankle.applyQuaternion(flat).add(to).lerp(free_, 1 - free!.stand);
+      } else ankle.applyQuaternion(sit).add(to);
+      const pole = new THREE.Vector3(g.side * (0.1 + 0.1 * mine) + s.bend * 0.12 * (g.side * s.bend > 0 ? 1 : 0) * (1 - s.push), 0.25, -1), r = this.reach(l, ankle, pole);
+      const n = r.n.clone().negate(), upper = basis(r.u, n).multiply(l.rest0), lower = basis(r.f, n).multiply(l.rest1);
+      this.place(l.half0, this.turn[l.from].clone().slerp(upper, 0.5)); this.place(l.a, upper); this.place(l.half1, upper.clone().slerp(lower, 0.5)); this.place(l.b, lower); this.place(l.c, sit); this.place(g.toe, sit.clone().multiply(about(X, 0.05)));
+    }
+  }
+}
+export class Cyclist {
+  readonly group = new THREE.Group();
+  private sway = new THREE.Quaternion(); private ground = new THREE.Quaternion(); private steer = new THREE.Quaternion(); private roll = 0;
+  constructor(readonly bike: Bike, readonly figure: Figure) { this.group.add(bike.group, figure.mesh); }
+
+  /** roll: how the group leans, so that the foot finds the ground. rolled: metres since the start. */
+  pose(s: Ride, roll: number, rolled: number) {
+    const b = this.bike; b.group.matrixAutoUpdate = true;
+    const beat = Math.sin(s.phase), tilt = beat * 0.115 * s.stand * s.push; this.roll = roll;
+    about(Z, tilt, this.sway); about(Z, -this.roll, this.ground); about(BIKE.axis, -s.bars, this.steer);
+    b.group.quaternion.copy(this.sway); b.front.quaternion.copy(this.steer);
+    b.cranks.rotation.x = -s.phase; b.chain.value = (s.phase * BIKE.ring) % 0.0508; b.brake.value = s.brake;
+    b.wheels.forEach((w) => { w.rotation.x = -(rolled / BIKE.wheel) % (Math.PI * 2); });
+    // Draw the transparent spokes at rest so both sides are ready when the wheels spin.
+    b.blur.value = b.haze.opacity = smooth(2.5, 7, Math.abs(s.v)); b.haze.visible = !rolled || b.blur.value > 0.01; for (const w of b.wheels) (w.userData.spokes as THREE.Object3D).visible = b.blur.value < 0.92;
+    const [cy, cz] = BIKE.crank, pedal = (side: 1 | -1) => { const a = s.phase + (side > 0 ? 0 : Math.PI); return new THREE.Vector3(BIKE.pedal * side, cy + Math.cos(a) * BIKE.arm, cz - Math.sin(a) * BIKE.arm); };
+    b.pedals.forEach((p, i) => { const side = i ? -1 : 1, a = s.phase + (side > 0 ? 0 : Math.PI); p.position.copy(pedal(side)); p.rotation.set(-(0.2 - 0.17 * Math.sin(a - 0.25) * (0.4 + 0.6 * s.push) + s.stand * 0.12) * (1 - s.foot) - 0.05 * s.foot, 0, 0); if (side < 0) p.scale.x = -1; });
+    this.figure.pose(s, this.sway, (side) => {
+      const at = new THREE.Vector3(BIKE.grip.x * side, BIKE.grip.y, BIKE.grip.z).sub(BIKE.steer).applyQuaternion(this.steer).add(BIKE.steer).applyQuaternion(this.sway);
+      return { at, along: new THREE.Vector3(BIKE.along.x * side, BIKE.along.y, BIKE.along.z).applyQuaternion(this.steer).applyQuaternion(this.sway) };
+    }, (side) => { const p = pedal(side), i = side > 0 ? 0 : 1; return p.add(new THREE.Vector3(0, BIKE.sole, 0).applyAxisAngle(X, b.pedals[i].rotation.x)).applyQuaternion(this.sway); }, this.ground);
+    this.figure.wind.value = clamp(Math.abs(s.v) / 16, 0, 1.3);
+
+    this.figure.settle();
+  }
+}
+
+export class Pilot {
+  readonly group = new THREE.Group();
+  private sway = new THREE.Quaternion();
+  constructor(readonly pack: Jetpack, readonly figure: Figure) {
+    figure.removeBag();
+    pack.group.matrixAutoUpdate = false;
+    this.group.add(figure.mesh, pack.group);
+  }
+  private legs = ([1, -1] as const).map((side) => ({ side, thigh: swing(), shin: swing(), out: swing() })); private arms = [swing(), swing()]; private lift = swing(); private spine = swing(); private lean = swing();
+
+  aloft(dt: number, s: Aloft) {
+    const f = this.figure, k = 1 - s.stand, p = s.pull;
+    // The legs hang where they are pulled to. The thighs have muscles and don't go all the way, the shins swing after them, and a leg that weighs more is straighter.
+    const heavy = clamp(p.length() / 9.81, 0, 2.4), fore = Math.atan2(p.z, Math.max(3.5, 5 - p.y)), aside = Math.atan2(p.x, Math.max(3.5, 5 - p.y)), bend = mix(1.2, 0.16, smooth(0.1, 1.95, heavy)) + Math.max(0, -fore) * 0.75, t = s.time;
+    this.legs.forEach((l, i) => {
+      const idle = Math.sin(t * 1.23 + i * 2.2) * 0.035 + Math.sin(t * 0.71 + i) * 0.03, most = i ? 1 : 0;
+      const thigh = mix(clamp(fore * (fore < 0 ? 0.42 : 0.55), -0.6, 0.36) - bend * mix(0.56, 0.24, most) + idle, i ? -0.1 : -0.36, s.ready), shin = mix(clamp(fore * (fore < 0 ? 0.42 : 0.8), -0.5, 0.75) + bend * mix(0.24, 0.66, most) + idle * 1.7, i ? 0.34 : 0.05, s.ready);
+      pulled(l.thigh, thigh, dt, 7.2 - most * 0.5, 0.42); pulled(l.shin, shin, dt, 5.6 + most * 0.4, 0.33); pulled(l.out, mix(aside * l.side * 0.7 + mix(0.12, 0.05, most) + idle * 0.5, 0.07, s.ready), dt, 5.8, 0.4);
+      // A knee does not bend forward.
+      if (l.shin.x < l.thigh.x + 0.05) { l.shin.x = l.thigh.x + 0.05; l.shin.v = Math.max(l.shin.v, l.thigh.v); }
+    });
+    // The pack pulls the shoulders up and the body follows. The hands push the grips down to climb and draw them back to brake; in a bend one goes down and one up.
+    pulled(this.lift, clamp((heavy - 1) * 0.012, -0.008, 0.014) * k, dt, 11, 0.5); pulled(this.spine, clamp(-fore, -0.5, 0.7) * 0.3 * k, dt, 6, 0.5); pulled(this.lean, aside * 0.3 * k, dt, 6, 0.5);
+    this.arms.forEach((a, i) => { const side = i ? -1 : 1; pulled(a, clamp((1 - heavy) * 0.12 + clamp(-fore, -0.4, 0.8) * 0.17 - side * s.turn * 0.11, -0.24, 0.24) * k + Math.sin(t * 1.9 + i) * 0.008, dt, 9, 0.6); this.pack.hold(side, a.x); });
+    const r: Ride = { side: 1, v: s.v, bars: 0, phase: 0, stand: 0, tuck: 0, foot: 0, brake: 0, push: 0, lean: 0, bend: 0, lookYaw: s.lookYaw, lookPitch: s.lookPitch, give: 0, slip: 0, lift: 0, shake: 0, time: s.time };
+    const free: Free = {
+      hips: f.hips.clone().add(new THREE.Vector3(0, -0.012 * s.stand - s.crouch - Math.abs(Math.sin(s.run)) * 0.03 * s.pace * s.stand, s.crouch * 0.45)), bow: 0.05 * s.stand + s.crouch * 1.9 + this.spine.x + s.pace * s.stand * 0.12, side: this.lean.x, shrug: clamp(this.lift.x * 5, -0.03, 0.08), stand: s.stand,
+      leg: (side) => {
+        // Standing, one foot a little ahead. Running out a landing, each foot stays on its spot and is then carried forward.
+        const l = this.legs[side > 0 ? 0 : 1], a = (s.run + (side > 0 ? 0 : Math.PI)) % (Math.PI * 2), down = a < Math.PI, step = down ? -0.32 + (0.64 * a) / Math.PI : 0.32 * Math.cos(a - Math.PI);
+        const to = new THREE.Vector3(side * (0.115 - 0.03 * s.pace), down ? 0 : Math.sin(a - Math.PI) * 0.17 * s.pace, mix(side > 0 ? -0.1 : 0.11, step, s.pace)).applyQuaternion(s.ground);
+        return { thigh: l.thigh.x, shin: l.shin.x, out: l.out.x, toes: l.shin.x + mix(0.52, -0.12, s.ready), to, flat: down ? 0 : Math.sin(a - Math.PI) * 0.5 * s.pace };
+      },
+    };
+    this.figure.pose(r, this.sway.identity(), (side) => ({ at: f.point(GRIP.held(side, this.arms[side > 0 ? 0 : 1].x).add(n2.set(0, this.lift.x, 0))), along: f.way(GRIP.along(side).applyAxisAngle(X, this.arms[side > 0 ? 0 : 1].x)) }), (side) => f.foot(side), s.ground, free);
+    f.wind.value = clamp(Math.abs(s.v) / 16 + s.thrust * 0.25, 0, 1.4);
+
+    f.settle();
+    this.pack.group.matrix.makeTranslation(0, this.lift.x, 0).premultiply(f.back);
+    this.pack.group.matrixWorldNeedsUpdate = true;
+    this.pack.update(dt, { thrust: s.thrust, tilt: s.tilt, side: s.turn, height: s.high, wet: s.wet });
+  }
+}
+
+const rest = () => new Promise<void>((ok) => setTimeout(ok, 0));
+async function loadScan() {
+  const [bones, map] = await Promise.all([unpack<Sheet>(scanUrl), sheet(textureUrl, small() ? [768, 512] : undefined)]);
+  return { ...bones, map };
+}
+
+export async function riders() {
+  const [{ head, view, map }, bike, pack] = await Promise.all([loadScan(), bicycle(rest), jetpack(rest)]);
+  return { cyclist: new Cyclist(bike, new Figure(head, view, map)), pilot: new Pilot(pack, new Figure(head, view, map)) };
+}

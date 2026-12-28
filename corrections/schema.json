@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-brookline.local/corrections/schema.json",
+  "title": "Open Brookline correction file",
+  "type": "object",
+  "required": ["corrections"],
+  "properties": {
+    "about": { "type": "string" },
+    "corrections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "target", "set", "source", "date"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^c-[A-Za-z0-9-]+$", "description": "Unique correction id, e.g. c-20270115-beacon-1842-height" },
+          "target": { "type": "string", "pattern": "^(bldg|parcel|tree|stop|osm-way)-", "description": "Feature id shown in the viewer inspector" },
+          "set": { "type": "object", "minProperties": 1, "description": "Corrected fields. See corrections/README.md for the editable fields per layer." },
+          "method": { "enum": ["field-observation", "photo", "documentary", "permit", "measurement", "local-knowledge"] },
+          "source": { "type": "string", "minLength": 3 },
+          "sourceUrl": { "type": "string" },
+          "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Date the fact was observed or the source was consulted" },
+          "observed": { "type": "string" },
+          "photo": { "type": "string", "pattern": "^(evidence/|https?://)" },
+          "evidence": { "type": "string" },
+          "contributor": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

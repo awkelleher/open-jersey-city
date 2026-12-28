@@ -1,0 +1,181 @@
+/* One dark, translucent shell for everything that floats over the model.
+   Documents you read (inspector, notes, about) stay on paper. Loaded last. */
+:root {
+  --hud: rgba(27, 25, 27, 0.82);
+  --hud-solid: rgba(27, 25, 27, 0.94);
+  --hud-line: rgba(255, 255, 255, 0.12);
+  --hud-ink: #fffdf8;
+  --hud-dim: #c9c3ba;
+  --hud-fill: rgba(255, 255, 255, 0.1);
+  --hud-shadow: 0 2px 12px rgba(12, 10, 12, 0.28);
+}
+/* inside the shell the page tokens flip, so panels, segments and lists need no second set of rules */
+:is(#topbar, #sidebar, #statusbar, #rail, .help, #ride-hud, #field-tools, #trip) {
+  --paper: #1b191b; --paper-2: rgba(255, 255, 255, 0.12); --card: rgba(255, 255, 255, 0.06);
+  --ink: #fffdf8; --ink-2: #dcd7ce; --ink-3: #aca69d; --rule: rgba(255, 255, 255, 0.14);
+  --brick: #e58a63;
+  color: var(--ink);
+}
+#topbar, #statusbar { background: var(--hud); border-color: var(--hud-line); backdrop-filter: blur(10px); }
+#topbar { height: 52px; }
+.brand-mark { width: 30px; height: 30px; }
+.brand h1 { font-size: 18px; }
+#search-input { height: 34px; }
+#search-input::placeholder { color: var(--ink-3); opacity: 1; }
+#search-input:focus { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12); }
+#search-results { background: var(--hud-solid); backdrop-filter: blur(10px); border-color: var(--hud-line); }
+#sidebar select, #sidebar option { background-color: #2b282b; color: var(--ink); }
+.modes button, .seg button { background: transparent; }
+.modes button:hover:not(.active), .seg button:hover:not(.active) { background: var(--hud-fill); }
+
+/* rail + drawer */
+#rail {
+  position: absolute; left: 12px; top: 64px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: var(--hud); border: 1px solid var(--hud-line); border-radius: 12px; backdrop-filter: blur(10px); box-shadow: var(--hud-shadow);
+}
+#rail button {
+  display: grid; justify-items: center; gap: 2px; width: 50px; padding: 7px 0 5px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-2); font: 500 10px var(--sans);
+}
+#rail button:hover { background: var(--hud-fill); color: var(--ink); }
+#rail button[aria-expanded=true] { background: var(--ink); color: var(--paper); }
+#rail svg, #topbar #layers-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(#rail, #topbar, #field-tools, .help, #sidebar) button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#sidebar { top: 64px; }
+#sidebar .panel { background: var(--hud); border-color: var(--hud-line); border-radius: 12px; backdrop-filter: blur(10px); padding: 11px 14px; }
+body:not(.touch):not(.layers-open) #sidebar, body:is(.walk, .ride, .touch) #rail { display: none; }
+body:not(.touch, .walk, .ride) #sidebar { left: 80px; bottom: auto; max-height: calc(100% - 104px); }
+body:not(.touch, .walk, .ride) #sidebar[data-show=layers] .panel:not(#panel-layers),
+body:not(.touch, .walk, .ride) #sidebar[data-show=colour] .panel:not(#panel-colour),
+body:not(.touch, .walk, .ride) #sidebar[data-show=sun] .panel:not(#panel-sun),
+body:not(.touch, .walk, .ride) #sidebar[data-show=weather] .panel:not(#panel-weather),
+body:not(.touch, .walk, .ride) #sidebar[data-show=tour] .panel:not(#panel-tour) { display: none; }
+/* one panel at a time needs no accordion */
+body:not(.touch, .walk, .ride) #sidebar .panel.collapsed > :not(h2):not([hidden]) { display: revert; }
+body:not(.touch, .walk, .ride) #sidebar .panel.collapsed > .seg { display: flex; }
+body:not(.touch, .walk, .ride) #sidebar .panel h2 { margin-bottom: 8px; }
+body:not(.touch, .walk, .ride) #sidebar .chev { display: none; }
+body:not(.touch, .walk, .ride) #sidebar .ptoggle { pointer-events: none; }
+body:not(.touch):is(.walk, .ride) #topbar #layers-toggle {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 6px;
+  background: transparent; color: var(--ink-2); font-weight: 500; order: 2;
+}
+body:not(.touch):is(.walk, .ride) #topbar #layers-toggle[aria-expanded=true] { background: var(--ink); color: var(--paper); }
+body:not(.touch):is(.walk, .ride) #sidebar { left: auto; right: 12px; }
+#inspector { top: 64px; }
+
+/* key hints */
+.help {
+  position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(620px, 60vw);
+  background: var(--hud); border: 1px solid var(--hud-line); border-radius: 12px; backdrop-filter: blur(10px); padding: 6px 7px 6px 14px; font-size: 12.5px;
+}
+.help kbd { background: transparent; color: var(--ink); border-color: rgba(255, 255, 255, 0.36); }
+.help-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.help-more { padding: 5px 8px 8px 0; margin-bottom: 6px; border-bottom: 1px solid var(--rule); line-height: 1.9; color: var(--ink-2); }
+.help-toggle { flex: none; width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 50%; background: transparent; color: var(--ink); font-weight: 600; padding: 0; }
+.help-toggle:hover, .help-toggle[aria-expanded=true] { background: var(--ink); color: var(--paper); }
+
+/* ride read-out, field tools, trip */
+#ride-hud { background: var(--hud); border: 1px solid var(--hud-line); border-radius: 12px; backdrop-filter: blur(10px); color: var(--ink); }
+body:not(.touch):is(.walk, .ride):not(.layers-open) #field-tools { top: 64px; }
+body:is(.walk, .ride):not(.layers-open) #field-tools {
+  background: var(--hud); border: 1px solid var(--hud-line); backdrop-filter: blur(10px); box-shadow: var(--hud-shadow); padding: 3px;
+}
+#field-tools button { min-height: 36px; padding: 6px 14px; font: 500 13px var(--sans); color: var(--ink-2); }
+#field-tools #add-note { background: var(--ink); color: var(--paper); font-weight: 600; }
+#field-tools button:hover { filter: none; box-shadow: none; background: var(--hud-fill); color: var(--ink); }
+#field-tools #add-note:hover { background: #fff; color: var(--paper); }
+#field-tools :focus-visible { outline-color: var(--ink); }
+#trip { background: var(--hud); border: 1px solid var(--hud-line); color: var(--ink); backdrop-filter: blur(10px); }
+#trip button { background: var(--hud-fill); color: var(--ink); }
+/* on paper, the main action is ink, as in the inspector */
+#field-note #save-note, .note-selected, button#send-note, #journeys button { background: #1f2a2e; color: #f4efe6; }
+#journeys header button { background: transparent; color: #1f2a2e; }
+#journeys select, #journeys #walks button { background: #ebe4d6; color: #1f2a2e; }
+
+/* ---------- phones and tablets: one bar on top, one dock below ---------- */
+body.touch { --glass: var(--hud); --bar: 48px; --ivory: #fffdf8; }
+.touch :is(#topbar, #travel) { --ink: #1f2a2e; }
+.touch #topbar {
+  left: var(--left); right: var(--right); width: auto; height: var(--bar); display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 0 4px 0 2px;
+  background: var(--hud); border: 1px solid var(--hud-line); border-radius: 24px; backdrop-filter: blur(12px); pointer-events: auto; color: var(--ivory);
+}
+.touch .search { flex: 1 1 0; max-width: none; }
+.touch #search-input { height: 44px; background-color: transparent; border: 0; box-shadow: none; color: var(--ivory); padding-left: 38px; background-position: 14px center; }
+.touch #search-input::placeholder { font-size: 14px; }
+.touch #search-results { position: absolute; inset: auto; left: 0; top: 52px; width: calc(100vw - var(--left) - var(--right)); border-radius: 16px; --ink: #fffdf8; color: #fffdf8; }
+.touch #topbar :is(.modes, #layers-toggle) { background: none; box-shadow: none; backdrop-filter: none; width: auto; margin: 0; padding: 0; flex: none; border-radius: 20px; overflow: visible; }
+.touch #topbar .modes button { flex: none; min-height: 40px; padding: 0 11px; border-radius: 20px; font-size: 13px; color: #dcd7ce; }
+.touch #topbar .modes button.active { color: #1f2a2e; background: var(--ivory); }
+.touch #topbar #layers-toggle { width: 42px; min-height: 40px; justify-content: center; color: #dcd7ce; }
+.touch #topbar #layers-toggle[aria-expanded=true] { color: #1f2a2e; background: var(--ivory); }
+.touch #topbar #layers-toggle svg { display: block; width: 21px; height: 21px; }
+.touch #layers-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.touch #mini { top: calc(var(--top) + var(--bar) + 8px); --map: 96px; }
+.touch #ride-hud { top: calc(var(--top) + var(--bar) + 8px); }
+body.touch #sidebar, body.touch #inspector { top: calc(var(--top) + var(--bar) + 8px); }
+body.touch #sidebar { background: var(--hud-solid); }
+body.touch #sidebar .panel { background: none; border-radius: 0; border: 0; border-bottom: 1px solid var(--rule); backdrop-filter: none; padding: 14px; }
+/* 16px and up: iOS zooms the page into smaller fields and may not zoom back */
+.touch :is(select, input, textarea) { font-size: 16px !important; }
+.touch:not(.walk, .ride) #travel { left: var(--left); width: auto; max-width: 420px; margin: 0 auto; }
+.touch #statusbar { backdrop-filter: none; top: auto; bottom: calc(var(--bottom) + 72px); }
+.touch #about-link { padding: 5px 11px; background: var(--hud); border: 1px solid var(--hud-line); color: var(--ivory); text-decoration: none; }
+.touch:is(.layers-open, :has(#inspector:not([hidden]))) #statusbar { display: none; }
+.touch #lift button:active { background: var(--ivory); color: #1f2a2e; }
+.touch #field-tools button { min-height: 40px; }
+@media (max-height: 500px) {
+  .touch #topbar { left: auto; width: min(454px, 100vw - var(--left) - var(--right)); }
+  .touch:is(.walk, .ride) #topbar { width: min(454px, 100vw - var(--map) - var(--left) - var(--right) - 12px); }
+  .touch #mini { top: var(--top); --map: 112px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --hud: #1b191b; --hud-solid: #1b191b; }
+}
+
+/* Keep the street's vanishing point and the Pierce roofline clear. */
+body:not(.touch):is(.walk,.ride):not(.layers-open) #field-tools {
+  left: auto; right: 16px; transform: none;
+}
+body:is(.walk,.ride):not(.layers-open) #field-aim {
+  width: 6px; height: 6px; border-width: 1px; opacity: .65;
+}
+
+/* Keep field actions in the header on wide screens. */
+@media (min-width: 1180px) {
+  body:not(.touch):is(.walk,.ride) #topbar { padding-right: 287px; gap: 14px; }
+  body:not(.touch):is(.walk,.ride) #topbar .brand { min-width: 0; flex: none; }
+  body:not(.touch):is(.walk,.ride) #topbar .search { min-width: 0; }
+  body:not(.touch):is(.walk,.ride):not(.layers-open) #field-tools {
+    top: 8px; right: 12px; height: 36px; padding: 0 0 0 10px; border: 0;
+    border-left: 1px solid var(--hud-line); border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+  }
+  body:not(.touch) #field-tools button { padding-inline: 10px; border-radius: 6px; }
+}
+body.touch { --bar: 54px; --hud: rgba(19,31,35,.91); }
+.touch #topbar, .touch #travel { border-radius: 18px; box-shadow: 0 3px 14px #0b151b40; }
+.touch #topbar .modes button, .touch #topbar #layers-toggle { min-height: 44px; min-width: 44px; border-radius: 13px; }
+.touch #topbar .modes button { font-size: 14px; padding-inline: 9px; }
+.touch #topbar .modes { border-left: 1px solid #ffffff38; border-radius: 0; padding-left: 4px; }
+.touch #search-input::placeholder { color: #e1e5e3; }
+.touch #travel button { font-size: 12px; border-radius: 14px; }
+.touch #field-tools button { min-height: 44px; }
+@media (min-width: 350px) {
+  .touch:not(.walk,.ride) #travel { padding-right: 72px; }
+  .touch:not(.walk,.ride) #statusbar { left: calc(50% + min(210px, 50vw - 14px) - 71px); bottom: calc(var(--bottom) + 5px); z-index: 6; }
+  .touch:not(.walk,.ride) #about-link {
+    width: 66px; height: 52px; display: grid; align-content: center; text-align: center;
+    background: none; border: 0; border-left: 1px solid #ffffff35; border-radius: 0; padding: 0 5px;
+    font-size: 12px; font-weight: 500; line-height: 1.3;
+  }
+}
+body:not(.touch):is(.walk,.ride) #search-input { text-overflow: ellipsis; }
+.touch #topbar .modes { border-left: 0; }
+@media (min-width: 380px) and (min-height: 600px) {
+  body.touch.walk:not(.layers-open) #field-tools {
+    left: auto; right: var(--right); bottom: calc(var(--bottom) + 68px); transform: none;
+    width: min(320px, 100vw - var(--pad) - var(--left) - var(--right) - 12px);
+    justify-content: space-evenly; border-radius: 16px; background: var(--hud);
+  }
+  body.touch.walk #field-tools button { padding-inline: 5px; font-size: 12px; }
+}

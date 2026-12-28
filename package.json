@@ -1,0 +1,30 @@
+{
+  "name": "open-brookline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An open, contributable 3D model and civic digital twin of the Town of Brookline, Massachusetts.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "fetch": "node scripts/fetch_all.mjs",
+    "bake": "node scripts/build_layers.mjs && node scripts/build_parking.mjs && npm run coarse",
+    "coarse": "node scripts/build_coarse.mjs",
+    "ortho": "node scripts/bake_ortho.mjs",
+    "data": "npm run fetch && npm run bake",
+    "verify": "node scripts/check_project.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

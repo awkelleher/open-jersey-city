@@ -4,7 +4,7 @@ What each layer is built from, how it is requested and under what terms. `layers
 
 ## OpenStreetMap
 
-Requested through the Overpass API by `scripts/fetch_all.mjs` on 2026-12-29: buildings and building parts, highways, parks, water, piers, addresses, named places, points of interest, transit, trees and street furniture.
+Requested through the Overpass API by `scripts/fetch_all.mjs` on 2026-12-29: buildings and building parts, highways, parks, water, piers, addresses, named places, points of interest, transit, trees and street furniture. For the view across the river: Manhattan buildings and building parts with a height tag, and the coastline.
 
 Terms: © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Databases derived from it must be shared under the same license.
 
@@ -54,6 +54,10 @@ OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bu
 
 `config/food_links.json` lists 96 places to eat and drink, each looked up on 2026-12-29. It holds links and short notes only. No menu text, prices or photos are copied. 3 menus are the restaurant's own page on Toast. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from.
 
+## Colgate Clock
+
+Place, size and direction come from USGS lidar tile K7B3. The dial and hand sizes are from [Wikipedia](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)), read on 2026-12-29. Its look follows [a 2009 photograph](https://commons.wikimedia.org/wiki/File:Colgate_Clock_Jersey_City_(1_of_2)_(3157735699).jpg) by Tony, CC BY 2.0. The photograph was looked at, not copied: no image is included.
+
 ## Published heights
 
 [List of tallest buildings in Jersey City](https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City), revision 1386335969, read on 2026-12-29. Used to test the model, and as the drawn height of Vantage Tower Two only.
@@ -63,6 +67,8 @@ OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bu
 - **Traffic**: federal HPMS 2023 volumes. Terms not confirmed.
 
 ## Not used
+
+New York City's building footprints were compared with the skyline's heights but are not included: OpenStreetMap's building parts give better shapes.
 
 Google Street View, Google 3D Tiles, Yelp photos, or anything else that cannot be redistributed. No paid service or API key.
 

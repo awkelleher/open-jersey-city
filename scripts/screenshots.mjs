@@ -49,6 +49,8 @@ try {
     await phone.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.3); await phone.waitForTimeout(400);
     const after = await at();
     assert(!after.big && Math.hypot(after.at[0] - before.at[0], after.at[1] - before.at[1]) > 20, 'a tap on the big phone map goes there');
+    await phone.evaluate(() => window.ob.walkAt(425, -60, 85, .08)); await phone.waitForTimeout(1200);
+    await phone.screenshot({ path: path.join(OUT, '44-phone-skyline.png') });
   })();
   phoneCheck.catch(() => {});
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /webgl|three/i.test(m.text()))) problems.push(`${m.type()} [${step}]: ${m.text()}`); });
@@ -233,6 +235,46 @@ try {
   await page.evaluate(() => window.ob.setMode('atlas')); await page.waitForTimeout(200);
   assert(!(await page.locator('#mini').isVisible()), 'no corner map in the atlas');
   assert(!(await chips()).length, 'no menu icons in the atlas');
+
+  // skyline, clock, boats and ferries
+  step = 'river';
+  const river = await page.evaluate(() => {
+    const { backdrop, boats, ferries, clock } = window.ob, bad = [];
+    for (const g of [backdrop.group, boats.group, ferries.group, clock.group]) g.traverse((o) => { if (o.geometry && [...o.geometry.attributes.position.array].some((v) => !Number.isFinite(v))) bad.push(o.name || o.type); });
+    // half an hour of ferries in a moment
+    const runs = ferries.runs, calls = {}; let gap = Infinity, jump = 0, before = runs.positions();
+    for (let t = 0; t < 1800; t += .1) {
+      runs.step(.1);
+      const now = runs.positions();
+      now.forEach((a, i) => {
+        if (a.waiting && !before[i].waiting) calls[a.name] = (calls[a.name] ?? 0) + 1;
+        jump = Math.max(jump, Math.hypot(a.x - before[i].x, a.y - before[i].y));
+        for (const b of now.slice(0, i)) gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y));
+      });
+      before = now;
+    }
+    window.ob.setTime(15 * 60 + 20);
+    const kinds = boats.moored.map((b) => (b.kind < 2 ? 'sail' : 'motor'));
+    return { bad, calls, gap, jump, ferries: before.length, sail: kinds.filter((k) => k === 'sail').length, motor: kinds.filter((k) => k === 'motor').length, moving: boats.positions().length };
+  });
+  assert.deepEqual(river.bad, [], 'every shape on the river is whole');
+  assert(river.sail > 50 && river.motor > 50 && river.moving >= 4, `sailboats and motorboats: ${JSON.stringify(river)}`);
+  assert(river.ferries === 5 && Object.keys(river.calls).length === 5 && Object.values(river.calls).every((n) => n >= 3), `every ferry keeps calling at its landings: ${JSON.stringify(river.calls)}`);
+  assert(river.gap > 20 && river.jump < 1.5, `ferries keep apart (${river.gap.toFixed(1)} m) and move smoothly`);
+  await page.waitForTimeout(200);
+  const hands = await page.evaluate(() => window.ob.clock.reads());
+  assert(Math.abs(hands.minute - 20) < .1 && Math.abs(hands.hour - 3.333) < .02, `the clock shows the model's time, 3:20: ${JSON.stringify(hands)}`);
+  await page.evaluate(() => { window.ob.lookFrom(345, -336, 14, 303, -331, 17); document.querySelector('#inspector').hidden = true; });
+  await page.waitForTimeout(600);
+  await page.mouse.click(720, 330); await page.waitForTimeout(500);
+  assert.match(await page.locator('#inspector').innerText(), /Colgate Clock/, 'clicking the clock opens its record');
+  await page.evaluate(() => { document.querySelector('#inspector-close').click(); window.ob.setTime(630); });
+  await shot('39-skyline', () => window.ob.walkAt(425, -60, 75, .1));
+  await shot('40-colgate-clock', () => window.ob.walkAt(352, -318, 250, .22));
+  await shot('41-marina', () => window.ob.lookFrom(-400, -440, 26, -430, -250, 0));
+  await shot('42-ferry', () => { const f = window.ob.ferries.positions().find((q) => !q.waiting && q.x < 1500 && q.x > 0) ?? window.ob.ferries.positions()[0], c = Math.cos(f.heading), s = Math.sin(f.heading); window.ob.lookFrom(f.x + c * 38 - s * 30, f.y + s * 38 + c * 30, 14, f.x, f.y, 2); });
+  await shot('43-skyline-night', () => { window.ob.setTime(1290); window.ob.walkAt(425, -60, 80, .1); });
+  await page.evaluate(() => { window.ob.setTime(630); window.ob.setMode('atlas'); });
 
   // controls
   step = 'controls';

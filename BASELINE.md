@@ -97,6 +97,19 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 - **Dock widths** are *estimated*: 2.4 m for lines longer than 45 m, 1.2 m for the rest.
 - A dock counts as floating if it is tagged so or its deck is below 1 m.
 
+- **Upper New York Bay** has no outline in OpenStreetMap, only a coastline. Its water fills the space between the river's southern edge, that coastline and the edge of the ground.
+
+## Skyline
+
+- Outlines, heights and roof shapes are OpenStreetMap's: 20 m and taller in Lower Manhattan, 70 m and taller in Midtown. Where a building is mapped in parts, the parts are drawn and the whole outline fills in only the lowest 20 m.
+- Shapes that cannot be seen over the buildings in front of them from any of seven viewpoints in `config/area.json` are left out: 3,771 of 6,650 are kept.
+- Far land is drawn flat at 1.6 m, so buildings on high ground stand too low.
+- The largest height tag, One World Trade Center's, is checked against 541 m by `npm run verify`. City records give 472 m for Central Park Tower and 426 m for 432 Park Avenue, and OpenStreetMap agrees with both. OpenStreetMap heights often include a mast or crown that the city's roof heights leave out, such as the Empire State Building's.
+
+## Colgate Clock
+
+`scripts/python/measure_clock.py` fits an upright plane through the lidar returns above the sign board. *Measured*: the octagon is 17.0 m wide, its top is at 27.4 m NAVD88, and it faces 6.6° south of east, towards Lower Manhattan. The dial (15.24 m) and the hands (7.87 m and 6.10 m) are published sizes. The hands show the time set in the model.
+
 ## Transit
 
 - **Bus stops** list the routes mapped within 14 m. This is an *estimate* by position.
@@ -136,5 +149,9 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - Sea wall and deck finishes, piles, ripples and the colour of the water.
 - Station posts, shelters, benches, signs, wires, poles and PATH entrance designs.
 - The trams, including when and how fast they run.
+- All boats, moored or moving. Berths are worked out from the mapped docks and finger piers, clear of land, other boats and ferry routes.
+- The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time.
+- The skyline's windows, lights and haze, and its colours where OpenStreetMap records none.
+- The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
 - Weather and sunlight colours. The sun's position is calculated.

@@ -139,7 +139,8 @@ export interface TransitData {
   rails: { id: string; kind: string; name?: string; tunnel?: boolean; bridge?: boolean; wire?: boolean; c: number[] }[];
   platforms: { id: string; shelter?: boolean; canopy?: string; c: number[] }[];
   entrances: { id: string; x: number; y: number; g: number; wheelchair?: boolean; lift?: boolean }[];
-  ferries: { id: string; name: string; c: number[] }[];
+  /** `run`: the whole route, beyond the modelled area, for the ferries that are drawn moving */
+  ferries: { id: string; name: string; c: number[]; run?: number[] }[];
   stations: Stop[];
   busRoutes: { id: string; ref: string; name?: string; operator?: string; segs: number[][] }[];
   busStops: Stop[];
@@ -159,6 +160,15 @@ export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
   pois: Poi[];
   historic: Poi[];
+  clock?: ClockFacts;
+}
+/** The Colgate Clock: place, size and direction measured from lidar, dial and hands from published sizes. */
+export interface ClockFacts { id: string; x: number; y: number; ground: number; width: number; top: number; facing: number; dial: number; minuteHand: number; hourHand: number }
+
+/** Far-off towers. z0, z1: metres above ground; r: 1 pointed, 2 domed, 3 sloping roof, rh metres high; dir: compass direction a slope faces. */
+export interface SkylineData {
+  features: { id: string; z0: number; z1: number; c: number[]; r?: number; rh?: number; dir?: number; col?: string; glass?: number; name?: string }[];
+  shores: number[][];
 }
 
 export interface TourStop { key: string; title: string; blurb: string; x: number; y: number; g: number; dist: number; heading: number; pitch: number; anchoredTo: string }
@@ -216,6 +226,8 @@ export interface World {
   landcover: LandcoverFeature[];
   waterways: Waterway[];
   docks: Dock[];
+  /** Made-up courses for boats under way: centre, half-lengths and tilt of an oval, and metres a second. */
+  courses: { sail: boolean; x: number; y: number; a: number; b: number; tilt: number; v: number }[];
   waterLevel: number;
   transit: TransitData;
   places: PlacesData;
@@ -300,7 +312,7 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], waterLevel: 0,
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], courses: [], waterLevel: 0,
     transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
     traffic: null,
@@ -315,7 +327,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (world.meta.counts.trafficWays) names.push('traffic');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
-  Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
+  Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, courses: got.landcover.courses, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
     places: got.places, search: got.search, corrections: got.corrections_applied });
   if (got.transit) world.transit = got.transit;
   if (got.traffic) world.traffic = got.traffic;
@@ -372,3 +384,6 @@ export function pairs(flat: number[]): [number, number][] {
   for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]);
   return out;
 }
+
+/** The view across the river. */
+export const loadSkyline = async (onProgress?: Progress) => (await download(['skyline.json'], onProgress))[0] as SkylineData;

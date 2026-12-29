@@ -1,0 +1,11 @@
+{
+ "source": "USGS 3DEP lidar, tile K7B3.laz",
+ "returnsUsed": 972,
+ "planeSpreadM": 0.39,
+ "x": 303.4,
+ "y": -331.0,
+ "ground": 2.5,
+ "width": 17.0,
+ "top": 27.4,
+ "facing": -6.6
+}

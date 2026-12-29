@@ -63,6 +63,13 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Each building's record links to Zillow: houses to their own page, all buildings to what is for sale around them.
 - [ ] For-sale signs on the buildings. Needs a listings service with an account and key, and its terms read first.
 
-## Next
+## 2026-12-29: stage 5, skyline, clock, boats and ferries
 
-5. Lower Manhattan skyline as a backdrop, if performance allows.
+- [x] Manhattan across the river: 3,771 mapped shapes in one draw call, a 0.5 MB file loaded last. Lit at night, hidden in fog.
+- [x] The far shores and the river out to the horizon, so the model no longer ends in empty space.
+- [x] The Colgate Clock, measured from lidar. Its hands follow the model's time.
+- [x] 306 sailboats and motorboats at the mapped docks, and five under way.
+- [x] Five ferries on mapped routes that dock, wait, back out and give way to each other.
+- [x] Upper New York Bay is water. Its corner of the model was drawn as land.
+- [x] Still 60 fps in every test view on Intel UHD 770 graphics.
+- [ ] The first switch to the jet pack freezes for about 2.5 s on that chip. It did before this stage too.

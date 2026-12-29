@@ -4,7 +4,7 @@ A 3D model of Paulus Hook and Exchange Place in Jersey City, New Jersey, that ru
 
 ![Paulus Hook and Exchange Place from the Hudson](screenshots/01-overview.png)
 
-This is stage 4. Buildings have fronts, and the waterfront, piers, PATH and Light Rail, trees and an aerial photo of the ground are in place. Positions, heights, names and species come from records. Finishes, tree crowns, station designs and the moving trams are illustrative.
+This is stage 5. Buildings have fronts, and the waterfront, piers, PATH and Light Rail, trees and an aerial photo of the ground are in place. Manhattan stands across the river, the Colgate Clock tells the model's time, and ferries run their mapped routes. Positions, heights, names and species come from records. Finishes, tree crowns, station designs, boats and the moving trams and ferries are illustrative.
 
 ## Run it
 
@@ -61,6 +61,8 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
 | Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
+| Manhattan skyline, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
+| Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
 Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded, and neither are the surveyors' names in the tree records.
@@ -86,6 +88,9 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Docks mapped as lines have estimated widths**, and you cannot walk on them. Railings are not mapped, so none are drawn.
 - **PATH is underground.** Its tunnels show as a line on the map. Three street entrances are drawn; five more are inside buildings.
 - **The trams run to no timetable.** Shelters, wires, poles and signs are illustrative.
+- **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Hoboken, Newport, Liberty State Park and Brooklyn are bare land beyond the modelled area.
+- **The boats are made up.** They lie along mapped docks, but nobody has recorded which boats are there. Ferries follow five mapped routes at an invented pace and to no timetable.
+- **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
@@ -103,9 +108,10 @@ The area and its sources are in [`config/area.json`](config/area.json).
 1. Change `bbox`, `origin`, `home`, `place` and `postal`. Zillow links to houses use one ZIP code for the whole area.
 2. List the lidar tiles, elevation file and aerial imagery tiles that cover the new box under `sources`. Point `trees` at a local inventory, or leave its records empty to use OpenStreetMap trees only. The [USGS National Map downloader](https://apps.nationalmap.gov/downloader/) shows tile names. Keep the `crs` in step with the survey.
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
-4. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-5. Rewrite the stops in `layers/tour.source.json`, and give every place to eat or drink an entry in `config/food_links.json`.
-6. Rebuild and check:
+4. Remove or replace `backdrop` (the far view), `clock`, `coastWater`, `boatCourses` and `ferriesRunning`. Each can be left out.
+5. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
+6. Rewrite the stops in `layers/tour.source.json`, and give every place to eat or drink an entry in `config/food_links.json`.
+7. Rebuild and check:
 
 ```bash
 python -m venv .venv

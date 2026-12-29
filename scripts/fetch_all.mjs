@@ -5,7 +5,7 @@
 //   node scripts/fetch_all.mjs --refresh  # re-download everything
 //   node scripts/fetch_all.mjs osm        # only some groups
 //
-// Groups: parcels, osm, transit, trees. Lidar, terrain and aerial imagery are
+// Groups: parcels, osm, transit, trees, skyline. Lidar, terrain and aerial imagery are
 // large binary files, fetched by the scripts in scripts/python/.
 
 import { arcgisLayer, cachedJSON, overpass } from './lib/fetchers.mjs';
@@ -100,7 +100,19 @@ async function trees() {
   await overpass('osm_trees.json', `[out:json][timeout:120];(node[natural=tree]${bb};way[natural=tree_row]${bb};);out geom;`);
 }
 
-const groups = { parcels, osm, transit, trees };
+// Buildings and shoreline across the river, for the view only.
+async function skyline() {
+  if (!AREA.backdrop) return;
+  const { buildings, shoreFetch: s } = AREA.backdrop;
+  console.log('Skyline (OpenStreetMap)');
+  for (const [i, b] of buildings.entries()) {
+    const at = `[height](${b.south},${b.west},${b.north},${b.east})(if:number(t["height"])>=${b.minHeight})`;
+    await overpass(`osm_skyline_${i + 1}.json`, `[out:json][timeout:180];(way[building]${at};rel[building]${at};way["building:part"]${at};rel["building:part"]${at};);out geom;`);
+  }
+  await overpass('osm_shoreline.json', `[out:json][timeout:180];way[natural=coastline](${s.south},${s.west},${s.north},${s.east});out geom;`);
+}
+
+const groups = { parcels, osm, transit, trees, skyline };
 for (const [name, fn] of Object.entries(groups)) {
   if (!run(name)) continue;
   try {

@@ -20,6 +20,7 @@ import {
 import { loadCorrections, applyCorrections } from './lib/corrections.mjs';
 import { readInventory, describeFacade } from './lib/facades.mjs';
 import { streetObjects } from './lib/street_objects.mjs';
+import { buildShore, buildSkyline } from './lib/skyline.mjs';
 
 const OUT = path.join(ROOT, 'public', 'data');
 fs.mkdirSync(OUT, { recursive: true });
@@ -46,6 +47,7 @@ function geomPolys(g) {
   const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
   return polys.map((p) => p.map((r) => stripClosing(projRing(r))).filter((r) => r.length >= 3)).filter((p) => p.length);
 }
+const lineOfWay = (e) => e.geometry.map((p) => project(p.lon, p.lat));
 /** OSM way or multipolygon relation -> array of polygons in local metres. */
 function osmPolys(e) {
   if (e.type === 'way') {
@@ -416,6 +418,22 @@ for (const e of gw.elements) {
     landcover.push({ id: `osm-${e.type}-${e.id}${twin ? `~${twin + 1}` : ''}`, kind, name: t.name ?? named, nameSource: t.name ? undefined : named && 'config/area.json', operator: t.operator, access: t.access, area, ...(kind === 'pier' ? deckFacts(e) : {}), rings: sp.map(flat) });
   }
 }
+// The bay has no outline of its own: it lies between the river's southern edge, the coastline and the edge of the ground.
+const shoreDoc = AREA.backdrop || AREA.coastWater ? raw('osm_shoreline.json') : null;
+if (AREA.coastWater) {
+  const [x0, y0, x1] = EXTENT, river = landcover.find((l) => l.id === `osm-${AREA.coastWater.beside.replace('/', '-')}`), ring = river.rings[0].flatMap((v, i, a) => (i % 2 ? [] : [[v, a[i + 1]]]));
+  const east = ring.filter((p) => p[0] > x1 - 2).sort((a, b) => a[1] - b[1])[0], next = ring.map((p, i) => [p, ring[(i + 1) % ring.length], ring[(i + ring.length - 1) % ring.length]]).find(([p]) => p === east);
+  // follow the river's southern edge west until it meets the coast
+  const step = next[1][0] < next[2][0] || next[1][1] > east[1] + 50 ? (Math.abs(next[1][0] - east[0]) < 2 ? -1 : 1) : (Math.abs(next[2][0] - east[0]) < 2 ? 1 : -1);
+  const coast = shoreDoc.elements.flatMap((e) => clipLine(lineOfWay(e), EXTENT)).filter((c) => c.some((p) => p[1] < y0 + 1)), edge = [east];
+  const toCoast = (p) => Math.min(...coast.flat().map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])));
+  for (let i = ring.indexOf(east); toCoast(edge.at(-1)) > 12 && edge.length < ring.length;) { i = (i + step + ring.length) % ring.length; edge.push(ring[i]); }
+  const side = coast.find((c) => c.some((q) => Math.hypot(q[0] - edge.at(-1)[0], q[1] - edge.at(-1)[1]) <= 12)), down = side.at(-1)[1] < side[0][1] ? side : [...side].reverse();
+  const from = down.reduce((b, q, i) => (Math.hypot(q[0] - edge.at(-1)[0], q[1] - edge.at(-1)[1]) < Math.hypot(down[b][0] - edge.at(-1)[0], down[b][1] - edge.at(-1)[1]) ? i : b), 0);
+  const bay = [...edge, ...simplify(down.slice(from), .3), [x1, y0]];
+  if (ringArea(bay) < 0) bay.reverse();
+  landcover.push({ id: 'osm-coastline-bay', kind: 'water', name: AREA.coastWater.name, nameSource: 'config/area.json', area: Math.round(Math.abs(ringArea(bay))), rings: [flat(bay)] });
+}
 // draw order: water, then big to small, with piers over the water they stand in
 const rank = (l) => (l.kind === 'water' ? 0 : 1);
 landcover.sort((a, b) => rank(a) - rank(b) || b.area - a.area);
@@ -468,7 +486,7 @@ const inArea = (x, y) => x > AREA_RECT[0] && x < AREA_RECT[2] && y > AREA_RECT[1
 // ---------------------------------------------------------------- transit
 const tr = raw('osm_transit.json'), busDoc = raw('osm_bus_routes.json');
 const segGapTo = ([x, y], ring) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l)); return Math.hypot(x - a[0] - t * (b[0] - a[0]), y - a[1] - t * (b[1] - a[1])); }));
-const lineOf = (e) => e.geometry.map((p) => project(p.lon, p.lat));
+const lineOf = lineOfWay;
 const NJT = 'NJ Transit', PATH = 'PATH (Port Authority of New York and New Jersey)';
 const rails = [], platforms = [], stations = [], entrances = [], ferries = [];
 for (const e of tr.elements) {
@@ -485,7 +503,8 @@ for (const e of tr.elements) {
     const [x, y] = project(e.lon, e.lat);
     entrances.push({ id, x: r1(x), y: r1(y), g: deckAt(x, y), wheelchair: t.wheelchair === 'yes' || undefined, lift: t.highway === 'elevator' || undefined });
   } else if (e.type === 'way' && t.route === 'ferry') {
-    clipLine(simplify(lineOf(e), 1), AREA_RECT).forEach((pts, i) => ferries.push({ id: `${id}${i ? `~${i + 1}` : ''}`, name: t.name ?? (t.from && t.to ? `${t.from} - ${t.to}` : 'Ferry'), c: flat(pts) }));
+    const whole = simplify(lineOf(e), 1), running = (AREA.ferriesRunning ?? []).includes(`way/${e.id}`);
+    clipLine(whole, AREA_RECT).forEach((pts, i) => ferries.push({ id: `${id}${i ? `~${i + 1}` : ''}`, ...(running && !i ? { run: flat(whole) } : {}), name: t.name ?? (t.from && t.to ? `${t.from} - ${t.to}` : 'Ferry'), c: flat(pts) }));
   }
 }
 // Ferry terminals: the landing point, or the building where that is all there is.
@@ -725,16 +744,28 @@ const tour = readJSON(path.join(ROOT, 'layers', 'tour.source.json')).stops.map((
   return { key: s.key, title: s.title, blurb, dist: s.dist, heading: s.heading, pitch: s.pitch, x: r1(x), y: r1(y), g: r1(ground(x, y)), anchoredTo: (b || l).id };
 });
 
+// ---------------------------------------------------------------- the view across the river, and the clock
+const skyDocs = (AREA.backdrop?.buildings ?? []).map((_, i) => raw(`osm_skyline_${i + 1}.json`));
+const skyline = AREA.backdrop ? buildSkyline(skyDocs.flatMap((d) => d.elements)) : null, shores = skyline ? buildShore(shoreDoc.elements) : [];
+if (skyline) console.log(`  skyline: ${skyline.features.length} of ${skyline.considered} mapped shapes can be seen, ${shores.length} shorelines`);
+let clock;
+if (AREA.clock) {
+  const seen = derived('clock.json'), poi = pois.find((p) => p.id === `osm-${AREA.clock.osm.replace('/', '-')}`);
+  if (!poi) throw new Error('the clock in config/area.json is not among the mapped places');
+  clock = { id: poi.id, ...Object.fromEntries(['x', 'y', 'ground', 'width', 'top', 'facing'].map((k) => [k, seen[k]])), dial: AREA.clock.dial, minuteHand: AREA.clock.minuteHand, hourHand: AREA.clock.hourHand };
+}
+
 // ---------------------------------------------------------------- write layers
 const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
 W('buildings.json', { count: buildings.length, features: buildings });
 W('parcels.json', { count: parcels.length, features: parcels });
 W('roads.json', { count: roads.length, features: roads });
-W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, waterLevel: shore.waterLevel });
+W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, courses: AREA.boatCourses ?? [], waterLevel: shore.waterLevel });
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
 W('objects.json', { count: objects.length, features: objects });
-W('places.json', { neighborhoods, pois, historic: [] });
+W('places.json', { neighborhoods, pois, historic: [], clock });
+if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores });
 W('search.json', search);
 W('tour.json', tour);
 
@@ -757,7 +788,7 @@ Object.assign(counts, {
   docks: docks.length, decksMeasured: [...landcover, ...docks].filter((l) => l.deckSrc === 'measured').length, shorePoints: Object.values(shore.grid).reduce((n, l) => n + l.length, 0),
   stops: stations.length + busStops.length, stations: stations.length, busStops: busStops.length, busRoutes: busRoutes.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, ferryRoutes: ferries.length, canopies: platforms.filter((p) => p.canopy).length,
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
-  groundImagery: 1,
+  groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
   corrections: corrReport.applied.length,
 });
@@ -831,9 +862,15 @@ const layers = [
     snapshot: osmSnap, featureCount: stations.length + busStops.length + entrances.length + rails.length + platforms.length, provenance: 'measured+estimated+illustrative',
     breakdown: { stationsAndLandings: stations.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, busStops: busStops.length, busRoutes: busRoutes.length, ferryRoutes: ferries.length },
     estimated: 'A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams.',
-    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable.',
+    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.',
     gaps: 'PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.',
   },
+  ...(!skyline ? [] : [{
+    id: 'skyline', title: `${AREA.backdrop.name} skyline & far shores`, file: 'public/data/skyline.json', group: 'Context', source: 'OpenStreetMap building, building:part and natural=coastline', ...OSM,
+    snapshot: fetchedDate(skyDocs[0]), featureCount: skyline.features.length, provenance: 'measured+illustrative', breakdown: { considered: skyline.considered, steppedBuildings: skyline.stepped, shorelines: shores.length },
+    notes: `Outlines, heights and roof shapes are as mapped by volunteers. ${AREA.backdrop.buildings.map((b) => `${b.name}: ${b.minHeight} m and taller`).join('; ')}. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.`,
+    gaps: `Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Hoboken, Newport, Liberty State Park and Brooklyn are bare land.`,
+  }]),
   {
     id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',
     snapshot: AREA.sources.trees.surveyed, featureCount: trees.length, provenance: 'measured+illustrative', breakdown: { city: cityCount, openStreetMap: trees.length - cityCount, stumpsSkipped: stumps },

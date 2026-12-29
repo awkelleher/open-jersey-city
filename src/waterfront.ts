@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LandcoverFeature, World } from './data';
 import { pairs } from './data';
-import { ENV, GLSL_COMMON } from './env';
+import { ENV, GLSL_COMMON, farHaze, hazePatch } from './env';
 import { inPolygon } from './land';
 
 type Ground = (x: number, y: number) => number;
@@ -64,9 +64,10 @@ export function toShape(rings: number[][]) {
 /** Fixed piers are part of the ground; floating ones are drawn as docks at their own level. */
 export const isFixedPier = (l: LandcoverFeature) => l.kind === 'pier' && !l.floating;
 
-function waterMaterial() {
+export function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#44584f', roughness: .2, metalness: 0, envMapIntensity: 1.1 });
   m.onBeforeCompile = (sh) => {
+    hazePatch(sh);
     sh.uniforms.uTime = ENV.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix * vec4(position, 1.)).xyz;');
@@ -88,14 +89,14 @@ diffuseColor.rgb *= .86 + .28 * obFbm(vWW.xz * .021 + uTime * .006);`)
   normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1., -slope.y)), 0.)).xyz);
 }`);
   };
-  m.customProgramCacheKey = () => 'jc-water-v1';
+  m.customProgramCacheKey = () => 'jc-water-v2';
   return m;
 }
 
 export class Waterfront {
   group = new THREE.Group();
   private water: THREE.Mesh;
-  private flat = new THREE.MeshLambertMaterial({ color: '#9fc3d3' });
+  private flat = farHaze(new THREE.MeshLambertMaterial({ color: '#9fc3d3' }));
   private real = waterMaterial();
   private decks: THREE.Mesh;
   /** tops of the fixed piers, which wear the same map or aerial photo as the ground */

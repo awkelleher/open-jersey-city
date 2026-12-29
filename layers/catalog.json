@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T19:51:44.125Z",
+  "generated": "2026-12-29T20:19:12.963Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -20,8 +20,8 @@
     "paths": 167,
     "roadsWithBikeFacility": 61,
     "namedStreets": 31,
-    "landcover": 93,
-    "waterBodies": 3,
+    "landcover": 94,
+    "waterBodies": 4,
     "piers": 8,
     "docks": 91,
     "decksMeasured": 97,
@@ -41,6 +41,8 @@
     "stumpsSkipped": 34,
     "objects": 237,
     "groundImagery": 1,
+    "skyline": 3771,
+    "ferriesRunning": 5,
     "neighborhoods": 2,
     "pois": 200,
     "foodPlaces": 96,
@@ -176,10 +178,10 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2026-12-29",
-      "featureCount": 184,
+      "featureCount": 185,
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
-        "water": 3,
+        "water": 4,
         "park": 53,
         "grass": 17,
         "pier": 8,
@@ -228,8 +230,28 @@
         "ferryRoutes": 7
       },
       "estimated": "A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams.",
-      "notes": "Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable.",
+      "notes": "Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.",
       "gaps": "PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.",
+      "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
+    },
+    {
+      "id": "skyline",
+      "title": "Manhattan skyline & far shores",
+      "file": "public/data/skyline.json",
+      "group": "Context",
+      "source": "OpenStreetMap building, building:part and natural=coastline",
+      "sourceUrl": "https://www.openstreetmap.org/copyright",
+      "license": "ODbL-1.0 © OpenStreetMap contributors",
+      "snapshot": "2026-12-29",
+      "featureCount": 3771,
+      "provenance": "measured+illustrative",
+      "breakdown": {
+        "considered": 6650,
+        "steppedBuildings": 223,
+        "shorelines": 12
+      },
+      "notes": "Outlines, heights and roof shapes are as mapped by volunteers. Lower Manhattan: 20 m and taller; Midtown: 70 m and taller. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.",
+      "gaps": "Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Hoboken, Newport, Liberty State Park and Brooklyn are bare land.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

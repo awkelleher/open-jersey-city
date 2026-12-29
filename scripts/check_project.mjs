@@ -34,7 +34,7 @@ const few = (arr) => (arr.length ? `: ${arr.slice(0, 5).map((f) => f.id ?? f).jo
 const EXPECT = AREA.checks;
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -46,7 +46,7 @@ const buildings = read('buildings.json').features;
 const parcels = read('parcels.json').features;
 const roads = read('roads.json').features;
 const lc = read('landcover.json');
-const places = read('places.json');
+const places = read('places.json', 'skyline.json');
 const transit = read('transit.json');
 const trees = read('trees.json');
 const objects = read('objects.json').features;
@@ -273,6 +273,28 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(ferries.length > 0 && ferries.every((f) => f.name), `ferry routes: ${ferries.length}`);
 }
 
+// ---------------------------------------------------------------- the view across the river, the clock and the boats
+if (AREA.backdrop) {
+  const sky = read('skyline.json'), F = sky.features, S = sky.shores.map(pts), dry = (x, y) => S.some((r) => inRing(r, x, y));
+  ok(F.length > 1000 && F.length === sky.count, `skyline shapes: ${F.length}`);
+  ok(F.every((f) => /^(way|relation)\/\d+$/.test(f.id) && f.c.length >= 6 && f.c.every(Number.isFinite) && f.z0 >= 0 && f.z1 > f.z0 && f.z1 < 560), 'skyline shapes are mapped, whole and of plausible height');
+  const mid = F.map((f) => { const c = pts(f.c); return [c.reduce((s, q) => s + q[0], 0) / c.length, c.reduce((s, q) => s + q[1], 0) / c.length, f]; }), wet = mid.filter(([x, y]) => !dry(x, y));
+  ok(wet.length < F.length * .01, `skyline shapes standing in the river: ${wet.length}`);
+  const top = [...mid].sort((a, b) => b[2].z1 - a[2].z1)[0][2];
+  ok(top.name === 'One World Trade Center' && Math.abs(top.z1 - 541) < 2, `the tallest is ${top.name}, ${top.z1} m`);
+  ok(dry(0, 0) && !dry(900, 0) && dry(2500, -300), 'both banks are land and the river between them is not');
+  ok(fs.statSync(path.join(D, 'skyline.json')).size < 6e5, 'the skyline stays a small download');
+}
+if (AREA.clock) {
+  const k = places.clock, p = places.pois.find((q) => q.id === k?.id);
+  ok(p && Math.hypot(p.x - k.x, p.y - k.y) < 3 && k.width > k.dial && k.width < k.dial * 1.2 && k.minuteHand > k.hourHand, `the clock measured in the lidar stands at its mapped place and fits its published dial (${k?.width} m wide, dial ${k?.dial} m)`);
+}
+ok((AREA.ferriesRunning ?? []).every((id) => transit.ferries.some((f) => f.id === `osm-${id.replace('/', '-')}` && f.run?.length >= 4)), `ferries that run have their whole route: ${transit.ferries.filter((f) => f.run).length}`);
+{
+  const boats = ['transit', 'landcover'].map((id) => catalog.layers.find((l) => l.id === id));
+  ok(/Boats at the docks .* are illustrative/.test(boats[0].notes), 'the boats and ferries are labelled illustrative');
+}
+
 // ---------------------------------------------------------------- trees, furniture and imagery
 {
   const T = trees.features, city = T.filter((t) => t.src === 'city');
@@ -311,6 +333,7 @@ for (const s of tour) ok(inArea(s.x, s.y) && s.anchoredTo && !/fallback/.test(s.
 
 // ---------------------------------------------------------------- catalog
 const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1,
+  ...(AREA.backdrop ? { skyline: read('skyline.json').features.length } : {}),
   transit: ['stations', 'busStops', 'entrances', 'rails', 'platforms'].reduce((n, k) => n + transit[k].length, 0) };
 for (const l of catalog.layers) {
   ok(['id', 'title', 'source', 'sourceUrl', 'license', 'snapshot', 'featureCount', 'provenance', 'gaps'].every((k) => l[k] !== undefined && l[k] !== ''), `catalog entry complete: ${l.id}`);

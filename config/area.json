@@ -15,6 +15,28 @@
     "lon": -74.0375
   },
   "contextMargin": 350,
+  "backdrop": {
+    "name": "Manhattan",
+    "about": "The view across the river. Buildings outside the modelled area, drawn as simple shapes that cannot be opened.",
+    "buildings": [
+      { "name": "Lower Manhattan", "south": 40.6995, "west": -74.0205, "north": 40.7255, "east": -73.9955, "minHeight": 20 },
+      { "name": "Midtown", "south": 40.7255, "west": -74.0125, "north": 40.769, "east": -73.965, "minHeight": 70 }
+    ],
+    "standIn": 20,
+    "views": [[430, -60, 5], [430, -330, 5], [450, 430, 5], [0, 0, 60], [450, -100, 150], [300, 200, 400], [-600, -300, 400]],
+    "shore": { "south": 40.682, "west": -74.085, "north": 40.79, "east": -73.95 },
+    "shoreFetch": { "south": 40.655, "west": -74.09, "north": 40.8, "east": -73.95 }
+  },
+  "clock": { "osm": "node/2525734185", "lat": 40.7120202, "lon": -74.0339164, "dial": 15.24, "minuteHand": 7.87, "hourHand": 6.1, "sizes": "https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)" },
+  "coastWater": { "name": "Upper New York Bay", "beside": "relation/2389611", "why": "OpenStreetMap maps the bay only by its coastline. Its northern edge here is the southern edge of the Hudson River." },
+  "boatCourses": [
+    { "sail": true, "x": 905, "y": -620, "a": 170, "b": 60, "tilt": 1.2, "v": 2.6 },
+    { "sail": true, "x": 1010, "y": 560, "a": 190, "b": 55, "tilt": 1.35, "v": 2.9 },
+    { "sail": true, "x": 780, "y": -820, "a": 130, "b": 45, "tilt": 0.3, "v": 2.2 },
+    { "sail": false, "x": 1270, "y": 480, "a": 330, "b": 60, "tilt": 1.42, "v": 8.5 },
+    { "sail": false, "x": 1120, "y": -520, "a": 300, "b": 80, "tilt": 1.25, "v": 9.5 }
+  ],
+  "ferriesRunning": ["way/207411168", "way/285578513", "way/285585246", "way/718436925", "way/285554297"],
   "terrainCell": 5,
   "home": {
     "lat": 40.7152,

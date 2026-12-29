@@ -11,13 +11,16 @@ import { MiniMap } from './minimap';
 import { NearbyPlaces, type Front } from './nearby';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
-import { DownloadError, loadLayout, loadStreets, loadFeatures, nextFrame, makeGround, toLonLat, pairs, type SearchEntry, type Catalog } from './data';
+import { DownloadError, loadLayout, loadSkyline, loadStreets, loadFeatures, nextFrame, makeGround, toLonLat, pairs, type SearchEntry, type Catalog } from './data';
 import { buildBlocks, buildRoadSketch } from './coarse';
 import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from './terrain';
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
 import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
 import { Pace } from './pace';
+import { Backdrop } from './backdrop';
+import { Boats, Ferries } from './boats';
+import { ColgateClock } from './clock';
 import { Waterfront } from './waterfront';
 import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
@@ -41,7 +44,7 @@ export type Mode = 'atlas' | 'walk' | 'bike' | 'drive' | 'jet' | 'xray';
 const RIDE_MODES: Mode[] = ['bike', 'drive', 'jet'];
 const isRide = (m: Mode) => RIDE_MODES.includes(m);
 const isStreet = (m: Mode) => m === 'walk' || isRide(m);
-type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks';
+type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'boats' | 'skyline';
 
 /** animated pedestrians within 75 m: fewer on phones and fanless laptops */
 const PEOPLE_CAP: Record<Quality, number> = { low: 10, medium: 16, high: 18 };
@@ -97,7 +100,7 @@ async function main() {
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -162,13 +165,13 @@ async function main() {
     world.places.pois.forEach((p, i) => {
       const st = CAT_STYLE[p.cat] || CAT_STYLE.amenity;
       if (!p.landmark && p.cat !== 'business') return;
-      specs.push({ text: p.name, cls: 'poi', dot: st[2], x: p.x, y: p.g + 8, z: -p.y, priority: st[0], maxDist: st[1], minDist: p.cat === 'business' ? 55 : 0, layer: 'landmarks', onClick: () => select({ kind: 'poi', index: i, f: p }, true) });
+      specs.push({ text: p.name, cls: 'poi', dot: st[2], x: p.x, y: p.g + (p.id === world.places.clock?.id ? 30 : 8), z: -p.y, priority: st[0], maxDist: st[1], minDist: p.cat === 'business' ? 55 : 0, layer: 'landmarks', onClick: () => select({ kind: 'poi', index: i, f: p }, true) });
     });
     labels = new LabelLayer($('#labels'), specs);
   }
 
   // ------------------------------------------------------------ layer toggles
-  const layerState: Record<LayerKey, boolean> = { objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true };
+  const layerState: Record<LayerKey, boolean> = { objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, boats: true, skyline: true };
   function renderLayers() {
     const n = world.meta.counts;
     const LAYERS: { key: LayerKey; name: string; sw: string; count: number | undefined }[] = [
@@ -182,6 +185,8 @@ async function main() {
       ...(n.trees ? [{ key: 'trees' as const, name: 'Trees', sw: '#7d9b58', count: n.trees }] : []),
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
+      ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
+      ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
     ];
     $('#layer-list').innerHTML = LAYERS.map((l) => `<label class="layer"><input type="checkbox" data-layer="${l.key}" ${layerState[l.key] ? 'checked' : ''}/><span class="sw" style="background:${l.sw}"></span><span class="name">${l.name}</span><span class="count">${l.count?.toLocaleString() ?? '…'}</span></label>`).join('');
   }
@@ -197,6 +202,9 @@ async function main() {
     if (transit) transit.visible = layerState.transit;
     if (stations) stations.group.visible = layerState.transit;
     if (trams) trams.group.visible = layerState.transit;
+    if (boats) boats.group.visible = layerState.boats;
+    if (ferries) ferries.group.visible = layerState.boats;
+    if (clock) clock.group.visible = layerState.buildings;
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
       labels.hiddenLayers.clear();
@@ -254,6 +262,7 @@ async function main() {
     atmosphere.setRealistic(real && isStreet(mode));
     terrain?.setGround(real && terrain.aerialReady());
     if (terrain) waterfront?.setLook(real, terrain.mesh.material as THREE.Material);
+    backdrop?.setLook(real);
     streets?.setRealistic(real);
     infill?.setRealistic(real);
     trees?.setRealistic(real);
@@ -755,6 +764,7 @@ async function main() {
     if (layerState.buildings) targets.push(...buildings.chunks.map((c) => c.mesh));
     if (trees && layerState.trees) targets.push(trees.crowns);
     if (stops && layerState.transit) targets.push(...stops.pickables);
+    if (clock && layerState.buildings) targets.push(...clock.pickables);
     if (layerState.streets) targets.push(streets.streets);
     if (layerState.bike) targets.push(streets.bike);
     if (layerState.streets && infill) targets.push(infill.mesh);
@@ -780,6 +790,7 @@ async function main() {
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
+    if (o.userData.poi) return choose(idIndex.get(o.userData.poi) ?? null);
     if (o.userData.layer === 'station') { const i = o.userData.index; return choose({ kind: 'station', index: i, f: world.transit.stations[i] }); }
     if (o.userData.layer === 'busstop' && hit.instanceId != null) return choose({ kind: 'busstop', index: hit.instanceId, f: world.transit.busStops[hit.instanceId] });
     if ((o === infill?.mesh || o === streets.streets || o === streets.bike) && hit.faceIndex != null) {
@@ -859,7 +870,7 @@ async function main() {
     const c = world.meta.counts;
     $('#modal-body').innerHTML = `<div class="about">
       <h2>About ${esc(world.meta.name)}</h2>
-      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather and the trams are simulations, and the trams run to no timetable.</p>
+      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather, trams, ferries and boats are simulations. The trams and ferries follow mapped tracks and routes but run to no timetable, and the boats at the docks are made up.</p>
       <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height, ${c.buildingsForReview} flagged for review) · ${c.parcels.toLocaleString()} tax lots · ${c.namedStreets} named streets. Lidar flown ${esc(world.meta.snapshots.lidar)}. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
       <h3>Credits</h3>
       <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
@@ -1068,6 +1079,10 @@ async function main() {
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     objects?.tick(dt);
     trams?.tick(dt);
+    boats?.tick(dt);
+    ferries?.tick(dt);
+    clock?.update(minutes);
+    backdrop?.update(isStreet(mode), dist, layerState.skyline);
     if (traffic) {
       traffic.player = mode === 'walk' ? { x: camera.position.x, y: -camera.position.z } : isRide(mode) && ride.kind !== 'jet' ? { x: ride.x, y: ride.y, car: ride.kind === 'drive' } : null;
       traffic.update(dt, tfx, tfy, layerState.streets && (isStreet(mode) || dist < 2600));
@@ -1188,6 +1203,10 @@ async function main() {
     get trees() { return trees; },
     get stations() { return stations; },
     get trams() { return trams; },
+    get boats() { return boats; },
+    get ferries() { return ferries; },
+    get clock() { return clock; },
+    get backdrop() { return backdrop; },
     minimap,
     goTo,
     aerial: () => !!terrain?.aerialReady(),
@@ -1352,7 +1371,11 @@ async function main() {
     objects.setPeopleCap(PEOPLE_CAP[atmosphere.quality]);
     stops ??= buildStops(world, heights, roadNet, streetSurface);
     if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); }
-    scene.add(objects.group, stops.group, stations.group, trams!.group);
+    boats ??= new Boats(world);
+    ferries ??= new Ferries(world);
+    if (world.places.clock) clock ??= new ColgateClock(world.places.clock);
+    scene.add(objects.group, stops.group, stations.group, trams!.group, boats.group, ferries.group);
+    if (clock) scene.add(clock.group);
     applyLayers();
     await nextFrame();
   }
@@ -1416,6 +1439,16 @@ async function main() {
       api.stage = stage;
     }
     stage = 'full';
+    // The view across the river is scenery: without it everything else still works.
+    if (world.meta.counts.skyline && !backdrop) {
+      showStage('Raising the skyline');
+      try {
+        backdrop = new Backdrop(world, await loadSkyline(), terrain.extent);
+        scene.add(backdrop.group);
+        applyLook();
+        await nextFrame();
+      } catch (err) { console.warn('The skyline could not be loaded.', err); }
+    }
     advance(100);
     showStage('Preparing street view');
     // the ground photo is part of street view, but a missing one must not hold things up

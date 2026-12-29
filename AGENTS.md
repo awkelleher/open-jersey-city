@@ -48,6 +48,8 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/trees.ts`: instanced trees (crowns are illustrative).
 - `src/waterfront.ts`: water, sea walls, pier edges and docks.
 - `src/transit.ts`: platforms, canopies, wires, PATH entrances, route lines and the illustrative trams.
+- `src/backdrop.ts`: the skyline, far shores and river beyond the model. `scripts/lib/skyline.mjs` picks and shapes its data.
+- `src/clock.ts`: the Colgate Clock. `src/boats.ts`: moored and moving boats, and `FerryRuns`, the ferries' rules without graphics.
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.
 - `src/roadFit.ts`: narrows drawn streets to the gap between mapped sidewalks (estimated; see `BASELINE.md`).

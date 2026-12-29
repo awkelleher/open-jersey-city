@@ -14,17 +14,17 @@ export type Quality = 'low' | 'medium' | 'high';
 const EXPOSURE = .96;
 
 interface Preset {
-  label: string; sun: number; hemi: number; env: number; fog: number; wet: number; snow: number; grip: number;
+  label: string; sun: number; hemi: number; env: number; fog: number; haze: number; wet: number; snow: number; grip: number;
   zenith: string; horizon: string; ground: string; particles: 'rain' | 'snow' | null;
 }
 // Lighting presets are artistic choices (illustrative); grip values are a simple
 // rule of thumb for tyre friction relative to dry pavement.
 export const WEATHER: Record<Weather, Preset> = {
-  clear: { label: 'Clear', sun: 1, hemi: 1.5, env: 1, fog: 0.0014, wet: 0, snow: 0, grip: 1, zenith: '#287ac2', horizon: '#f2e6d6', ground: '#8f8a7e', particles: null },
-  overcast: { label: 'Overcast', sun: 0.16, hemi: 1.35, env: 1.15, fog: 0.00022, wet: 0, snow: 0, grip: 1, zenith: '#9aa3ad', horizon: '#c7ccd1', ground: '#8a877f', particles: null },
-  fog: { label: 'Fog', sun: 0.08, hemi: 1.2, env: 1.0, fog: 0.0026, wet: 0.35, snow: 0, grip: 0.9, zenith: '#b9bec2', horizon: '#c9ccce', ground: '#8f8d88', particles: null },
-  rain: { label: 'Rain', sun: 0.06, hemi: 1.0, env: 0.9, fog: 0.0009, wet: 1, snow: 0, grip: 0.68, zenith: '#6d7680', horizon: '#9aa1a8', ground: '#6f6d68', particles: 'rain' },
-  snow: { label: 'Snow', sun: 0.18, hemi: 1.3, env: 1.1, fog: 0.0011, wet: 0, snow: 1, grip: 0.45, zenith: '#aeb5bd', horizon: '#d8dce1', ground: '#d6d8db', particles: 'snow' },
+  clear: { label: 'Clear', sun: 1, hemi: 1.5, env: 1, fog: 0.0005, haze: 1 / 7000, wet: 0, snow: 0, grip: 1, zenith: '#287ac2', horizon: '#f2e6d6', ground: '#8f8a7e', particles: null },
+  overcast: { label: 'Overcast', sun: 0.16, hemi: 1.35, env: 1.15, fog: 0.00022, haze: 1 / 6000, wet: 0, snow: 0, grip: 1, zenith: '#9aa3ad', horizon: '#c7ccd1', ground: '#8a877f', particles: null },
+  fog: { label: 'Fog', sun: 0.08, hemi: 1.2, env: 1.0, fog: 0.0026, haze: 1 / 330, wet: 0.35, snow: 0, grip: 0.9, zenith: '#b9bec2', horizon: '#c9ccce', ground: '#8f8d88', particles: null },
+  rain: { label: 'Rain', sun: 0.06, hemi: 1.0, env: 0.9, fog: 0.0009, haze: 1 / 1700, wet: 1, snow: 0, grip: 0.68, zenith: '#6d7680', horizon: '#9aa1a8', ground: '#6f6d68', particles: 'rain' },
+  snow: { label: 'Snow', sun: 0.18, hemi: 1.3, env: 1.1, fog: 0.0011, haze: 1 / 1500, wet: 0, snow: 1, grip: 0.45, zenith: '#aeb5bd', horizon: '#d8dce1', ground: '#d6d8db', particles: 'snow' },
 };
 
 export const QUALITY: Record<Quality, { label: string; pixelRatio: number; shadowMap: number; shadowSoft: number; particles: number; interior: boolean; bloom: boolean; traffic: number }> = {
@@ -357,6 +357,7 @@ export class Atmosphere {
     const base = this.preset.fog;
     const thin = alt > 120 ? Math.pow(120 / alt, this.weather === 'fog' ? 0.85 : 0.5) : 1;
     this.fog.density = this.realistic ? base * thin : Math.min(base * thin, 0.00012 + (base > 0.0005 ? base * thin * 0.6 : 0));
+    ENV.uHaze.value = this.realistic ? this.preset.haze : Math.min(this.preset.haze, 1 / 3000) * .3;
     const now = performance.now();
     // Coarse Lambert materials do not use a prefiltered environment map.
     if (needsReflections && this.envDirty && now - this.lastEnvAt > 250) {

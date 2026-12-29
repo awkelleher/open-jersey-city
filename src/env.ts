@@ -14,6 +14,8 @@ export const ENV = {
   uInterior: { value: 1 },
   /** colour of the sky near the horizon, for cheap wet reflections */
   uSkyCol: { value: new THREE.Color('#c9d3dc') },
+  /** how fast far-off things fade into the sky, per metre */
+  uHaze: { value: 1 / 7000 },
 };
 
 /** GLSL helpers shared by the shaders. */
@@ -66,4 +68,24 @@ export function surfaceWear() {
   wear.wrapS=wear.wrapT=THREE.RepeatWrapping;
   wear.anisotropy=4;
   return wear;
+}
+
+/**
+ * Gives a material the gentle haze of things kilometres away in place of the street's fog.
+ * `first` runs before anything is drawn; the other pieces go where their names say.
+ */
+export function farHaze<M extends THREE.Material>(m: M, first = '', o: { uniforms?: Record<string, THREE.IUniform>; vertexHead?: string; vertex?: string; fragmentHead?: string; colour?: string; light?: string } = {}): M {
+  m.onBeforeCompile = (sh) => hazePatch(sh, first, o);
+  m.customProgramCacheKey = () => `jc-far-${first}${o.colour ?? ''}`;
+  return m;
+}
+export function hazePatch(sh: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, first = '', o: Parameters<typeof farHaze>[2] = {}) {
+  Object.assign(sh.uniforms, { uHaze: ENV.uHaze }, o.uniforms);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vFar;\n${o.vertexHead ?? ''}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFar = (modelMatrix * vec4(position, 1.)).xyz;\n${o.vertex ?? ''}`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFar; uniform float uHaze;\n${o.fragmentHead ?? ''}`)
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${first}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\n${o.colour ?? ''}`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.light ?? ''}`)
+    .replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1. - exp(-vFogDepth * uHaze));\n#endif');
 }

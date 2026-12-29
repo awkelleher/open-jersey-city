@@ -199,6 +199,10 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
 // ---------------------------------------------------------------- search & tour
 ok(search.every((s) => s[0] && finite(s[2], s[3])), 'search entries have a label and coordinates');
 for (const q of EXPECT.streets) ok(search.some((s) => s[0].startsWith(q)), `search finds "${q}"`);
+const records = new Set([...buildings, ...parcels, ...roads, ...lc.features, ...places.pois, ...places.neighborhoods].map((f) => f.id));
+const loose = search.filter((s) => !records.has(s[4]));
+ok(!loose.length, `every search entry opens a record (${loose.length} do not)${loose.length ? `: ${loose.slice(0, 3).map((s) => s[0]).join(', ')}` : ''}`);
+for (const q of EXPECT.water) ok(search.some((s) => s[0] === q), `search finds "${q}"`);
 ok(search.some((s) => /^30 Hudson St/i.test(s[0])), 'search finds the address 30 Hudson Street');
 for (const s of tour) ok(inArea(s.x, s.y) && s.anchoredTo && !/fallback/.test(s.anchoredTo) && !/[{}]/.test(s.blurb), `tour stop anchored to data: ${s.title} → ${s.anchoredTo}`);
 

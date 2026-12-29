@@ -17,14 +17,16 @@ import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, b
 import { TreeLayer } from './trees';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
+import { Land } from './land';
 import { solarDirection, solarPositionOn, formatTime, SEASONS, type Season } from './sun';
 import { Footprints } from './footprints';
-import { RoadNet } from './roadnet';
+import { RoadNet, type Seg } from './roadnet';
 import { fitWidths } from './roadFit';
 import { RideControls, brakingDecel, type RideKind } from './ride';
 import { Atmosphere, WEATHER, QUALITY, type Weather, type Quality } from './atmosphere';
 import { TrafficSim, DAYS, MONTHS } from './traffic';
 import { CONFIG } from './config';
+import { SearchIndex } from './search';
 import { renderInspector, correctionTemplate, selectionCentre, type Selection } from './inspector';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -92,7 +94,7 @@ async function main() {
   let streets: Awaited<ReturnType<typeof buildStreets>>;
   let transit: THREE.Group | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
-  let footprints: Footprints, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
+  let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
   let parcelLines: THREE.LineSegments;
   let colour: ColourMode = 'plain';
@@ -345,7 +347,7 @@ async function main() {
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also drive · hold <kbd>S</kbd> to reverse · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · drag to look'],
     jet: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly · <kbd>Space</kbd>/<kbd>Q</kbd> up, down · <kbd>Esc</kbd> atlas',
-      '<kbd>Shift</kbd> faster · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof)'],
+      '<kbd>Shift</kbd> faster · <kbd>V</kbd> first person · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof)'],
   };
   let helpOpen = false;
   function renderHelp() {
@@ -387,7 +389,59 @@ async function main() {
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (t.hidden = true), 4500);
   }
-  type Start = [number, number, number];
+  type Start = [number, number, number, number?];
+  /**
+   * The nearest street, sidewalk or path to stand on, facing (x, y). Used when the wanted spot is inside
+   * a building's outline, in the water or outside the model.
+   */
+  function standNear(x: number, y: number): Start | null {
+    const spot = (s: Seg): [number, number] => {
+      const d = Math.max(0, Math.min(s.len, (x - s.ax) * s.hx + (y - s.ay) * s.hy));
+      return [s.ax + s.hx * d, s.ay + s.hy * d];
+    };
+    const open = (s: Seg) => {
+      const r = world.roads[s.ri], [px, py] = spot(s);
+      return !r.tunnel && r.hw !== 'service' && standable(px, py);
+    };
+    const n = roadNet.nearest(x, y, 60, open) ?? roadNet.nearest(x, y, 800, open);
+    if (!n) return null;
+    return [n.px, n.py, (Math.atan2(x - n.px, y - n.py) * 180) / Math.PI];
+  }
+  /** A spot on a street with a clear view of building bi, far enough back to take in a good part of it. */
+  function standFacing(bi: number): Start | null {
+    const f = world.buildings[bi], [x, y] = f.c, want = THREE.MathUtils.clamp(f.h * 0.6, 12, 90);
+    let best: Start | null = null, bestScore = Infinity;
+    for (const s of roadNet.segs) {
+      const r = world.roads[s.ri];
+      if (r.tunnel || r.hw === 'service' || Math.hypot(s.ax - x, s.ay - y) > 260 + s.len) continue;
+      for (let d = 0; d <= s.len; d += 6) {
+        const px = s.ax + s.hx * d, py = s.ay + s.hy * d, far = Math.hypot(x - px, y - py);
+        if (far > 260 || far < 5 || Math.abs(far - want) > bestScore + 80 || !standable(px, py)) continue;
+        // walk the sight line until it meets this building, or something in front of it
+        let gap = 0, hit = -1;
+        while (gap < far && (hit = footprints.at(px + ((x - px) * gap) / far, py + ((y - py) * gap) / far)) < 0) gap += 1.5;
+        if (gap < far && hit !== bi) continue;
+        const score = Math.abs(gap - want) + (r.kind === 'road' ? 0 : 3);
+        if (score >= bestScore) continue;
+        bestScore = score;
+        best = [px, py, (Math.atan2(x - px, y - py) * 180) / Math.PI, THREE.MathUtils.clamp(Math.atan2(f.h * 0.4, Math.max(6, gap)), 0.02, 0.3)];
+      }
+    }
+    return best;
+  }
+  const standable = (x: number, y: number) => !footprints.inside(x, y) && !land.wet(x, y) && !land.outside(x, y);
+  /** Walk to whatever is selected and look at it. */
+  function walkTo(sel: Selection) {
+    const [x, y] = selectionCentre(sel);
+    if (sel.kind === 'road') {
+      const c = sel.f.c, i = Math.min(Math.floor(c.length / 4) * 2, c.length - 4);
+      return walkAt(x, y, (Math.atan2(c[i + 2] - c[i], c[i + 3] - c[i + 1]) * 180) / Math.PI);
+    }
+    if (sel.kind === 'landcover' && standable(x, y)) return walkAt(x, y, streetFocus()[2]);
+    const at = (sel.kind === 'building' && standFacing(sel.index)) || standNear(x, y);
+    if (at) walkAt(...at);
+    else toast('No street or path near enough to walk to.');
+  }
   let pendingStart: Start | undefined;
   let pendingMode = hash.get('mode') as Mode | null;
   function setMode(m: Mode, start?: Start) {
@@ -403,7 +457,11 @@ async function main() {
     if (m === mode) return;
     const prev = mode;
     ($('#search-results') as HTMLElement).hidden = true; // never leave a search dropdown over the view
-    const [fx, fy, fh] = start ?? streetFocus();
+    let [fx, fy, fh, look] = start ?? streetFocus();
+    if (m === 'walk' && !standable(fx, fy)) {
+      const at = standNear(fx, fy);
+      if (at) [fx, fy] = at;
+    }
     // bike and car need a street: refuse rather than start off the network
     if ((m === 'bike' || m === 'drive') && !(isRide(prev) && ride.enabled) && !ride.canStart(m, fx, fy)) {
       toast(`No ${m === 'drive' ? 'street' : 'street or path'} within 250 m of the view centre: move closer to a street to ${m === 'drive' ? 'drive' : 'ride'}.`);
@@ -435,8 +493,15 @@ async function main() {
       controls.enabled = false;
       camera.near = 0.3;
       camera.updateProjectionMatrix();
-      if (m === 'walk') { walk.enabled = true; walk.start(fx, fy, fh); }
-      else if (!ride.start(m as RideKind, fx, fy, fh, false, isStreet(prev))) { toast(ride.lastError); mode = 'atlas'; controls.enabled = true; camera.near = 0.5; camera.updateProjectionMatrix(); }
+      if (m === 'walk') { walk.enabled = true; walk.start(fx, fy, fh, look); }
+      else if (!ride.start(m as RideKind, fx, fy, fh, false, isStreet(prev))) {
+        // stay in the mode that was running rather than leave the rider in the air
+        toast(ride.lastError);
+        mode = isRide(prev) ? prev : 'atlas';
+        if (mode === 'atlas') { controls.enabled = true; camera.near = 0.5; }
+        camera.fov = mode === 'bike' ? 56 : 42;
+        camera.updateProjectionMatrix();
+      }
     } else if (isStreet(prev)) {
       controls.enabled = true;
       camera.near = 0.5;
@@ -459,10 +524,10 @@ async function main() {
     }
     setMode(b.dataset.mode as Mode);
   }));
-  function walkAt(x: number, y: number, heading?: number) {
+  function walkAt(x: number, y: number, heading?: number, look?: number) {
     setMode('atlas');
     jumpTo(x, y, 200, heading ?? 0, 40);
-    setMode('walk', [x, y, heading ?? 0]);
+    setMode('walk', [x, y, heading ?? 0, look]);
   }
 
   // ------------------------------------------------------------ selection & inspector
@@ -510,18 +575,19 @@ async function main() {
     const insp = $('#inspector');
     if (!sel) { insp.hidden = true; updateHash(); return; }
     const [cx, cy] = selectionCentre(sel);
-    if (sel.kind === 'parcel' || sel.kind === 'road') {
+    if (sel.kind === 'parcel' || sel.kind === 'road' || sel.kind === 'landcover') {
       const pts: number[] = [];
       const add = (ring: number[], closed: boolean) => {
         const r = pairs(ring);
         if (closed) r.push(r[0]);
-        for (const [x, y] of r) pts.push(x, ground(x, y) + 1.2, -y);
+        for (let i = 1; i < r.length; i++) for (const [x, y] of [r[i - 1], r[i]]) pts.push(x, ground(x, y) + 1.2, -y);
       };
       if (sel.kind === 'parcel') sel.f.rings.forEach((poly) => poly.forEach((ring) => add(ring, true)));
+      else if (sel.kind === 'landcover') sel.f.rings.forEach((ring) => add(ring, true));
       else add(sel.f.c, false);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      selLine = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#c4502f', depthTest: false }));
+      selLine = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#c4502f', depthTest: false }));
       selLine.renderOrder = 10;
       scene.add(selLine);
     } else if (sel.kind !== 'building' && sel.kind !== 'tree') {
@@ -554,7 +620,7 @@ async function main() {
     const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (!act || !current) return;
     if (act === 'correct') openCorrection(current);
-    if (act === 'walk') { const [x, y] = selectionCentre(current); walkAt(x, y); }
+    if (act === 'walk') walkTo(current);
     if (act === 'copylink') navigator.clipboard?.writeText(location.href).catch(() => {});
   });
   $('#inspector-body').addEventListener('click', (e) => {
@@ -608,10 +674,15 @@ async function main() {
     parcelLines.visible = layerState.parcels;
     scene.add(parcelLines);
   }
+  const inRing = (r: number[], x: number, y: number) => { let ins = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
+  const inRings = (rings: number[][], x: number, y: number) => inRing(rings[0], x, y) && !rings.slice(1).some((r) => inRing(r, x, y));
+  function landcoverAt(x: number, y: number) {
+    for (let i = world.landcover.length - 1; i >= 0; i--) if (inRings(world.landcover[i].rings, x, y)) return i;
+    return -1;
+  }
   function parcelAt(x: number, y: number) {
-    const inRing = (r: number[]) => { let ins = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
     for (const i of parcelGrid.get(Math.floor(x / 60) * 100003 + Math.floor(y / 60)) || [])
-      if (world.parcels[i].rings.some((poly) => inRing(poly[0]) && !poly.slice(1).some(inRing))) return i;
+      if (world.parcels[i].rings.some((poly) => inRings(poly, x, y))) return i;
     return -1;
   }
   function pick(cx: number, cy: number, locate?: (point:THREE.Vector3|null,sel?:Selection)=>void) {
@@ -640,7 +711,11 @@ async function main() {
       const pi = parcelAt(g.x, -g.z);
       if (pi >= 0) return choose({ kind: 'parcel', index: pi, f: world.parcels[pi] });
     }
-    if (!hit) return choose(null);
+    if (!hit) {
+      // the last one drawn is the one on top: a pier over the river, a playground in a park
+      const li = g && layerState.parks ? landcoverAt(g.x, -g.z) : -1;
+      return choose(li < 0 ? null : { kind: 'landcover', index: li, f: world.landcover[li] });
+    }
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
@@ -741,41 +816,37 @@ async function main() {
   // ------------------------------------------------------------ search
   const input = $<HTMLInputElement>('#search-input');
   const results = $('#search-results');
-  const norm = (s: string) => s.toLowerCase().replace(/[.'’,]/g, '').replace(/\bstreet\b/g, 'st').replace(/\bavenue\b/g, 'ave').replace(/\broad\b/g, 'rd').replace(/\s+/g, ' ').trim();
-  const KIND_RANK: Record<string, number> = { neighborhood: 0, landmark: 1, transit: 1, street: 2, building: 3, address: 4, place: 5 };
-  let searchIdx: { e: SearchEntry; n: string }[] = [];
+  let searchIdx: SearchIndex | undefined;
   input.disabled = true;
   let shown: SearchEntry[] = [];
   let active = 0;
   function runSearch() {
-    const q = norm(input.value);
-    if (q.length < 2) { results.hidden = true; return; }
-    const toks = q.split(' ');
-    const scored: [number, SearchEntry][] = [];
-    for (const { e, n } of searchIdx) {
-      if (!toks.every((t) => n.includes(t))) continue;
-      let s = KIND_RANK[e[1]] ?? 6;
-      if (n === q) s -= 6;
-      else if (n.startsWith(q)) s -= 2.5;
-      else if (n.includes(' ' + toks[0])) s -= 1;
-      s += n.length / 60;
-      scored.push([s, e]);
-    }
-    scored.sort((a, b) => a[0] - b[0]);
-    shown = scored.slice(0, 12).map((x) => x[1]);
+    if (input.value.trim().length < 2 || !searchIdx) { results.hidden = true; return; }
+    const { entries, note } = searchIdx.find(input.value);
+    shown = entries;
     active = 0;
     results.innerHTML = shown.length
-      ? shown.map((e, i) => `<li role="option" data-i="${i}" aria-selected="${i === 0}"><span class="kind">${esc(e[1])}</span><span class="label">${esc(e[0])}</span>${e[5] ? `<span class="extra">${esc(e[5])}</span>` : ''}</li>`).join('')
-      : '<li class="empty">No match in this area. Try a street name.</li>';
+      ? (note ? `<li class="empty">${esc(note)}</li>` : '') + shown.map((e, i) => `<li role="option" data-i="${i}" aria-selected="${i === 0}"><span class="kind">${esc(e[1])}</span><span class="label">${esc(e[0])}</span>${e[5] ? `<span class="extra">${esc(e[5])}</span>` : ''}</li>`).join('')
+      : '<li class="empty">No match in Paulus Hook or Exchange Place. Try a street name.</li>';
     results.hidden = false;
   }
+  let choice = {};
   function choose(e: SearchEntry) {
     results.hidden = true;
     input.value = e[0];
     input.blur();
-    const sel = e[4] ? idIndex.get(e[4]) : undefined;
     pendingSearch = !buildings && e[4]?.startsWith('bldg-') ? e[4] : null;
-    if (sel && (e[1] === 'building' || e[1] === 'address' || e[1] === 'transit' || e[1] === 'landmark' || e[1] === 'place')) { select(sel, true); return; }
+    if (e[4]?.startsWith('parcel-') && !idIndex.has(e[4])) {
+      // tax lots load on demand: show the lot once it is here, unless something else was chosen meanwhile
+      const token = (choice = {});
+      flyTo(e[2], e[3], 220, undefined, 40);
+      void ensureParcels().then(() => { const lot = idIndex.get(e[4]!); if (lot && choice === token) select(lot); });
+      return;
+    }
+    choice = {};
+    const sel = e[4] ? idIndex.get(e[4]) : undefined;
+    if (sel?.kind === 'landcover') { select(sel); flyTo(e[2], e[3], 480, undefined, 40); return; }
+    if (sel && e[1] !== 'street' && e[1] !== 'neighborhood') { select(sel, true); return; }
     const dist = e[1] === 'neighborhood' ? 900 : e[1] === 'street' ? 420 : 220;
     if (sel && e[1] === 'street') select(sel);
     flyTo(e[2], e[3], dist, undefined, e[1] === 'neighborhood' ? 45 : 40);
@@ -815,7 +886,11 @@ async function main() {
     const active = [...document.querySelectorAll('#tour-list li')].findIndex((li) => li.classList.contains('active'));
     if (nav) tourStop((active + +nav.dataset.tourNav! + world.tour.length) % world.tour.length);
     const w = (e.target as HTMLElement).closest<HTMLElement>('[data-tour-walk]');
-    if (w) { const t = world.tour[+w.dataset.tourWalk!]; walkAt(t.x, t.y, t.heading); }
+    if (w) {
+      const t = world.tour[+w.dataset.tourWalk!], sel = idIndex.get(t.anchoredTo);
+      if (sel?.kind === 'building') walkTo(sel);
+      else walkAt(t.x, t.y, t.heading);
+    }
   });
 
   // ------------------------------------------------------------ keyboard
@@ -862,6 +937,7 @@ async function main() {
       ${warning ? `<div class="warn">${esc(warning)}</div>` : ''}`;
   }
   const shadowAhead = new THREE.Vector3(), shadowRight = new THREE.Vector3(), shadowUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
+  let stopped = '', waterNoted = false;
   function tick(now: number) {
     // The first RAF timestamp can predate initialization after a long scene build.
     const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, .1);
@@ -877,7 +953,14 @@ async function main() {
       if (t >= 1) anim = null;
     }
     if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) { /* Hold the viewpoint while reading or typing. */ }
-    else if (mode === 'walk') walk.update(dt);
+    else if (mode === 'walk') {
+      walk.update(dt);
+      if (walk.stopped !== stopped) {
+        stopped = walk.stopped;
+        if (stopped === 'edge') toast('This is the edge of the model.');
+        if (stopped === 'water' && !waterNoted) { waterNoted = true; toast('Water: use a pier, path or bridge, or the jet pack.'); }
+      }
+    }
     else if (isRide(mode)) ride.update(dt);
     else {
       controls.update();
@@ -1025,6 +1108,10 @@ async function main() {
     setQuality,
     rideAt,
     get ride() { return ride; },
+    get walk() { return walk; },
+    get land() { return land; },
+    walkTo: (id: string) => { const s = idIndex.get(id); if (s) walkTo(s); return !!s; },
+    selected: () => current?.f.id ?? null,
     get traffic() { return traffic; },
     get objects() { return objects; },
     atmosphere,
@@ -1110,11 +1197,12 @@ async function main() {
     world.roads.forEach((f, index) => idIndex.set(f.id, { kind: 'road', index, f }));
     world.transit.stations.forEach((f, index) => idIndex.set(f.id, { kind: 'station', index, f }));
     world.transit.busStops.forEach((f, index) => idIndex.set(f.id, { kind: 'busstop', index, f }));
+    world.landcover.forEach((f, index) => idIndex.set(f.id, { kind: 'landcover', index, f }));
     world.places.pois.forEach((f, index) => idIndex.set(f.id, { kind: 'poi', index, f }));
     world.places.historic.forEach((f, index) => idIndex.set(f.id, { kind: 'poi', index, f }));
 
     if (!labels) buildLabels();
-    searchIdx = world.search.map(e => ({ e, n: norm(e[0]) }));
+    searchIdx = new SearchIndex(world.search);
     input.disabled = false;
     await nextFrame();
     renderLayers();
@@ -1143,8 +1231,9 @@ async function main() {
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
     const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh] : [])], ground);
-    walk ??= new WalkControls(camera, canvas, surface, world.buildings);
-    ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface);
+    land ??= new Land(world.landcover, world.boundary, roadNet);
+    walk ??= new WalkControls(camera, canvas, surface, footprints, land);
+    ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface, land, world.boundary);
     ride.getGrip = () => atmosphere.grip();
     streetSurface = surface;
     if (traffic) traffic.surface = surface;

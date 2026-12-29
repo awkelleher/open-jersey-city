@@ -8,6 +8,6 @@ export const CONFIG: { repoUrl: string; modes: Mode[] } = {
    * pre-filled "Open GitHub issue" link.
    */
   repoUrl: '',
-  /** Travel modes offered. Walk, bike and jet pack join once they are checked against this area. */
-  modes: ['atlas', 'xray'],
+  /** Modes offered. 'drive' stays out: its physics came with the fork but it is not checked against this area. */
+  modes: ['atlas', 'walk', 'bike', 'jet', 'xray'],
 };

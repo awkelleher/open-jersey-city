@@ -34,6 +34,9 @@ try {
     await phone.waitForFunction(() => window.ob?.ready, null, { timeout: 60_000 });
     await phone.waitForTimeout(2500);
     await phone.screenshot({ path: path.join(OUT, '11-phone.png') });
+    await phone.evaluate(() => window.ob.walkAt(150, 5, 100));
+    await phone.waitForTimeout(1500);
+    await phone.screenshot({ path: path.join(OUT, '19-phone-walk.png') });
     assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone layout does not scroll sideways');
   })();
   phoneCheck.catch(() => {});
@@ -71,10 +74,19 @@ try {
   await shot('09-missed-by-lidar', () => window.ob.select('bldg-w700605541', true));
   await shot('10-xray-tax-lots', () => { window.ob.select('bldg-w259686624', false); window.ob.setMode('xray'); });
 
+  await shot('12-walk', () => { document.querySelector('#inspector-close').click(); window.ob.walkAt(-109, -47, 280); });
+  await shot('13-walk-exchange-place', () => window.ob.walkTo('bldg-w259686624'));
+  await shot('14-bike', () => { window.ob.rideAt('bike', -60, 100, 190); window.ob.ride.keys.add('KeyW'); });
+  await shot('15-jet-pack', () => { window.ob.ride.keys.clear(); window.ob.rideAt('jet', 120, -430, 12); window.ob.ride.z = 120; window.ob.ride.camPitch = 0.1; });
+  await shot('16-on-a-roof', () => { const f = window.ob.world.buildings.find((b) => b.name === '101 Hudson Street'); window.ob.rideAt('jet', f.c[0], f.c[1], 200); window.ob.ride.toggleJet(); for (let i = 0; i < 1500 && !window.ob.ride.landed; i++) window.ob.ride.update(1 / 60); });
+  await shot('17-inspect-pier', () => { window.ob.setMode('atlas'); window.ob.select('osm-way-700593248', true); });
+  await page.fill('#search-input', '9999 Grand St');
+  await shot('18-search', () => { document.querySelector('#inspector-close').click(); window.ob.jumpTo(0, 0, 900, 305, 40); document.querySelector('#search-results').hidden = false; });
+
   // controls
   step = 'controls';
   await page.evaluate(() => window.ob.setMode('atlas'));
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-mode]')].filter((b) => !b.hidden).map((b) => b.dataset.mode)), ['atlas', 'xray']);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.modes [data-mode]')].filter((b) => !b.hidden).map((b) => b.dataset.mode)), ['atlas', 'walk', 'bike', 'jet', 'xray']);
   await page.fill('#search-input', '30 hudson');
   await page.waitForTimeout(300);
   assert.match(await page.locator('#search-results').innerText(), /30 Hudson/i);

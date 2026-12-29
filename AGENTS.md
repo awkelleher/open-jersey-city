@@ -23,6 +23,7 @@ npm run fetch          # cached downloads → data/raw/ (add -- --refresh to for
 npm run elevation      # lidar + DEM → data/derived/ (Python, see README)
 npm run bake           # data/raw + data/derived + corrections → public/data + layers/catalog.json
 npm run test:loading   # after build: slow phone and failed downloads
+npm run test:movement  # after build: random routes, jet pack, touch controls, inspect and search
 npm run screenshots    # after build: headless Chromium, fails on console/WebGL errors
 ```
 Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
@@ -44,7 +45,10 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/roadFit.ts`: narrows drawn streets to the gap between mapped sidewalks (estimated; see `BASELINE.md`).
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.
 - `src/hud.css`: HUD colour tokens, Atlas tool rail and phone layout; loads after the other stylesheets.
-- `src/walk.ts`: first-person walking with building collision.
+- `src/walk.ts`: first-person walking.
+- `src/ride.ts`: bike and jet pack physics. It also holds the car, which `src/config.ts` keeps hidden.
+- `src/footprints.ts`: walls and roofs. `src/land.ts`: open water and the edge of the area.
+- `src/search.ts`: address, street and place matching.
 - `src/sun.ts`: NOAA solar position.
 
 ## Conventions

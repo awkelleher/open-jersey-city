@@ -95,7 +95,7 @@ export interface Road extends Correctable {
   bikeL?: BikeSideKind; bikeR?: BikeSideKind; bikeLDir?: number; bikeRDir?: number; osmWidthSuspect?: string; bridge?: boolean; tunnel?: boolean; layer?: number; c: number[];
 }
 
-export interface LandcoverFeature { id: string; kind: string; name?: string; operator?: string; access?: string; area: number; rings: number[][] }
+export interface LandcoverFeature { id: string; kind: string; name?: string; nameSource?: string; operator?: string; access?: string; area: number; rings: number[][] }
 export interface Waterway { id: string; kind: string; name?: string; c: number[] }
 
 export interface Stop extends Correctable {
@@ -121,7 +121,7 @@ export interface PlacesData {
 }
 
 export interface TourStop { key: string; title: string; blurb: string; x: number; y: number; g: number; dist: number; heading: number; pitch: number; anchoredTo: string }
-export type SearchEntry = [label: string, kind: string, x: number, y: number, ref: string | null, extra: string | null];
+export type SearchEntry = [label: string, kind: string, x: number, y: number, ref: string | null, extra: string | null, alt?: string];
 
 export interface Meta {
   name: string; place: string; municipality: string; state: string;

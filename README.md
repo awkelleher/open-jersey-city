@@ -4,7 +4,7 @@ A 3D model of Paulus Hook and Exchange Place in Jersey City, New Jersey, that ru
 
 ![Paulus Hook and Exchange Place from the Hudson](screenshots/01-overview.png)
 
-This is stage 1: correct streets, shoreline, terrain, footprints and heights, drawn as plain blocks. Buildings have no walls, windows or roof shapes yet.
+This is stage 2: you can walk, bike and fly a jet pack through correct streets, shoreline, terrain, footprints and heights. Buildings are still plain blocks, with no walls, windows or roof shapes.
 
 ## Run it
 
@@ -16,9 +16,20 @@ npm run dev        # http://127.0.0.1:5173/
 The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests.
 
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
-- **Click** a building or street to see its record and sources.
+- **Click** a building, street, park, pier or the water to see its record and sources.
+- **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Look** colours buildings by use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
+
+| | Move | Also |
+|---|---|---|
+| Walk | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows, drag to look | <kbd>Shift</kbd> hurry, <kbd>I</kbd> inspect what you face |
+| Bike | <kbd>W</kbd>/<kbd>S</kbd> pedal and brake, <kbd>A</kbd>/<kbd>D</kbd> steer | <kbd>Shift</kbd> sprint, <kbd>Space</kbd> hop, <kbd>R</kbd> back to the street, <kbd>J</kbd> jet pack |
+| Jet pack | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly, <kbd>Space</kbd>/<kbd>Q</kbd> up and down | <kbd>Shift</kbd> faster, <kbd>J</kbd> drop and land on a roof or street |
+
+<kbd>Esc</kbd> returns to the map. Phones get a joystick and buttons. Walls, open water and the edge of the area stop you on foot and by bike.
+
+![Biking on York Street](screenshots/14-bike.png)
 
 ## What the labels mean
 
@@ -57,7 +68,10 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.
 - **Roofs are flat steps.** Thin crowns and masts are left out, which is why Exchange Place Centre reads low.
-- **Piers are painted flat**, and narrow finger piers are not drawn yet.
+- **Piers are painted flat** at the level of the ground or water below, so walking on the ferry pier puts you at water level. Narrow finger piers are not drawn yet.
+- **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
+- **The PATH and Light Rail stations are not in search yet.** They come with stage 4.
+- **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.
 - **A tax lot has one year built**, even when it holds several buildings.
 - **No Jersey City source was found** for the original project's storefront survey, parking regulations, permit signs or transit rides, so those features were removed.
 
@@ -80,7 +94,7 @@ npm run fetch -- --refresh                      # OpenStreetMap and tax lots
 npm run elevation                               # lidar and terrain, a large download
 npm run bake
 npm run verify
-npm run build && npm run screenshots && npm run test:loading
+npm run build && npm run screenshots && npm run test:loading && npm run test:movement
 ```
 
 Read the warnings before trusting the result. The bake flags towers whose OpenStreetMap height is far above the lidar roof, but it can only do that where OpenStreetMap has one. Compare tall buildings with an aerial photo too.

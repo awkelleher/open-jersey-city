@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Road } from './data';
 import type { Footprints } from './footprints';
 import type { RoadNet, Seg, Near } from './roadnet';
+import type { Land } from './land';
 import { laneFor, inLane } from './bikelane';
 import { riders } from './rider/cyclist';
 import { BIKE as frame } from './rider/bicycle';
@@ -29,6 +30,10 @@ export const WRONG_WAY_ALLOWANCE = 12;
 const G = 9.81;
 /** streets are draped this far above the terrain (linear.ts), so wheels sit on the road surface */
 const ROAD_LIFT = 0.3;
+/** the jet pack hovers this far above open water instead of landing on it */
+const WATER_HOVER = 1.2;
+/** how far past the modelled area the jet pack may fly (terrain and water reach 350 m) */
+const JET_MARGIN = 300;
 const BIKE = { accel: 2.4, vmax: 7.5, vsprint: 11, brake: 5.2, wheelbase: 1.1, maxSteer: 0.55, maxSlip: (18 * Math.PI) / 180 };
 const CAR = { accel: 3.6, vmax: 19, vrev: 5, brake: 7.8, wheelbase: 2.7, maxSteer: 0.6, maxSlip: (28 * Math.PI) / 180 };
 
@@ -86,7 +91,7 @@ export class RideControls {
   /** last message for the UI when a mode could not start (no street nearby) */
   lastError = '';
 
-  constructor(private camera: THREE.PerspectiveCamera, dom: HTMLElement, private ground: Ground, private fp: Footprints, private net: RoadNet, private roads: Road[], scene: THREE.Scene, private surface: (x: number, y: number, minLift?: number) => number) {
+  constructor(private camera: THREE.PerspectiveCamera, dom: HTMLElement, private ground: Ground, private fp: Footprints, private net: RoadNet, private roads: Road[], scene: THREE.Scene, private surface: (x: number, y: number, minLift?: number) => number, private land: Land, private boundary: number[][]) {
     this.models = { bike: new THREE.Group(), drive: this.carModel(), jet: new THREE.Group() };
     for (const m of Object.values(this.models)) { m.visible = false; scene.add(m); }
     riders().then(pair => {
@@ -189,7 +194,7 @@ export class RideControls {
     } else {
       const near = retain && this.nearestFor(kind, x, y, 22);
       const margin = kind === 'bike' ? 2.4 : -.85;
-      if (near && near.dist <= near.seg.halfW + margin && !this.fp.inside(x,y) &&
+      if (near && near.dist <= near.seg.halfW + margin && !this.closed(x,y) &&
           !this.obstacleAt?.(x,y,kind === 'bike' ? .9 : 2.4)) {
         this.legal = {x,y,heading:this.heading};
       } else if (!this.snapToStreet()) {
@@ -231,7 +236,7 @@ export class RideControls {
         let ok = !this.obstacleAt?.(px, py, kind === 'bike' ? 0.9 : 2.4);
         for (let a = -L; ok && a <= L + 5; a += 0.6) for (const b of [-W, 0, W]) {
           const qx = px + hx * a + hy * b, qy = py + hy * a - hx * b;
-          if (this.fp.inside(qx, qy) || !this.openRoad(qx, qy)) { ok = false; break; }
+          if (this.closed(qx, qy) || !this.openRoad(qx, qy)) { ok = false; break; }
         }
         if (ok) best = { x: px, y: py, h: Math.atan2(hx, hy), score };
       }
@@ -267,7 +272,7 @@ export class RideControls {
     // a mapped path can run through a building passage: never place the rider inside the walls
     const clear = (s: Seg) => {
       const d = Math.max(0, Math.min(s.len, (ex - s.ax) * s.hx + (ey - s.ay) * s.hy));
-      return !this.fp.inside(s.ax + s.hx * d, s.ay + s.hy * d);
+      return !this.closed(s.ax + s.hx * d, s.ay + s.hy * d);
     };
     const main = (s: Seg) => this.filterFor(this.kind)(s) && clear(s) && this.roads[s.ri].hw !== 'service' && !['sidewalk', 'crossing'].includes(this.roads[s.ri].kind);
     const preferred = this.kind === 'drive' && this.net.nearest(this.x, this.y, Math.min(radius, 140), s => {
@@ -289,7 +294,7 @@ export class RideControls {
     }
     const lx = -s.hy, ly = s.hx; // left normal of the stored direction
     let px = n.px + lx * off, py = n.py + ly * off;
-    if (this.fp.inside(px, py) || this.obstacleAt?.(px, py, this.kind === 'bike' ? .9 : 2.4)) { px = n.px; py = n.py; }
+    if (this.closed(px, py) || this.obstacleAt?.(px, py, this.kind === 'bike' ? .9 : 2.4)) { px = n.px; py = n.py; }
     this.x = px; this.y = py;
     this.heading = Math.atan2(dx, dy);
     this.vx = this.vy = 0;
@@ -319,6 +324,9 @@ export class RideControls {
     for (const [k, m] of Object.entries(this.models)) m.visible = k === 'jet';
     this.onKindChange?.('jet');
   }
+
+  /** Closed to a bike or car: a building or open water. */
+  private closed(x: number, y: number) { return this.fp.wall(x, y) || this.land.wet(x, y); }
 
   speed() { return Math.hypot(this.vx, this.vy); }
 
@@ -445,12 +453,21 @@ export class RideControls {
     let nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
     // a car may roll up against a stopped rider: never let that pin the rider in place
     const reach = car ? 2.4 : 0.9, trapped = !!this.obstacleAt?.(this.x, this.y, reach);
-    const walled = this.fp.inside(this.x, this.y); // already inside a footprint: let the rider out
-    const blocked = (x: number, y: number) => (!walled && this.fp.inside(x, y)) || (!trapped && !!this.obstacleAt?.(x, y, reach));
+    const walled = this.closed(this.x, this.y); // already inside a wall: let the rider out
+    const blocked = (x: number, y: number) => (!walled && this.closed(x, y)) || (!trapped && !!this.obstacleAt?.(x, y, reach));
     if (blocked(nx, ny)) {
       const [sx, sy, hit] = this.fp.slide(this.x, this.y, this.vx * dt, this.vy * dt, blocked);
       nx = sx; ny = sy;
-      if (hit) { this.vx *= 0.5; this.vy *= 0.5; }
+      if (hit && car) { this.vx *= 0.5; this.vy *= 0.5; }
+      else if (hit) {
+        // glance off: keep only the speed along the wall, and turn to follow it
+        const gx = nx - this.x, gy = ny - this.y;
+        this.vx = gx / dt; this.vy = gy / dt;
+        if (!steerIn && fwdKey && Math.hypot(gx, gy) > 1e-5) {
+          const turn = Math.atan2(gx, gy) - this.heading;
+          this.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, 4 * dt);
+        }
+      }
     }
     const nn = this.nearestFor(this.kind, nx, ny, 40);
     if (!nn) {
@@ -469,7 +486,9 @@ export class RideControls {
       if (nn.dist > lim && !median) {
         // curb: push back to the corridor edge and bleed off speed into it
         const ox = (nx - nn.px) / nn.dist, oy = (ny - nn.py) / nn.dist;
-        nx = nn.px + ox * lim; ny = nn.py + oy * lim;
+        // ease back when far outside (a gap closed behind us) instead of jumping
+        const back = car ? nn.dist - lim : Math.min(nn.dist - lim, 14 * dt);
+        nx -= ox * back; ny -= oy * back;
         const into = this.vx * ox + this.vy * oy;
         if (!car && into > 0) {
           const headOn = into > .7 * Math.hypot(this.vx, this.vy);
@@ -581,11 +600,16 @@ export class RideControls {
       }
     }
     // horizontal move: buildings are solid below their roofs; slide along walls
-    const solid = (x: number, y: number) => this.fp.solid(x, y, this.z);
+    // On foot, water is a barrier too. In the air, only the edge of the terrain is.
+    const e = this.boundary[0], m = JET_MARGIN;
+    const far = (x: number, y: number) => x < Math.min(e[0], e[4]) - m || x > Math.max(e[0], e[4]) + m || y < Math.min(e[1], e[5]) - m || y > Math.max(e[1], e[5]) + m;
+    const onGround = this.landed && this.fp.topAt(this.x, this.y) <= this.ground(this.x, this.y) + 0.5;
+    const solid = (x: number, y: number) => this.fp.solid(x, y, this.z) || far(x, y) || (onGround && this.land.wet(x, y));
     const [nx, ny, hit] = this.fp.slide(this.x, this.y, this.vx * dt, this.vy * dt, solid);
-    if (hit) { this.vx *= 0.6; this.vy *= 0.6; }
+    if (hit) { this.vx = (nx - this.x) / dt; this.vy = (ny - this.y) / dt; }
     this.x = nx; this.y = ny;
-    const floorAt = () => Math.max(this.ground(this.x, this.y), this.fp.topAt(this.x, this.y));
+    const water = this.fp.at(this.x, this.y) < 0 && this.land.wet(this.x, this.y);
+    const floorAt = () => Math.max(this.ground(this.x, this.y) + (water ? WATER_HOVER : 0), this.fp.topAt(this.x, this.y));
     // support check after moving: follow small steps down (slopes, kerbs, sloping roofs); a bigger drop
     // (a roof edge) means there is nothing underfoot, so start falling. Never stand on air.
     if (this.landed) {
@@ -600,7 +624,10 @@ export class RideControls {
     if (this.z > ceiling) { this.z = ceiling; this.vz = Math.min(0, this.vz); }
     if (this.z <= floor) {
       this.z = floor;
-      if (!this.landed && this.vz <= 0.5) {
+      if (water) {
+        this.vz = Math.max(0, this.vz);
+        this.falling = this.dropping = false;
+      } else if (!this.landed && this.vz <= 0.5) {
         this.landed = true;
         this.falling = false;
         this.vz = 0;
@@ -632,7 +659,7 @@ export class RideControls {
     this.hud = {
       kind: 'jet', speedKmh: Math.hypot(this.vx, this.vy) * 3.6, grip: 1, gripLabel: '', sliding: false, firstPerson: this.firstPerson,
       altitude: agl, landed: this.landed, falling: this.falling,
-      warning: this.kind !== 'jet' ? undefined : this.lastError && this.landed ? this.lastError : this.falling ? 'Falling: hold Space to fire the jet pack' : this.landed ? (onRoof ? 'Landed on a roof: Space to take off' : 'Landed: Space to take off') : undefined,
+      warning: this.kind !== 'jet' ? undefined : this.lastError && this.landed ? this.lastError : water && this.z < floor + 3 ? 'Over water: fly to land or a pier to set down' : this.falling ? 'Falling: hold Space to fire the jet pack' : this.landed ? (onRoof ? 'Landed on a roof: Space to take off' : 'Landed: Space to take off') : undefined,
       street: named ? this.roads[named.seg.ri].name : undefined,
     };
   }

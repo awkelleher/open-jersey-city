@@ -21,6 +21,10 @@ The survey has almost no returns from the roofs of the two Vantage towers at 155
 
 Both are *estimated* and flagged for review. They are entered in `lidarGaps` in `config/area.json`. Every footprint was then scanned for holes in the lidar and for returns well above the drawn roof, and heights were compared with storey counts in OpenStreetMap and tax records. No other missed tower was found.
 
+## Address search
+
+An OpenStreetMap address point opens the building outline it falls in, or else the tax lot it falls in. The point itself does not say which building it belongs to, so this link is by position. "St." and "Plz" at the end of an address are written out.
+
 ## Height check
 
 All values in metres. An asterisk marks a height the published list itself estimates from floor count.

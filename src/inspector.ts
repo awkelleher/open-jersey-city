@@ -1,5 +1,5 @@
 // Inspector panel content + "Suggest a correction" generator.
-import type { Building, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
+import type { Building, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
 import { toLonLat } from './data';
 import { treeForm } from './trees';
 import { useCategory, USE_COLOURS } from './buildings';
@@ -11,7 +11,10 @@ export type Selection =
   | { kind: 'tree'; index: number; f: Tree }
   | { kind: 'road'; index: number; f: Road }
   | { kind: 'station' | 'busstop'; index: number; f: Stop }
-  | { kind: 'poi'; index: number; f: Poi };
+  | { kind: 'poi'; index: number; f: Poi }
+  | { kind: 'landcover'; index: number; f: LandcoverFeature };
+
+const LAND: Record<string, string> = { water: 'Water', park: 'Park or garden', grass: 'Grass', pier: 'Pier', pitch: 'Sports pitch', playground: 'Playground' };
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const num = (n?: number, d = 0) => (n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: d }));
@@ -202,6 +205,22 @@ export function renderInspector(sel: Selection, world: World): string {
         ${actions}
         <p class="src-note id-chip">${esc(p.id)}</p>`;
     }
+    case 'landcover': {
+      const l = sel.f, label = LAND[l.kind] ?? l.kind;
+      const [, type, id] = l.id.split('~')[0].match(/^osm-(\w+)-(\d+)$/) ?? [];
+      return `
+        <div class="insp-kind">${esc(label)}</div>
+        <h2 class="insp-title">${esc(l.name ?? `Unnamed ${label.toLowerCase()}`)}</h2>
+        <div class="badges">${badge('measured', 'OpenStreetMap')}</div>
+        ${section('Details', kv([
+          ['Operator', esc(l.operator)],
+          ['Access', esc(l.access)],
+          ['Area drawn', l.kind === 'water' ? undefined : `${num(l.area)} m²`],
+          ['Record', type ? `<a href="https://www.openstreetmap.org/${type}/${id}" target="_blank" rel="noopener">${type}/${id}</a>` : undefined],
+        ]), `© OpenStreetMap contributors, ${esc(snap.osm)}.${l.nameSource ? ` Name from ${esc(l.nameSource)}.` : ''}${l.kind === 'pier' ? ' Pier decks are drawn flat at the level of the terrain below them, not at their real height.' : ''}`)}
+        <div class="actions">${l.kind !== 'water' && CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>
+        <p class="src-note id-chip">${esc(l.id)}</p>`;
+    }
   }
 }
 
@@ -217,6 +236,7 @@ function editableSnapshot(sel: Selection): { layer: string; set: Record<string, 
     case 'road': return { layer: 'roads', set: { name: sel.f.name ?? null, bike: sel.f.bike ?? null, width_m: sel.f.wTag ?? sel.f.w, surface: sel.f.surface ?? null } };
     case 'station': case 'busstop': return { layer: 'stops', set: { name: sel.f.name, wheelchair: !!sel.f.wheelchair } };
     case 'poi': return { layer: 'pois', set: { name: sel.f.name, website: sel.f.website ?? null } };
+    case 'landcover': return { layer: 'landcover', set: {} }; // not correctable here; the inspector links to OpenStreetMap instead
   }
 }
 
@@ -224,7 +244,7 @@ export function selectionCentre(sel: Selection): [number, number] {
   const f = sel.f as unknown as { c?: number[]; x?: number; y?: number; rings?: number[][][] };
   if (sel.kind === 'building') return sel.f.c;
   if (sel.kind === 'road') { const c = sel.f.c; const m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
-  if (sel.kind === 'parcel') { const r = sel.f.rings[0][0]; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; } return [x / (r.length / 2), y / (r.length / 2)]; }
+  if (sel.kind === 'parcel' || sel.kind === 'landcover') { const r = sel.kind === 'parcel' ? sel.f.rings[0][0] : sel.f.rings[0]; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; } return [x / (r.length / 2), y / (r.length / 2)]; }
   return [f.x!, f.y!];
 }
 

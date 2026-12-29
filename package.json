@@ -16,7 +16,8 @@
     "verify": "node scripts/check_project.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py",
-    "test:loading": "node scripts/test_loading.mjs"
+    "test:loading": "node scripts/test_loading.mjs",
+    "test:movement": "node scripts/test_movement.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

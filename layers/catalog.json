@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T17:33:19.780Z",
+  "generated": "2026-12-29T17:49:36.592Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -21,8 +21,8 @@
     "piers": 8,
     "neighborhoods": 2,
     "pois": 200,
-    "searchEntries": 950,
-    "searchAddresses": 670,
+    "searchEntries": 956,
+    "searchAddresses": 668,
     "corrections": 0
   },
   "layers": [
@@ -164,9 +164,9 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data",
       "snapshot": "2026-12-29",
-      "featureCount": 670,
+      "featureCount": 668,
       "provenance": "measured",
-      "gaps": "Unit numbers are not included. A tax lot address can stand for a whole block.",
+      "gaps": "Unit numbers are not included. A tax lot address can stand for a whole block. An address point opens the building or tax lot it falls in.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

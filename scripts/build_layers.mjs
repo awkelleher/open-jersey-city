@@ -407,12 +407,13 @@ const neighborhoods = placesDoc.elements
   .map((e) => { const [x, y] = project(e.lon, e.lat); return { id: `osm-node-${e.id}`, name: e.tags.name, place: e.tags.place, x: r1(x), y: r1(y), g: r1(ground(x, y)) }; });
 const poiRaw = raw('osm_pois.json').elements;
 const LANDMARK_AMENITY = new Set(['townhall', 'library', 'school', 'place_of_worship', 'theatre', 'cinema', 'fire_station', 'police', 'hospital', 'community_centre', 'arts_centre', 'post_office', 'courthouse', 'university', 'college', 'museum']);
-const pois = [];
+const pois = [], poiAlt = new Map();
 for (const e of poiRaw) {
   const t = e.tags;
   const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
   if (lat == null) continue;
   const [x, y] = project(lon, lat);
+  poiAlt.set(`osm-${e.type}-${e.id}`, altName(t, t.name));
   let cat;
   if (t.tourism === 'museum' || t.amenity === 'museum') cat = 'museum';
   else if (t.historic) cat = 'historic';
@@ -443,18 +444,37 @@ for (const b of buildings) if (b.corrections?.some((c) => c.fields.includes('hei
 
 // ---------------------------------------------------------------- search index
 const search = [];
-const addS = (label, kind, x, y, ref, extra) => search.push([label, kind, r1(x), r1(y), ref ?? null, extra ?? null]);
+// `alt` is another name OpenStreetMap records for the same thing; it is matched too.
+const addS = (label, kind, x, y, ref, extra, alt) => search.push([label, kind, r1(x), r1(y), ref ?? null, extra ?? null, ...(alt ? [alt] : [])]);
+function altName(t, name) { return [...new Set([t.alt_name, t.old_name, t.official_name, t.short_name].filter((n) => n && n !== name))].join(' / ') || undefined; }
 for (const n of neighborhoods) addS(n.name, 'neighborhood', n.x, n.y, n.id);
-for (const p of pois) if (p.landmark || p.cat === 'business') addS(p.name, p.landmark ? 'landmark' : 'place', p.x, p.y, p.id, p.addr);
+for (const p of pois) if (p.landmark || p.cat === 'business') addS(p.name, p.landmark ? 'landmark' : 'place', p.x, p.y, p.id, p.addr, poiAlt.get(p.id));
 const seenAddr = new Set();
-const addAddress = (label, x, y, ref) => {
+const inside = (x, y, rings) => pointInRing([x, y], rings[0].reduce((o, v, i, a) => (i % 2 ? o : [...o, [v, a[i + 1]]]), []));
+const hostOf = (x, y) => (buildings.find((b) => inside(x, y, b.rings)) ?? parcels.find((p) => p.rings.some((r) => inside(x, y, r))))?.id;
+const addAddress = (raw, x, y, ref) => {
+  const label = raw?.replace(/\bSt\.?$/, 'Street').replace(/\bPlz$/, 'Plaza');
   const k = label?.toLowerCase();
   if (!k || !/^\d/.test(k) || seenAddr.has(k)) return;
   seenAddr.add(k);
-  addS(label, 'address', x, y, ref);
+  addS(label, 'address', x, y, ref ?? hostOf(x, y));
 };
+// Named water, piers and parks that are not already listed as places. The point is one inside both the shape and the area.
+const listed = new Set(search.map((s) => s[0].toLowerCase()));
+for (const l of landcover) {
+  if (!l.name || listed.has(l.name.toLowerCase())) continue;
+  const pts = [];
+  for (let x = AREA_RECT[0] + 5; x < AREA_RECT[2]; x += 10) for (let y = AREA_RECT[1] + 5; y < AREA_RECT[3]; y += 10)
+    if (inside(x, y, l.rings) && !l.rings.slice(1).some((h) => inside(x, y, [h]))) pts.push([x, y]);
+  if (!pts.length) continue;
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const [x, y] = pts.reduce((a, c) => (Math.hypot(a[0] - mx, a[1] - my) <= Math.hypot(c[0] - mx, c[1] - my) ? a : c));
+  listed.add(l.name.toLowerCase());
+  addS(l.name, l.kind === 'pier' || l.kind === 'water' ? 'waterfront' : 'park', x, y, l.id);
+}
+const bAlt = new Map(bDoc.elements.map((e) => [`${e.type}/${e.id}`, e.tags]));
 for (const b of buildings) {
-  if (b.name) addS(b.name, 'building', b.c[0], b.c[1], b.id, b.address);
+  if (b.name) addS(b.name, 'building', b.c[0], b.c[1], b.id, b.address, altName(bAlt.get(b.osm.id) ?? {}, b.name));
   if (b.addressSource === 'OpenStreetMap') addAddress(b.address, b.c[0], b.c[1], b.id);
 }
 // Towers that OpenStreetMap maps as parts of one outline have names and addresses of their own.
@@ -462,14 +482,15 @@ for (const e of bDoc.elements.filter((x) => !x.tags.building && (x.tags.name || 
   const poly = osmPolys(e)[0];
   if (!poly) continue;
   const [x, y] = ringCentroid(poly[0]);
-  const host = buildings.find((b) => pointInRing([x, y], b.rings[0].reduce((o, v, i, a) => (i % 2 ? o : [...o, [v, a[i + 1]]]), [])));
-  if (e.tags.name && e.tags.name !== host?.name) addS(e.tags.name, 'building', x, y, host?.id);
+  const host = buildings.find((b) => inside(x, y, b.rings));
+  if (e.tags.name && e.tags.name !== host?.name) addS(e.tags.name, 'building', x, y, host?.id, undefined, altName(e.tags, e.tags.name));
   if (e.tags['addr:street']) addAddress(`${e.tags['addr:housenumber']} ${e.tags['addr:street']}`, x, y, host?.id);
 }
 for (const e of addrDoc.elements) addAddress(`${e.tags['addr:housenumber']} ${e.tags['addr:street']}`, ...project(e.lon, e.lat));
 for (const b of buildings) if (b.addressSource === 'tax lot') addAddress(b.address, b.c[0], b.c[1], b.id);
 parcels.forEach((p, i) => { const [x, y] = ringCentroid(parcelPolys[i][0][0]); addAddress(p.address, x, y, p.id); });
-const streets = new Map();
+const streets = new Map(), streetAlt = new Map();
+for (const e of raw('osm_highways.json').elements) { const a = altName(e.tags ?? {}, e.tags?.name); if (e.tags?.name && a) streetAlt.set(e.tags.name, a); }
 for (const r of roads) if (r.name && (r.kind === 'road' || r.kind === 'pedestrian')) {
   if (!streets.has(r.name)) streets.set(r.name, []);
   for (let i = 0; i < r.c.length; i += 2) streets.get(r.name).push([r.c[i], r.c[i + 1], r.id]);
@@ -478,7 +499,7 @@ for (const [name, v] of streets) {
   // jump to the vertex nearest the mean position so the camera lands on the street itself
   const mx = v.reduce((s, p) => s + p[0], 0) / v.length, my = v.reduce((s, p) => s + p[1], 0) / v.length;
   const best = v.reduce((a, b) => (Math.hypot(a[0] - mx, a[1] - my) <= Math.hypot(b[0] - mx, b[1] - my) ? a : b));
-  addS(name, 'street', ...best);
+  addS(name, 'street', ...best, undefined, streetAlt.get(name));
 }
 console.log(`  search: ${search.length} entries, ${seenAddr.size} addresses, ${streets.size} streets`);
 
@@ -570,7 +591,7 @@ const layers = [
   },
   {
     id: 'addresses', title: 'Address search', file: 'public/data/search.json', group: 'Search', source: 'OpenStreetMap addresses; NJOGIS tax lot locations', sourceUrl: OSM.sourceUrl, license: 'ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data',
-    snapshot: fetchedDate(addrDoc), featureCount: seenAddr.size, provenance: 'measured', gaps: 'Unit numbers are not included. A tax lot address can stand for a whole block.',
+    snapshot: fetchedDate(addrDoc), featureCount: seenAddr.size, provenance: 'measured', gaps: 'Unit numbers are not included. A tax lot address can stand for a whole block. An address point opens the building or tax lot it falls in.',
   },
   {
     id: 'corrections', title: 'Community corrections', file: 'public/data/corrections_applied.json', group: 'Community', source: 'corrections/*.json in this repository', sourceUrl: 'corrections/README.md', license: 'CC0-1.0 or as stated by the contributor (see CONTRIBUTING.md)',

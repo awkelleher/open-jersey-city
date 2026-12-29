@@ -55,6 +55,12 @@ export class Footprints {
     return this.at(x, y) >= 0;
   }
 
+  /** Is (x, y) inside a wall for someone at street level? Courtyards and ground-level tiers are open. */
+  wall(x: number, y: number) {
+    const i = this.at(x, y);
+    return i >= 0 && (!this.roofAt || this.roofAt(i, x, y) > this.buildings[i].gnd + 1);
+  }
+
   overlaps(x: number, y: number, hx: number, hy: number, halfLength: number, halfWidth: number) {
     if (this.inside(x, y)) return true;
     for (const i of this.nearby(x, y, Math.hypot(halfLength, halfWidth)))
@@ -79,11 +85,16 @@ export class Footprints {
     return z < top - 0.05 && z > b.base - 3;
   }
 
-  /** Move from (x,y) by (dx,dy), sliding along walls. `blocked` decides solidity. */
+  /** Move from (x,y) by (dx,dy), sliding along walls at any angle. `blocked` decides solidity. */
   slide(x: number, y: number, dx: number, dy: number, blocked: (x: number, y: number) => boolean): [number, number, boolean] {
     if (!blocked(x + dx, y + dy)) return [x + dx, y + dy, false];
-    if (!blocked(x + dx, y)) return [x + dx, y, true];
-    if (!blocked(x, y + dy)) return [x, y + dy, true];
+    if (!dx && !dy) return [x, y, true];
+    // turn the step away from the wall until it is clear, keeping only the part along the wall
+    for (const deg of [10, 20, 30, 45, 60, 75, 88]) for (const side of [-1, 1]) {
+      const a = (side * deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+      const nx = x + (dx * c - dy * s) * c, ny = y + (dx * s + dy * c) * c;
+      if (!blocked(nx, ny)) return [nx, ny, true];
+    }
     return [x, y, true];
   }
 }

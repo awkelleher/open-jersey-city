@@ -1,4 +1,4 @@
-#scene, #stick, #lift, #travel, #mini { touch-action: none; }
+#scene, #stick, #lift, #travel, #mini canvas { touch-action: none; }
 #touch-controls, #layers-toggle { display: none; }
 body.touch {
   --top: calc(14px + env(safe-area-inset-top));
@@ -13,7 +13,7 @@ body.touch {
 }
 .touch :is(#walk-help,#ride-help,.brand,#status-coords,#status-sources),
 .touch .modes button:not([data-mode=atlas],[data-mode=xray]),
-.touch:not(.walk,.ride) :is(#stick,#mini,#look-hint),
+.touch:not(.walk,.ride) :is(#stick,#look-hint),
 .touch:not(.layers-open) #sidebar { display: none; }
 .touch #touch-controls { display: block; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .touch :is(#touch-controls,#topbar) button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -41,8 +41,7 @@ body.touch {
 .touch .modes button.active, .touch #travel button.active, .touch #layers-toggle[aria-expanded=true] { color: var(--ink); background: var(--ivory); }
 .touch #layers-toggle { min-height: 44px; gap: 6px; align-items: center; padding: 0 14px; font-weight: 600; }
 .touch #layers-toggle svg { width: 18px; }
-.touch #mini, .touch #stick, .touch #travel, .touch #lift, .touch #look-hint { position: absolute; z-index: 5; }
-.touch #mini { left: var(--left); top: var(--top); width: var(--map); border-radius: 19px; box-shadow: var(--shade); border: 1px solid #ffffff70; pointer-events: none; }
+.touch #stick, .touch #travel, .touch #lift, .touch #look-hint { position: absolute; z-index: 5; }
 .touch #stick {
   bottom: var(--bottom); left: var(--left); width: var(--pad); height: var(--pad); border-radius: 50%;
   display: grid; place-items: center; touch-action: none; border: 2px solid #fffc;
@@ -69,7 +68,7 @@ body.touch #sidebar { z-index: 9; gap: 0; border-radius: 18px; background: var(-
 .touch #statusbar { left: var(--left); top: var(--top); right: auto; bottom: auto; padding: 0; height: auto; background: none; border: none; }
 .touch #about-link { padding: 9px; background: var(--ivory); border-radius: 20px; font-size: 11px; }
 .touch:is(.walk,.ride) #statusbar { display: none; }
-.touch.layers-open #touch-controls, .touch:has(#inspector:not([hidden])) #touch-controls, .touch.layers-open #ride-hud { visibility: hidden; }
+.touch.layers-open #touch-controls, .touch:has(#inspector:not([hidden])) #touch-controls, .touch:is(.layers-open, :has(#inspector:not([hidden]))) #mini, .touch.layers-open #ride-hud { visibility: hidden; }
 @media (max-width: 365px) {
   .touch #layers-toggle { padding: 0 10px; }
   .touch #layers-toggle svg { display: none; }

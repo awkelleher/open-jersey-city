@@ -52,7 +52,7 @@ OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bu
 
 ## Restaurant websites and menus
 
-`config/food_links.json` lists 96 places to eat and drink, each looked up on 2026-12-29. It holds links and short notes only. No menu text, prices or photos are copied. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from.
+`config/food_links.json` lists 96 places to eat and drink, each looked up on 2026-12-29. It holds links and short notes only. No menu text, prices or photos are copied. 3 menus are the restaurant's own page on Toast. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from.
 
 ## Published heights
 

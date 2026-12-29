@@ -52,6 +52,12 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] `npm run links` looks for dead links. 12 pages turn away automated visits and need opening by hand.
 - [ ] 18 places have no working site of their own.
 
+## 2026-12-29: menu icons and corner map
+
+- [x] An icon appears within 18 m of a restaurant and opens its menu in a small window (a new tab on phones).
+- [x] Corner map with street names, stations and restaurants, drawn from the model's own data. It replaces the plain phone map.
+- [x] 3 more menus, on the restaurants' own Toast pages. 15 places still have no link.
+
 ## Next
 
 5. Lower Manhattan skyline as a backdrop, if performance allows.

@@ -1,6 +1,6 @@
 // Inspector panel content + "Suggest a correction" generator.
 import type { Building, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
-import { toLonLat, KIND_LABELS, WALL_LABELS } from './data';
+import { isFood, toLonLat, KIND_LABELS, WALL_LABELS } from './data';
 import { treeForm } from './trees';
 import { stopTitle } from './transit';
 import { useCategory, USE_COLOURS } from './buildings';
@@ -227,7 +227,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="badges">${badge('measured', 'OpenStreetMap')}</div>
         ${closedNote(p)}
         ${linkButtons(p) ? `<div class="links">${linkButtons(p)}</div>` : ''}
-        ${p.linkSrc ? `<p class="src-note">${p.linkSrc === 'opened' ? 'Site opened and checked' : 'Found by searching the business’s own site, which turns away automated checks'}, ${esc(world.meta.linksChecked)}. Menus change, so ask the restaurant if it matters.</p>` : ''}
+        ${p.linkSrc ? `<p class="src-note">${{ opened: 'Site opened and checked', search: 'Found by searching the business’s own site, which turns away automated checks', toast: 'No working site of its own was found. The menu is the restaurant’s page on Toast, an ordering service, found by search' }[p.linkSrc]}, ${esc(world.meta.linksChecked)}. Menus change, so ask the restaurant if it matters.</p>` : isFood(p) && !p.closed ? `<p class="src-note">No website or menu of its own was found, ${esc(world.meta.linksChecked)}.</p>` : ''}
         ${section('Details', kv([
           ['Heritage', esc(p.heritage)],
           ['Website', p.website && /^https?:\/\//i.test(p.website) ? `<a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">${esc(host(p.website))}</a>` : undefined],

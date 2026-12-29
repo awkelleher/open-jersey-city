@@ -1,4 +1,3 @@
-import type { World } from './data';
 import { touchKeys, trackPointer } from './input';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -45,7 +44,7 @@ function preventDoubleTapZoom() {
   document.addEventListener('focusout', () => setTimeout(releaseZoom, 60));
 }
 
-export function setupTouch(world: World, focus: () => [number, number, number]) {
+export function setupTouch() {
   preventDoubleTapZoom();
   const body = document.body, toggle = byId('layers-toggle');
   const stick = byId('stick'), knob = byId('knob'), hint = byId('look-hint');
@@ -120,8 +119,6 @@ export function setupTouch(world: World, focus: () => [number, number, number]) 
     }
   }, true);
   layout();
-  const map = localMap(world);
-  let next = 0;
   return {
     sync(mode: string, active: boolean) {
       reset();
@@ -131,74 +128,8 @@ export function setupTouch(world: World, focus: () => [number, number, number]) 
       street = active;
       releaseZoom();
       if (entering && body.classList.contains('touch')) showHint();
-      next = 0;
       for (const button of document.querySelectorAll<HTMLElement>('#travel button'))
         button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    },
-    draw(now: number) {
-      if (!street || now < next || !body.classList.contains('touch')) return;
-      next = now + 80;
-      map(...focus());
     }
-  };
-}
-
-// Cache a neighbourhood at two pixels per metre. Only rebuild after moving
-// beyond its margin. The small viewport pans over it and north stays up.
-function localMap(world: World) {
-  const canvas = byId('mini') as HTMLCanvasElement;
-  const ctx = canvas.getContext('2d')!;
-  const tile = document.createElement('canvas');
-  let cx = Infinity, cy = Infinity;
-  function rebuild(x: number, y: number) {
-    cx = x; cy = y;
-    tile.width = tile.height = 640;
-    const g = tile.getContext('2d')!;
-    g.fillStyle = '#242124';
-    g.fillRect(0, 0, 640, 640);
-    g.setTransform(2, 0, 0, -2, 320 - x * 2, 320 + y * 2);
-    function path(c: number[]) {
-      g.beginPath();
-      for (let i = 0; i < c.length; i += 2) g.lineTo(c[i], c[i + 1]);
-    }
-    g.fillStyle = '#4d484c';
-    for (const b of world.buildings) {
-      const c = b.rings[0];
-      if (Math.abs(c[0]-x) > 300 || Math.abs(c[1]-y) > 300) continue;
-      path(c);
-      g.fill();
-    }
-    g.lineCap = g.lineJoin = 'round';
-    for (const r of world.roads) {
-      if (r.kind !== 'road' && r.kind !== 'pedestrian') continue;
-      const c = r.c;
-      for (let i = 2; i < c.length; i += 2) {
-        if (Math.min(c[i-2], c[i]) > x+160 || Math.max(c[i-2], c[i]) < x-160 ||
-            Math.min(c[i-1], c[i+1]) > y+160 || Math.max(c[i-1], c[i+1]) < y-160) continue;
-        path(c);
-        g.lineWidth = Math.max(3, r.w);
-        g.strokeStyle = '#b9bdb4';
-        g.stroke();
-        break;
-      }
-    }
-  }
-  const arrow = new Path2D('M0 -18 L13 13 L0 7 L-13 13 Z');
-  return (x: number, y: number, heading: number) => {
-    if (Math.abs(x-cx) > 90 || Math.abs(y-cy) > 90) rebuild(x, y);
-    ctx.drawImage(tile, 2*(x-cx)+192, 216-2*(y-cy), 256, 208, 0, 0, 256, 208);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('N', 20, 32);
-    ctx.save();
-    ctx.translate(128, 104);
-    ctx.rotate(heading * Math.PI / 180);
-    ctx.beginPath();
-    ctx.arc(0, 0, 24, 0, Math.PI * 2);
-    ctx.fillStyle = '#a8442a';
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.fill(arrow);
-    ctx.restore();
   };
 }

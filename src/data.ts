@@ -148,11 +148,13 @@ export interface TransitData {
 export interface Poi extends Correctable {
   name: string; cat: string; x: number; y: number; g: number; landmark?: boolean; kind?: string; addr?: string;
   website?: string; wikidata?: string; wikipedia?: string; heritage?: string;
-  /** The restaurant's own menu page. `linkSrc`: site opened and checked, or found by searching the site's own domain. */
-  menu?: string; linkSrc?: 'opened' | 'search';
+  /** The restaurant's own menu page. `linkSrc`: site opened and checked, found by searching the site's own domain, or the restaurant's page on the ordering service Toast. */
+  menu?: string; linkSrc?: 'opened' | 'search' | 'toast';
   /** Reported closed or moved, with the page that says so. */
   closed?: string; closedSrc?: string;
 }
+const FOOD = new Set(['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'food_court', 'biergarten', 'bakery']);
+export const isFood = (p: Poi) => FOOD.has(p.kind ?? '');
 export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
   pois: Poi[];

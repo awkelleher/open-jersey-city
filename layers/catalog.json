@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T19:27:03.317Z",
+  "generated": "2026-12-29T19:38:44.757Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -45,7 +45,7 @@
     "pois": 200,
     "foodPlaces": 96,
     "foodWebsites": 71,
-    "foodMenus": 58,
+    "foodMenus": 61,
     "foodClosed": 7,
     "searchEntries": 967,
     "searchAddresses": 668,
@@ -291,7 +291,7 @@
       "breakdown": {
         "foodPlaces": 96,
         "websites": 71,
-        "menus": 58,
+        "menus": 61,
         "reportedClosed": 7
       },
       "linksChecked": "2026-12-29",

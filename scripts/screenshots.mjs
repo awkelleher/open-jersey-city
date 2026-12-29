@@ -38,6 +38,17 @@ try {
     await phone.waitForTimeout(1500);
     await phone.screenshot({ path: path.join(OUT, '19-phone-walk.png') });
     assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone layout does not scroll sideways');
+    // the small map opens on the first tap, and a tap on the big one goes there
+    const map = phone.locator('#mini canvas'), at = () => phone.evaluate(() => window.ob.minimap.state());
+    const before = await at();
+    await map.tap(); await phone.waitForTimeout(400);
+    const open = await at();
+    assert(open.big && Math.hypot(open.at[0] - before.at[0], open.at[1] - before.at[1]) < 1, 'the first tap on the phone map only makes it bigger');
+    const box = await map.boundingBox();
+    assert(box.x >= 0 && box.x + box.width <= 390, 'the big phone map fits the screen');
+    await phone.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.3); await phone.waitForTimeout(400);
+    const after = await at();
+    assert(!after.big && Math.hypot(after.at[0] - before.at[0], after.at[1] - before.at[1]) > 20, 'a tap on the big phone map goes there');
   })();
   phoneCheck.catch(() => {});
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /webgl|three/i.test(m.text()))) problems.push(`${m.type()} [${step}]: ${m.text()}`); });
@@ -164,6 +175,47 @@ try {
   assert(!eat.closed.links.length && /Reported:/.test(eat.closed.text), 'a closed place shows the report and no links');
   await shot('35-menu-links', () => { window.ob.setMode('atlas'); window.ob.select(window.ob.world.places.pois.find((p) => p.name === 'Razza').id, true); });
   await page.evaluate(() => document.querySelector('#inspector-close').click());
+
+  // walk up to a restaurant: an icon appears and opens its menu; the corner map follows
+  step = 'nearby';
+  await page.context().route(/^https:/, (r) => r.fulfill({ contentType: 'text/html', body: '<p>menu</p>' })); // the test never contacts the restaurant
+  const chips = () => page.evaluate(() => [...document.querySelectorAll('.eat:not([hidden])')].map((e) => ({ id: e.dataset.poi, text: e.innerText, href: e.href ?? null })));
+  const goto = (name, away = 0) => page.evaluate(([n, d]) => {
+    const p = window.ob.world.places.pois.find((q) => q.name === n), f = window.ob.buildings.facades.fronts.get(p.id);
+    if (window.ob.mode() !== 'walk') window.ob.setMode('walk');
+    if (d) window.ob.goTo(f.x + f.nx * d, f.y + f.ny * d); else window.ob.goTo(f.x, f.y, f);
+    return p;
+  }, [name, away]);
+  await goto("Tino's Artisan Pizza", 40); await page.waitForTimeout(300);
+  assert(!(await chips()).some((c) => /Tino/.test(c.text)), 'no icon from across the street and beyond');
+  const tino = await goto("Tino's Artisan Pizza"); await page.waitForTimeout(300);
+  const chip = (await chips()).find((c) => c.id === tino.id);
+  assert(chip && /^Menu/.test(chip.text) && chip.href === tino.menu, 'the icon at a restaurant links to its menu');
+  for (const open of [() => page.locator('.eat:not([hidden])').first().click(), () => page.keyboard.press('f')]) {
+    const [pop] = await Promise.all([page.waitForEvent('popup'), open()]);
+    await pop.waitForURL(tino.menu);
+    assert.equal(await pop.evaluate(() => window.opener), null, 'the menu window has no handle on the model');
+    await pop.close();
+  }
+  await shot('36-menu-icon', () => {});
+  await goto('The Iron Monkey'); await page.waitForTimeout(300);
+  assert((await chips()).some((c) => /^Reported closed/.test(c.text) && !c.href), 'a closed place says so and links nowhere');
+  await page.evaluate(() => window.ob.select(window.ob.world.buildings[0].id, false)); await page.waitForTimeout(200);
+  assert(!(await chips()).length, 'icons make way for an open record');
+  await page.evaluate(() => document.querySelector('#inspector-close').click());
+  await page.keyboard.press('m');
+  await shot('37-corner-map', () => {});
+  const was = await page.evaluate(() => window.ob.minimap.state()), mapBox = await page.locator('#mini canvas').boundingBox();
+  assert(was.big && was.icons.length > 10, 'the M key opens the big map, with places on it');
+  const to = [mapBox.width * 0.62, mapBox.height * 0.4];
+  await page.mouse.click(mapBox.x + to[0], mapBox.y + to[1]); await page.waitForTimeout(300);
+  const now = await page.evaluate(() => window.ob.minimap.state());
+  const want = [was.at[0] + (to[0] - mapBox.width / 2) / was.scale, was.at[1] - (to[1] - mapBox.height / 2) / was.scale];
+  assert(Math.hypot(now.at[0] - want[0], now.at[1] - want[1]) < 45, `a click on the map goes to that spot (${now.at} for ${want})`);
+  await page.keyboard.press('m');
+  await page.evaluate(() => window.ob.setMode('atlas')); await page.waitForTimeout(200);
+  assert(!(await page.locator('#mini').isVisible()), 'no corner map in the atlas');
+  assert(!(await chips()).length, 'no menu icons in the atlas');
 
   // controls
   step = 'controls';

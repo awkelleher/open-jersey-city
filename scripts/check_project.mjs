@@ -224,12 +224,12 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(linked.every(([id, l]) => poi.get(id)?.name === l.name), `every restaurant link belongs to a mapped place${few(linked.filter(([id, l]) => poi.get(id)?.name !== l.name).map(([id, l]) => ({ id: `${id} ${l.name}` })))}`);
   const unchecked = food.filter((p) => !links.places[p.id]);
   ok(!unchecked.length, `every place to eat or drink has been looked up (${unchecked.length} have not)${few(unchecked)}`);
-  // Review sites and delivery apps are not a restaurant's own page.
+  // Review sites and delivery apps are not a restaurant's own page. A Toast page is run by the restaurant, and is used only where it has no site.
   const LISTING = /(^|\.)(yelp|tripadvisor|google|doordash|ubereats|grubhub|seamless|postmates|opentable|resy|allmenus|menupages|menupix|slicelife|foursquare|facebook|instagram|toasttab|singleplatform)\.\w+$/;
-  const urls = linked.flatMap(([, l]) => [l.website, l.menu].filter(Boolean));
+  const urls = linked.flatMap(([, l]) => [l.website, l.how === 'toast' && /^www\.toasttab\.com$/.test(new URL(l.menu).hostname) ? null : l.menu].filter(Boolean));
   const poor = urls.filter((u) => { const q = new URL(u); return q.protocol !== 'https:' || (LISTING.test(q.hostname) && q.hostname !== 'drive.google.com'); });
-  ok(!poor.length, `restaurant links are secure and lead to the business itself${few(poor.map((id) => ({ id })))}`);
-  ok(linked.every(([, l]) => (l.website ? ['opened', 'search'].includes(l.how) : !l.menu && !l.how) && (!l.closed || (!l.website && /^https:/.test(l.source)))), 'every link says how it was found, and every closure names its source');
+  ok(!poor.length, `restaurant links are secure and lead to the business itself or its own Toast page${few(poor.map((id) => ({ id })))}`);
+  ok(linked.every(([, l]) => (l.website ? ['opened', 'search'].includes(l.how) : l.menu ? l.how === 'toast' && !l.closed : !l.how) && (!l.closed || (!l.website && /^https:/.test(l.source)))), 'every link says how it was found, and every closure names its source');
   ok(/^\d{4}-\d\d-\d\d$/.test(links.checked) && meta.linksChecked === links.checked && meta.counts.foodMenus === linked.filter(([, l]) => l.menu).length && linked.every(([id, l]) => places.pois.find((p) => p.id === id)?.menu === l.menu), `menus linked: ${meta.counts.foodMenus} of ${food.length} places to eat and drink`);
   const shops = buildings.flatMap((f) => (F(f).shops ?? []).map((q) => ({ id: f.id, f, q })));
   ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');

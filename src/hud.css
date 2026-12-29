@@ -111,7 +111,6 @@ body.touch { --glass: var(--hud); --bar: 48px; --ivory: #fffdf8; }
 .touch #topbar #layers-toggle[aria-expanded=true] { color: #1f2a2e; background: var(--ivory); }
 .touch #topbar #layers-toggle svg { display: block; width: 21px; height: 21px; }
 .touch #layers-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.touch #mini { top: calc(var(--top) + var(--bar) + 8px); --map: 96px; }
 .touch #ride-hud { top: calc(var(--top) + var(--bar) + 8px); }
 body.touch #sidebar, body.touch #inspector { top: calc(var(--top) + var(--bar) + 8px); }
 body.touch #sidebar { background: var(--hud-solid); }
@@ -127,7 +126,6 @@ body.touch #sidebar .panel { background: none; border-radius: 0; border: 0; bord
 @media (max-height: 500px) {
   .touch #topbar { left: auto; width: min(454px, 100vw - var(--left) - var(--right)); }
   .touch:is(.walk, .ride) #topbar { width: min(454px, 100vw - var(--map) - var(--left) - var(--right) - 12px); }
-  .touch #mini { top: var(--top); --map: 112px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --hud: #1b191b; --hud-solid: #1b191b; }
@@ -183,3 +181,44 @@ body:not(.touch):is(.walk,.ride) #search-input { text-overflow: ellipsis; }
 .no-travel #travel { display: none; }
 .touch.no-travel:not(.walk,.ride) #statusbar { left: auto; right: var(--right); bottom: calc(var(--bottom) + 5px); }
 .touch.no-travel:not(.walk,.ride) #about-link { width: auto; height: 44px; padding: 0 14px; background: var(--hud); border: 1px solid var(--hud-line); border-radius: 14px; }
+
+/* ---------- corner map, while walking, riding or flying ---------- */
+#mini { display: none; position: absolute; z-index: 6; left: 16px; bottom: 46px; width: 236px; height: 164px; overflow: hidden; border-radius: 12px; border: 2px solid #1b191b; background: #dcd8cf; box-shadow: var(--hud-shadow); }
+body:is(.walk, .ride) #mini { display: block; }
+#mini.big { width: min(620px, 46vw); height: min(460px, 56vh); }
+body:has(#mini.big) .help { display: none; }
+#mini canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+#mini button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: #fffdf8; color: #2b2a2b; font: 500 19px/1 var(--sans); }
+#mini button:hover { background: #efeae0; }
+#mini button:disabled { color: #b9b3a8; }
+#mini button:focus-visible { outline: 2px solid #1a6fe0; outline-offset: -2px; }
+#mini-size { position: absolute; left: 6px; bottom: 6px; border-radius: 7px; box-shadow: 0 1px 4px #0005; }
+#mini-size svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#mini .shrink, #mini.big .grow { display: none; }
+#mini.big .shrink { display: inline; }
+#mini-zoom { position: absolute; right: 6px; bottom: 6px; border-radius: 7px; overflow: hidden; box-shadow: 0 1px 4px #0005; }
+#mini-zoom button + button { border-top: 1px solid #ddd6c9; }
+.touch #mini { left: var(--left); bottom: auto; top: calc(var(--top) + var(--bar) + 8px); width: 104px; height: 88px; }
+.touch #mini:not(.big) button { display: none; }
+.touch #mini.big { width: min(520px, 100vw - var(--left) - var(--right)); height: 46vh; z-index: 8; }
+.touch #mini button { width: 44px; height: 44px; }
+@media (max-height: 500px) {
+  .touch #mini { top: var(--top); width: 112px; height: 91px; }
+  .touch #mini.big { width: 60vw; height: 74vh; }
+}
+
+/* ---------- menu icon over a restaurant you are near ---------- */
+#eats { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.eat { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 4px; border: 0; border-radius: 20px; background: #fffdf8; color: #1f2a2e; box-shadow: 0 2px 10px #0006; font: 500 12px/1.15 var(--sans); text-align: left; text-decoration: none; white-space: nowrap; pointer-events: auto; cursor: pointer; will-change: transform; animation: eat-in .18s ease-out; }
+.eat[hidden] { display: none; }
+.eat svg { width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: #d9682a; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.eat b { display: block; font-size: 14px; font-weight: 700; }
+.eat small { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #6b655c; }
+.eat.none svg { background: #8a857c; }
+.eat:hover { background: #fff3e6; }
+.eat:focus-visible { outline: 3px solid #1a6fe0; outline-offset: 2px; }
+.eat kbd { display: none; padding: 1px 6px; border: 1px solid #cfc8ba; border-radius: 5px; background: #f4efe6; color: #4c4a46; font: 600 11px var(--sans); }
+body:not(.touch) .eat.first kbd { display: block; }
+.touch .eat { height: 44px; border-radius: 22px; }
+@keyframes eat-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eat { animation: none; } }

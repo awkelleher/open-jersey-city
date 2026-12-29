@@ -456,7 +456,7 @@ for (const e of poiRaw) {
     landmark: LANDMARK_AMENITY.has(t.amenity) || !!t.historic || t.tourism === 'museum' || t.leisure === 'park' || t.office === 'government' || undefined,
     kind: t.amenity || t.tourism || t.historic || t.leisure || t.shop || t.office || t.building,
     addr: t['addr:housenumber'] && t['addr:street'] ? `${t['addr:housenumber']} ${t['addr:street']}` : undefined,
-    website: link ? link.website ?? undefined : t.website, menu: link?.menu, linkSrc: link?.website ? link.how : undefined, closed: link?.closed, closedSrc: link?.closed ? link.source : undefined,
+    website: link ? link.website ?? undefined : t.website, menu: link?.menu, linkSrc: link?.how, closed: link?.closed, closedSrc: link?.closed ? link.source : undefined,
     wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
   });
 }
@@ -758,7 +758,7 @@ Object.assign(counts, {
   stops: stations.length + busStops.length, stations: stations.length, busStops: busStops.length, busRoutes: busRoutes.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, ferryRoutes: ferries.length, canopies: platforms.filter((p) => p.canopy).length,
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   groundImagery: 1,
-  neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
+  neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
   corrections: corrReport.applied.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';

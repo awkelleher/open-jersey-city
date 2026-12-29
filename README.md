@@ -17,7 +17,8 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
 - **Click** a building, street, park, pier or the water to see its record and sources.
-- **Menu** and **Website** buttons open a restaurant's own page in a new tab. Search for the restaurant, or click the building it is in.
+- **Menu** and **Website** buttons open a restaurant's own page in a new tab. Search for the restaurant, or click the building it is in. Walk, ride or fly up to one and an icon appears over its door: click it or press <kbd>F</kbd> for the menu.
+- **The corner map** shows where you are in Walk, Bike and Jet pack. Click a spot or a restaurant to go there, drag to look around, and press <kbd>M</kbd> for a bigger one.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
@@ -58,7 +59,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Pier decks, sea walls | Same USGS lidar, matched to OpenStreetMap outlines | Public domain |
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
-| Restaurant websites and menus | Each restaurant's own site, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
+| Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
 Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded, and neither are the surveyors' names in the tree records.
@@ -87,7 +88,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
-- **Not every restaurant has a link.** Of 96 places to eat and drink, 58 link to a menu and 13 more to a website only. For 18 no working site was found, and 7 are reported closed or moved, with the source shown. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
+- **Not every restaurant has a link.** Of 96 places to eat and drink, 61 link to a menu and 13 more to a website only. 3 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 15 nothing was found, and 7 are reported closed or moved, with the source shown. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
 - **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
 - **Speed was tested on one desktop computer**, not on a real laptop or phone. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.

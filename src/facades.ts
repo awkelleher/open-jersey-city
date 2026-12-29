@@ -2,6 +2,7 @@
 // the measured blocks. The kind of building, wall material and storeys come from
 // scripts/lib/facades.mjs, which records a source for each. Everything finer
 // (window sizes, colours, trim, signs) is illustrative.
+import type { Front } from './nearby';
 import * as THREE from 'three';
 import type { Building, Facade } from './data';
 import { nextFrame } from './data';
@@ -103,7 +104,7 @@ class Buffers {
   }
 }
 
-interface Sign { name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string }
+interface Sign { poi: string; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string }
 export interface FacadeStats { walls: number; doors: number; shops: number; stoops: number; signs: number; triangles: number }
 
 export class FacadeLayer {
@@ -112,6 +113,8 @@ export class FacadeLayer {
   private material = facadeMaterial();
   private details: { mesh: THREE.Mesh; x: number; y: number }[] = [];
   private signs: Sign[] = [];
+  /** Where each mapped business has its sign. */
+  fronts = new Map<string, Front>();
   private tmp = new THREE.Color();
 
   private constructor(private buildings: Building[], private blocks: Block[][], private footprints: Footprints) { this.group.name = 'facades'; }
@@ -130,6 +133,7 @@ export class FacadeLayer {
     }
     if (layer.signs.length) layer.group.add(signMesh(layer.signs));
     layer.stats.signs = layer.signs.length;
+    for (const s of layer.signs) layer.fronts.set(s.poi, { poi: s.poi, x: s.wall.ax + s.wall.dx * s.u, y: s.wall.ay + s.wall.dy * s.u, z: s.g + s.z, nx: s.wall.dy, ny: -s.wall.dx });
     return layer;
   }
 
@@ -207,7 +211,7 @@ export class FacadeLayer {
     const here = (f.shops ?? []).map((s) => ({ s, u: (s.x - wall.ax) * wall.dx + (s.y - wall.ay) * wall.dy, off: Math.abs((s.x - wall.ax) * wall.dy - (s.y - wall.ay) * wall.dx) }))
       .filter((q) => q.off < 1.2 && q.u > -.3 && q.u < wall.len + .3 && wall.len > 1.2 && !this.placed.has(q.s.poi)).sort((p, q) => p.u - q.u);
     for (const q of here) this.placed.add(q.s.poi);
-    const spans: [number, number, string][] = [];
+    const spans: [number, number, string, string][] = [];
     if (here.length) {
       const reach = wall.run <= 14 ? wall.run : 4.5;
       here.forEach((q, i) => {
@@ -217,9 +221,9 @@ export class FacadeLayer {
         if (z <= a) { a = Math.min(bays - 1, Math.floor(u / bw)); z = a + 1; }
         if (bays > 1 && a === door && z > a + 1) a++;
         if (bays > 1 && z - 1 === door && z > a + 1) z--;
-        spans.push([a, z, q.s.name]);
+        spans.push([a, z, q.s.name, q.s.poi]);
       });
-    } else if (f.shopSrc === 'estimated' && primary && wall.run > 3) spans.push([door === 0 && bays > 1 ? 1 : 0, door === bays - 1 && bays > 1 ? bays - 1 : bays, '']);
+    } else if (f.shopSrc === 'estimated' && primary && wall.run > 3) spans.push([door === 0 && bays > 1 ? 1 : 0, door === bays - 1 && bays > 1 ? bays - 1 : bays, '', '']);
     for (const [a, z, name] of spans) for (let k = a; k < z; k++) if (!taken[k]) { taken[k] = SHOP; if (k === a) names.set(k, name); }
     if (door >= 0 && !taken[door] && f.kind !== 'garage' && f.kind !== 'shed') taken[door] = DOOR;
     const cuts: { from: number; to: number; flag: number }[] = [];
@@ -231,11 +235,11 @@ export class FacadeLayer {
       if (taken[k] === DOOR && to - from > bw * .6) this.stats.doors++;
     }
     const { ground } = levelsOf(b);
-    for (const [a, z, name] of spans) {
+    for (const [a, z, name, poi] of spans) {
       const from = Math.max(0, a * bw - wall.u), to = Math.min(wall.len, z * bw - wall.u);
       if (to - from < .6) continue;
       this.stats.shops++;
-      if (name) this.signs.push({ name, wall, g: b.gnd, u: (from + to) / 2, z: shopTop(ground) + .3, wide: to - from - .3, color: SIGNS[Math.floor(hash(bi, a + 7) * SIGNS.length)] });
+      if (name) this.signs.push({ poi, name, wall, g: b.gnd, u: (from + to) / 2, z: shopTop(ground) + .3, wide: to - from - .3, color: SIGNS[Math.floor(hash(bi, a + 7) * SIGNS.length)] });
     }
     return cuts;
   }

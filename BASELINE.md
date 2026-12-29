@@ -114,7 +114,8 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 
 ## Restaurant links
 
-- A link goes to the business's own site, or to a menu that site links to. Review sites, directories, delivery apps and third-party ordering pages are not used.
+- A link goes to the business's own site, or to a menu that site links to. Review sites, directories and delivery apps are not used.
+- Where no working site was found, the menu can be the restaurant's own page on Toast, an ordering service. These are marked *toast*, and the record says so.
 - *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
 - A place is shown as closed or moved only with a page that says so. It stays on the map until OpenStreetMap removes it.

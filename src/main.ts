@@ -7,6 +7,8 @@ import './style.css';
 import './touch.css';
 import './hud.css';
 import { setupTouch } from './touch';
+import { MiniMap } from './minimap';
+import { NearbyPlaces, type Front } from './nearby';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { DownloadError, loadLayout, loadStreets, loadFeatures, nextFrame, makeGround, toLonLat, pairs, type SearchEntry, type Catalog } from './data';
@@ -374,13 +376,13 @@ async function main() {
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
   const HELP: Record<'walk' | RideKind, [string, string]> = {
     walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · drag to look · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
     bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · drag to look'],
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also drive · hold <kbd>S</kbd> to reverse · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · drag to look'],
     jet: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly · <kbd>Space</kbd>/<kbd>Q</kbd> up, down · <kbd>Esc</kbd> atlas',
-      '<kbd>Shift</kbd> faster · <kbd>V</kbd> first person · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof)'],
+      '<kbd>Shift</kbd> faster · <kbd>V</kbd> first person · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof) · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size'],
   };
   let helpOpen = false;
   function renderHelp() {
@@ -392,7 +394,7 @@ async function main() {
   for (const id of ['#walk-help', '#ride-help']) $(id).addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.help-toggle')) toggleHelp();
   });
-  const touch = setupTouch(world, streetFocus);
+  const touch = setupTouch();
   $('#hop').addEventListener('pointerdown', () => ride.bunnyHop());
   function syncModeUi() {
     walk.resetDrag();
@@ -475,6 +477,30 @@ async function main() {
     if (at) walkAt(...at);
     else toast('No street or path near enough to walk to.');
   }
+  /** Move to a spot picked on the corner map, or to the pavement in front of a shop, without leaving the current mode. */
+  function goTo(x: number, y: number, front?: Front) {
+    if (!isStreet(mode)) return;
+    if (land.outside(x, y)) return toast('That is outside the model.');
+    select(null);
+    pace.settle();
+    let heading = streetFocus()[2];
+    if (mode === 'jet') {
+      const height = ride.z;
+      ride.start('jet', x, y, heading, false, true);
+      ride.z = Math.max(ride.z, height);
+      return;
+    }
+    let spot: [number, number] | null = null;
+    if (front) for (const d of [7, 5, 3.5]) if (!spot && standable(front.x + front.nx * d, front.y + front.ny * d)) spot = [front.x + front.nx * d, front.y + front.ny * d];
+    if (!spot && standable(x, y)) spot = [x, y];
+    if (!spot) { const at = standNear(x, y); if (at) spot = [at[0], at[1]]; }
+    if (!spot) return toast('No street or path near enough to go to.');
+    if (front) heading = (Math.atan2(front.x - spot[0], front.y - spot[1]) * 180) / Math.PI;
+    if (mode === 'walk') walk.start(spot[0], spot[1], heading);
+    else if (!ride.start(mode as RideKind, spot[0], spot[1], heading, false, true)) toast(ride.lastError);
+  }
+  const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
+  let nearby: NearbyPlaces | null = null;
   let pendingStart: Start | undefined;
   let pendingMode = hash.get('mode') as Mode | null;
   function setMode(m: Mode, start?: Start) {
@@ -1059,7 +1085,12 @@ async function main() {
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
     atmosphere.render();
     if (loaded) pace.frame(now);
-    touch.draw(now);
+    if (isStreet(mode)) minimap.draw(now, ...streetFocus());
+    if (buildings && world.places.pois.length) {
+      nearby ??= new NearbyPlaces($('#eats'), world, buildings.facades.fronts, ground, (id) => { const s = idIndex.get(id); if (s) select(s); });
+      const [px, py] = streetFocus(), feet = mode === 'walk' ? camera.position.y - walk.eye : ride?.z ?? 0;
+      nearby.update(isStreet(mode) && layerState.buildings && !!$('#inspector').hidden && !!$('#modal').hidden, camera, px, py, feet, window.innerWidth, window.innerHeight, document.body.classList.contains('touch') ? 190 : 110);
+    }
     if (isRide(mode) && ride.hud && now - hudAt > 100) { hudAt = now; renderHud(); }
     if (labels) {
       // A low Atlas camera can look straight through a landmark to distant labels.
@@ -1157,6 +1188,8 @@ async function main() {
     get trees() { return trees; },
     get stations() { return stations; },
     get trams() { return trams; },
+    minimap,
+    goTo,
     aerial: () => !!terrain?.aerialReady(),
     atmosphere,
     get buildings() { return buildings; },

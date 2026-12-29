@@ -101,8 +101,9 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 
 ## Skyline
 
-- Outlines, heights and roof shapes are OpenStreetMap's: 20 m and taller in Lower Manhattan, 70 m and taller in Midtown. Where a building is mapped in parts, the parts are drawn and the whole outline fills in only the lowest 20 m.
-- Shapes that cannot be seen over the buildings in front of them from any of seven viewpoints in `config/area.json` are left out: 3,771 of 6,650 are kept.
+- Outlines, heights and roof shapes are OpenStreetMap's: 20 m and taller in Lower Manhattan, 70 m and taller in Midtown, 10 m and taller on the Newport and Hoboken waterfront.
+- *Estimated*: on that waterfront a building with a floor count but no height gets the count × the metres per storey measured in the model, as buildings in the model do. That is 185 shapes, marked `est`. A building with neither is left out. Where a building is mapped in parts, the parts are drawn and the whole outline fills in only the lowest 20 m, pulled in 1.5 m so the two walls do not flicker.
+- Shapes that cannot be seen over the buildings in front of them from any of twelve viewpoints in `config/area.json`, five of them on the ferry routes, are left out: 4,181 of 6,862 are kept.
 - Far land is drawn flat at 1.6 m, so buildings on high ground stand too low.
 - The largest height tag, One World Trade Center's, is checked against 541 m by `npm run verify`. City records give 472 m for Central Park Tower and 426 m for 432 Park Avenue, and OpenStreetMap agrees with both. OpenStreetMap heights often include a mast or crown that the city's roof heights leave out, such as the Empire State Building's.
 
@@ -148,9 +149,9 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - Shopfront width, sign design and shop interiors.
 - Sea wall and deck finishes, piles, ripples and the colour of the water.
 - Station posts, shelters, benches, signs, wires, poles and PATH entrance designs.
-- The trams, including when and how fast they run.
+- The trams, inside and out, including when and how fast they run. They go no farther than the last stop in the model with a passenger aboard.
 - All boats, moored or moving. Berths are worked out from the mapped docks and finger piers, clear of land, other boats and ferry routes.
-- The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time.
+- The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time. Landings across the river are named after the mapped route.
 - The skyline's windows, lights and haze, and its colours where OpenStreetMap records none.
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.

@@ -76,3 +76,12 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-29: first flight
 
 - [x] The first flight above 26 m froze for 2.5 s at the high setting, because the view then switched to a second version of every shader. It now uses one version at every height: 0.2 s. The low setting never had this freeze.
+
+## 2026-12-29: riding the ferries and the Light Rail
+
+- [x] Board at any Light Rail station or ferry landing the drawn routes serve, look around on the way, change place, skip ahead and get off. 18 rides, all tested from every stop, on a desktop and on three phone screen shapes.
+- [x] The inside of a tram car, and railings on the ferries' upper deck.
+- [x] Newport and Hoboken on the far shore, and water, shores and ferry routes on the corner map beyond the model.
+- [x] The Liberty Landing ferry called twice in a row at Warren Street. It now calls once.
+- [x] Ferries giving way now allow for how slowly boats speed up. In 24 simulated hours the closest two came was 32 m, and 25 m in 6 hours at the real frame rate.
+- [ ] Hoboken Terminal is not drawn: OpenStreetMap has no height for it.

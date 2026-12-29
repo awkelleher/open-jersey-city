@@ -8,6 +8,7 @@ import type { Stop, World } from './data';
 import { pairs } from './data';
 import type { Footprints } from './footprints';
 import type { RoadNet } from './roadnet';
+import type { Carrier, Halt, Seat, Service } from './passenger';
 import { Solid } from './waterfront';
 import { ENV } from './env';
 
@@ -214,31 +215,68 @@ function tramSection(length: number, end: -1 | 0 | 1) {
   return s.geometry();
 }
 
+/** The inside of the leading car, drawn only while someone is riding in it. */
+function tramInterior() {
+  const s = new Solid(), L = SECTIONS[0], wall = 0xd9dcda, floor = 0x4a5054, seat = 0x2f6f8f, pole = 0xd9b13b, frame = 0x3a4348, W = 1.29;
+  s.box(0, 0, .28, .36, L, 2.6, 0, floor);
+  s.box(0, 0, 2.95, 3.02, L, 2.6, 0, 0xe9ebe8);
+  for (const y of [-1, 1]) {
+    s.box(0, y * W, 2.35, 2.98, L, .06, 0, wall);
+    for (const [a, b] of [[-6, -3.25], [-1.95, 1.95], [3.25, 6]]) { s.box((a + b) / 2, y * W, .36, 1.2, b - a, .06, 0, wall); s.box((a + b) / 2, y * (W - .02), 1.2, 1.25, b - a, .1, 0, frame); }
+    for (const u of [-2.6, 2.6]) { s.box(u, y * W, .36, .55, 1.3, .05, 0, frame); for (const d of [-.65, 0, .65]) s.box(u + d, y * W, .5, 2.4, d ? .1 : .07, .07, 0, frame); }
+    for (const u of [-5.95, -4.6, -1.9, 1.9, 4.6, 5.95]) s.box(u, y * W, 1.25, 2.35, .1, .07, 0, wall);
+    for (const u of [-5.2, -4.1, -1.3, -.2, .9]) { s.box(u, y * .85, .7, .82, .46, .8, 0, seat); s.box(u, y * .85, .36, .7, .3, .5, 0, frame); s.box(u - .24, y * .85, .8, 1.42, .08, .8, 0, seat); }
+    for (const u of [-3.4, -1.8, 1.8, 3.4]) s.box(u, y * .48, .36, 2.95, .045, .045, 0, pole);
+    s.box(0, y * .48, 2.3, 2.34, 6.8, .04, 0, pole);
+    s.box(6, y * 1.22, 1.15, 2.5, .1, .16, 0, frame);
+    s.box(0, y * .5, 2.92, 2.95, L - 1, .22, 0, 0xffffff);
+  }
+  s.box(6, 0, .36, 1.15, .08, 2.6, 0, wall);
+  s.box(6, 0, 2.45, 2.98, .08, 2.6, 0, wall);
+  s.box(5.72, 0, .36, 1.02, .5, 2.2, 0, frame);
+  s.box(-6, 0, .36, 2.98, .08, 2.6, 0, wall);
+  s.box(-5.94, 0, .36, 2.3, .06, 1.1, 0, frame);
+  return s.geometry();
+}
+
+interface Call { s: number; halt: Halt }
 /** One tram each way, stopping at the mapped platforms. */
-export class Trams {
+export class Trams implements Carrier {
+  kind = 'light_rail' as const;
+  title = 'Light Rail';
+  reach = 34;
+  seats: Seat[] = [{ name: 'front window', at: [4.7, 0, 1.98], face: 0, pitch: -.03 }, { name: 'side window', at: [.2, -.35, 1.98], face: -80, pitch: -.04 }];
+  halts: Halt[] = [];
   group = new THREE.Group();
-  private runs: { c: [number, number][]; at: number[]; len: number; stops: number[]; s: number; v: number; wait: number; cars: THREE.Mesh[] }[] = [];
+  private inside: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private rider: number | null = null;
+  private runs: { c: [number, number][]; at: number[]; len: number; stops: Call[]; s: number; v: number; wait: number; cars: THREE.Mesh[] }[] = [];
   private mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .1 });
   constructor(world: World, private ground: Ground) {
     this.group.name = 'trams';
     const geo = [tramSection(SECTIONS[0], 1), tramSection(SECTIONS[1], 0), tramSection(SECTIONS[2], -1)];
+    this.inside = new THREE.Mesh(tramInterior(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }));
+    this.inside.castShadow = this.inside.receiveShadow = true;
+    this.inside.frustumCulled = false;
+    this.inside.visible = false;
+    this.group.add(this.inside);
+    this.halts = world.transit.stations.filter((s) => s.mode === 'light_rail').map(({ id, name, x, y }) => ({ id, name, x, y }));
     // the two long mapped ways are the two directions of travel
     for (const r of world.transit.rails.filter((q) => q.kind === 'light_rail' && !q.tunnel)) {
       const c = pairs(r.c), at = [0];
       for (let i = 1; i < c.length; i++) at.push(at[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
       const len = at[at.length - 1];
       if (len < 800) continue;
-      const stops: number[] = [];
-      for (const s of world.transit.stations) {
-        if (s.mode !== 'light_rail') continue;
+      const stops: Call[] = [];
+      for (const s of this.halts) {
         const near = nearestOn(r.c, s.x, s.y);
         if (near.d > 25) continue;
         let best = 0, d = Infinity;
         for (let t = 0; t < len; t += 2) { const p = this.point(c, at, t), e = Math.hypot(p[0] - s.x, p[1] - s.y); if (e < d) { d = e; best = t; } }
-        stops.push(best + LENGTH / 2);
+        stops.push({ s: best + LENGTH / 2, halt: s });
       }
       const cars = geo.map((g) => { const m = new THREE.Mesh(g, this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; });
-      this.runs.push({ c, at, len, stops: stops.sort((a, b) => a - b), s: len * (.25 + .4 * this.runs.length), v: 7, wait: 0, cars });
+      this.runs.push({ c, at, len, stops: stops.sort((a, b) => a.s - b.s), s: len * (.25 + .4 * this.runs.length), v: 7, wait: 0, cars });
     }
   }
   private point(c: [number, number][], at: number[], s: number): [number, number] {
@@ -251,15 +289,28 @@ export class Trams {
   tick(dt: number) {
     if (!this.group.visible) return;
     this.mat.emissive.set('#ffe2ad').multiplyScalar(ENV.uNight.value * .05);
-    for (const r of this.runs) {
-      if (r.wait > 0) { r.wait -= dt; r.v = 0; } else {
-        const next = r.stops.find((q) => q > r.s + .4), gap = next === undefined ? Infinity : next - r.s;
-        const want = Math.min(8.5, Math.sqrt(2 * .9 * Math.max(0, gap - .2)));
-        r.v = Math.min(want, r.v + .9 * dt);
-        r.s += Math.max(r.v, .15) * dt;
-        if (gap < .5) { r.s = next! + .01; r.wait = 18; }
-        if (r.s > r.len) { r.s = LENGTH; r.v = 7; }
+    this.inside.material.emissive.set('#fff0d6').multiplyScalar(.05 + ENV.uNight.value * .2);
+    this.step(dt);
+    this.pose();
+  }
+  private step(dt: number) {
+    this.runs.forEach((r, i) => {
+      if (r.wait > 0) {
+        r.v = 0;
+        // the line goes on past the last stop, but the model does not: wait for the passenger to choose
+        if (this.rider !== i || this.call(i).next) r.wait -= dt;
+        return;
       }
+      const next = r.stops.find((q) => q.s > r.s + .4)?.s, gap = next === undefined ? Infinity : next - r.s;
+      const want = Math.min(8.5, Math.sqrt(2 * .9 * Math.max(0, gap - .2)));
+      r.v = Math.min(want, r.v + .9 * dt);
+      r.s += Math.max(r.v, .15) * dt;
+      if (gap < .5) { r.s = next! + .01; r.wait = 18; }
+      if (r.s > r.len) { r.s = LENGTH; r.v = 7; }
+    });
+  }
+  private pose() {
+    this.runs.forEach((r, run) => {
       let head = r.s;
       r.cars.forEach((m, i) => {
         const L = SECTIONS[i], a = this.point(r.c, r.at, head - L * .15), b = this.point(r.c, r.at, head - L * .85);
@@ -268,7 +319,30 @@ export class Trams {
         m.rotation.set(0, Math.atan2(dy, dx), Math.atan2(za - zb, Math.hypot(dx, dy)), 'YXZ');
         head -= L + GAP;
       });
-    }
+      r.cars[0].visible = this.rider !== run;
+      if (this.rider === run) { this.inside.position.copy(r.cars[0].position); this.inside.rotation.copy(r.cars[0].rotation); }
+    });
+    this.inside.visible = this.rider !== null;
+  }
+  services(halt: string): Service[] {
+    return this.runs.flatMap((r, vehicle) => {
+      const i = r.stops.findIndex((q) => q.halt.id === halt);
+      return i < 0 || i === r.stops.length - 1 ? [] : [{ vehicle, next: r.stops[i + 1].halt.id, label: `Light Rail toward ${r.stops.at(-1)!.halt.name}` }];
+    });
+  }
+  call(v: number) {
+    const r = this.runs[v];
+    return { here: r.wait > 0 ? r.stops.find((q) => Math.abs(q.s - r.s) < 1)?.halt ?? null : null, next: r.stops.find((q) => q.s > r.s + .4)?.halt ?? null };
+  }
+  depart(v: number) { this.runs[v].wait = Math.min(this.runs[v].wait, 4); }
+  carry(v: number | null) { this.rider = v; this.pose(); }
+  body(v: number) { return this.runs[v].cars[0]; }
+  skip(until: () => boolean) {
+    // the tram you are leaving, if any, runs on
+    let n = 0;
+    while (!until() && n++ < 12000) this.step(.1);
+    this.pose();
+    return until();
   }
   positions() { return this.runs.map((r) => ({ s: +r.s.toFixed(1), waiting: r.wait > 0, at: this.point(r.c, r.at, r.s) })); }
 }

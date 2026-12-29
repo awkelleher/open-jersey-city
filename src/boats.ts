@@ -8,6 +8,7 @@ import type { World } from './data';
 import { pairs } from './data';
 import { ENV } from './env';
 import { inPolygon } from './land';
+import type { Carrier, Halt, Seat, Service } from './passenger';
 import { Solid } from './waterfront';
 
 type P = [number, number];
@@ -99,6 +100,9 @@ function ferry() {
   for (let x = -10.4; x < -4; x += 1.05) for (const y of [-1, 1]) s.box(x, y * W * .43, 4.42, 5.45, .06, .06, 0, WHITE);
   for (const y of [-1, 1]) for (const z of [4.9, 5.42]) s.box(-7.4, y * W * .43, z, z + .06, 6.4, .06, 0, WHITE);
   for (let x = -9.6; x < -5; x += 1.3) s.box(x, 0, 4.42, 4.95, .5, 4.2, 0, BLUE);
+  // rails round the front of the upper deck and across the stern
+  for (const x of [7.75, -10.6]) { for (const z of [4.72, 5.06, 5.4]) s.box(x, 0, z, z + (z > 5.3 ? .1 : .045), z > 5.3 ? .1 : .045, W * .86, 0, WHITE); for (let y = -3; y <= 3; y += 1) s.box(x, y * W * .143, 4.42, 5.45, .06, .06, 0, WHITE); }
+  for (const y of [-1, 1]) for (const z of [4.9, 5.42]) s.box(6.1, y * W * .43, z, z + .06, 3.3, .06, 0, WHITE);
   block(s, 8.2, 11.2, 2.3, 1.65, 1.75, GREY);
   for (let x = -9.7; x < 6.6; x += 1.8) for (const y of [-1, 1]) g.box(x, y * W * .42, 2.5, 3.75, 1.45, .06, 0, TINT);
   for (let x = -3.2; x < 5; x += 1.7) for (const y of [-1, 1]) g.box(x, y * W * .35, 5.1, 6.25, 1.4, .06, 0, TINT);
@@ -268,6 +272,8 @@ export class Boats {
 }
 
 const GAP = 1.2, REACH = 45, HOLD = 240, FREE = 130;
+/** How fast a ferry gathers speed, metres a second each second. */
+const PICKUP = .38;
 /** Metres a second: quieter inside the canal basin than on the river. */
 const cruise = (b: { x: number }) => (b.x < 330 ? 5.5 : 11.5);
 interface Boat {
@@ -280,13 +286,15 @@ interface Boat {
 /** Runs the ferries along their routes, one at a time into each landing. Has no graphics, so it can be tested alone. */
 export class FerryRuns {
   readonly boats: Boat[] = [];
+  /** Landings by port number. Those across the river take their name from the mapped route's. */
+  readonly halts: Halt[] = [];
   private busy = new Map<string, Boat>();
   constructor(world: World) {
     const terminals = world.transit.stations.filter((s) => s.mode === 'ferry');
     const ends: { x: number; y: number }[] = [];
     const port = (p: P) => { let i = ends.findIndex((e) => Math.hypot(e.x - p[0], e.y - p[1]) < REACH); if (i < 0) i = ends.push({ x: p[0], y: p[1] }) - 1; return String(i); };
     for (const f of world.transit.ferries.filter((q) => q.run)) {
-      const c = pairs(f.run!) as P[], cut = c.flatMap((p, i) => (i > 0 && i < c.length - 1 && terminals.some((t) => Math.hypot(t.x - p[0], t.y - p[1]) < 20) ? [i] : [])), marks = [0, ...cut, c.length - 1];
+      const c = pairs(f.run!) as P[], cut = c.flatMap((p, i) => (i > 0 && i < c.length - 1 && terminals.some((t) => { const d = (q: P) => Math.hypot(t.x - q[0], t.y - q[1]); return d(p) < 20 && !c.some((q, j) => d(q) < d(p) || d(q) === d(p) && j < i); }) ? [i] : [])), marks = [0, ...cut, c.length - 1];
       const legs = marks.slice(1).map((m, i) => c.slice(marks[i], m + 1)), k = this.boats.length;
       const b: Boat = { name: f.name, legs, lens: legs.map(length), ports: marks.map((m) => port(c[m])), leg: 0, dir: 1, s: 0, v: 6, wait: 0, heading: 0, off: [0, 0], x: 0, y: 0, ready: true };
       // start spread out, already under way
@@ -299,6 +307,25 @@ export class FerryRuns {
       b.x = p.x; b.y = p.y;
       this.boats.push(b);
     }
+    const mapped = ends.map((e) => terminals.filter((t) => Math.hypot(t.x - e.x, t.y - e.y) < REACH).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0]?.name);
+    ends.forEach((e, i) => {
+      const id = String(i), known = mapped.filter((n) => n) as string[];
+      const far = this.boats.filter((b) => b.ports[0] === id || b.ports.at(-1) === id).map((b) => b.name.split(/\s+[–-]\s+/)).filter((n) => n.length === 2).flat().find((n) => !known.some((k) => k.startsWith(n) || n.startsWith(k)));
+      this.halts.push({ id, name: mapped[i] ?? far ?? 'the far shore', x: e.x, y: e.y });
+    });
+  }
+  /** Where a boat is lying, if it is, and where it goes next. */
+  call(v: number) {
+    const b = this.boats[v], [from, to] = this.ends(b), at = (id: string) => this.halts[+id];
+    if (b.wait <= 0) return { here: b.ready ? null : at(from), next: at(to) };
+    const leg = b.leg + b.dir;
+    return { here: at(to), next: at(leg < 0 || leg >= b.legs.length ? from : b.ports[b.dir > 0 ? leg + 1 : leg]) };
+  }
+  services(halt: string): Service[] {
+    return this.boats.flatMap((b, vehicle) => {
+      const next = new Set(b.ports.flatMap((p, i) => (p === halt ? [b.ports[i - 1], b.ports[i + 1]] : [])).filter((p) => p !== undefined));
+      return [...next].map((n) => ({ vehicle, next: n, label: `Ferry to ${this.halts[+n].name}` }));
+    });
   }
   private at(b: Boat, ahead = 0) {
     const c = b.legs[b.leg], l = b.lens[b.leg], s = Math.min(l, b.s + ahead), p = along(c, b.dir > 0 ? s : l - s);
@@ -338,7 +365,7 @@ export class FerryRuns {
       if (this.yields(b, k)) want = 0;
       const gap = limit - b.s;
       want = Math.min(want, Math.sqrt(2 * .28 * Math.max(0, gap)));
-      b.v += Math.max(-.7 * dt, Math.min(.38 * dt, want - b.v));
+      b.v += Math.max(-.7 * dt, Math.min(PICKUP * dt, want - b.v));
       if (gap > .05) b.s += Math.min(gap, Math.max(b.v, want > 0 && gap < 1 ? .12 : 0) * dt);
       const fade = Math.exp(-b.v * dt / 14);
       b.off = [b.off[0] * fade, b.off[1] * fade];
@@ -350,17 +377,19 @@ export class FerryRuns {
       if (limit === stop && stop - b.s < .12) { b.wait = 22; b.v = 0; }
     });
   }
-  /** Metres a boat will have gone in t seconds: slowly out of a landing, then at speed. */
+  /** Metres a boat will have gone in t seconds: slowly out of a landing, then gathering speed. */
   private gone(b: Boat, t: number) {
     const slow = Math.max(0, 62 - b.s), t0 = slow / 2.4;
-    return t < t0 ? t * 2.4 : slow + (t - t0) * Math.max(b.v, cruise(b));
+    if (t < t0) return t * 2.4;
+    const v = slow ? 2.4 : b.v, top = Math.max(v, cruise(b)), left = t - t0, rise = Math.min(left, (top - v) / PICKUP);
+    return slow + v * rise + PICKUP * rise * rise / 2 + top * (left - rise);
   }
   /** Would these two come close within `span` seconds if both carried on? One lying still is only in the way if it is on the line. */
   private meets(b: Boat, o: Boat, span: number) {
     const now = Math.hypot(o.x - b.x, o.y - b.y), still = o.wait > 0 || o.v < .3;
     if (now > 1100) return false;
     for (let t = 2; t <= span; t += 2) {
-      const p = this.at(b, this.gone(b, t)), q = still ? o : this.at(o, o.s < 62 ? this.gone(o, t) : o.v * t), d = Math.hypot(p.x - q.x, p.y - q.y);
+      const p = this.at(b, this.gone(b, t)), q = still ? o : this.at(o, this.gone(o, t)), d = Math.hypot(p.x - q.x, p.y - q.y);
       if (d < (still ? 24 : 50) && d < now) return true;
     }
     return false;
@@ -373,7 +402,11 @@ export class FerryRuns {
   positions() { return this.boats.map((b) => ({ name: b.name, x: b.x, y: b.y, heading: b.heading, v: b.v, waiting: b.wait > 0, leg: b.leg })); }
 }
 
-export class Ferries {
+export class Ferries implements Carrier {
+  kind = 'ferry' as const;
+  title = 'Ferry';
+  reach = 45;
+  seats: Seat[] = [{ name: 'front of the deck', at: [6.25, 0, 6.02], face: 0, pitch: -.05 }, { name: 'back of the deck', at: [-9, 0, 6.02], face: 180, pitch: -.05 }];
   group = new THREE.Group();
   readonly runs: FerryRuns;
   private glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: .1, emissive: '#ffd9a0', emissiveIntensity: 0 });
@@ -409,4 +442,17 @@ export class Ferries {
     this.pose();
   }
   positions() { return this.runs.positions(); }
+  get halts() { return this.runs.halts; }
+  services(halt: string) { return this.runs.services(halt); }
+  call(v: number) { return this.runs.call(v); }
+  depart(v: number) { const b = this.runs.boats[v]; b.wait = Math.min(b.wait, 4); }
+  held(v: number) { const b = this.runs.boats[v]; return b.wait <= 0 && b.v < .05; }
+  carry() { /* boats turn round at the end of their route, so nobody has to be put off */ }
+  body(v: number) { return this.runs.boats[v].group!; }
+  skip(until: () => boolean) {
+    let n = 0;
+    while (!until() && n++ < 40000) this.runs.step(.1);
+    this.pose();
+    return until();
+  }
 }

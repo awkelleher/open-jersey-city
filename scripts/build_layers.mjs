@@ -746,7 +746,7 @@ const tour = readJSON(path.join(ROOT, 'layers', 'tour.source.json')).stops.map((
 
 // ---------------------------------------------------------------- the view across the river, and the clock
 const skyDocs = (AREA.backdrop?.buildings ?? []).map((_, i) => raw(`osm_skyline_${i + 1}.json`));
-const skyline = AREA.backdrop ? buildSkyline(skyDocs.flatMap((d) => d.elements)) : null, shores = skyline ? buildShore(shoreDoc.elements) : [];
+const skyline = AREA.backdrop ? buildSkyline(AREA.backdrop.buildings.map((b, i) => ({ ...b, elements: skyDocs[i].elements })), M_PER_LEVEL, new Set(outlines.map(osmKey))) : null, shores = skyline ? buildShore(shoreDoc.elements) : [];
 if (skyline) console.log(`  skyline: ${skyline.features.length} of ${skyline.considered} mapped shapes can be seen, ${shores.length} shorelines`);
 let clock;
 if (AREA.clock) {
@@ -862,14 +862,14 @@ const layers = [
     snapshot: osmSnap, featureCount: stations.length + busStops.length + entrances.length + rails.length + platforms.length, provenance: 'measured+estimated+illustrative',
     breakdown: { stationsAndLandings: stations.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, busStops: busStops.length, busRoutes: busRoutes.length, ferryRoutes: ferries.length },
     estimated: 'A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams.',
-    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.',
+    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams, inside and out, are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.',
     gaps: 'PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.',
   },
   ...(!skyline ? [] : [{
     id: 'skyline', title: `${AREA.backdrop.name} skyline & far shores`, file: 'public/data/skyline.json', group: 'Context', source: 'OpenStreetMap building, building:part and natural=coastline', ...OSM,
-    snapshot: fetchedDate(skyDocs[0]), featureCount: skyline.features.length, provenance: 'measured+illustrative', breakdown: { considered: skyline.considered, steppedBuildings: skyline.stepped, shorelines: shores.length },
-    notes: `Outlines, heights and roof shapes are as mapped by volunteers. ${AREA.backdrop.buildings.map((b) => `${b.name}: ${b.minHeight} m and taller`).join('; ')}. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.`,
-    gaps: `Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Hoboken, Newport, Liberty State Park and Brooklyn are bare land.`,
+    snapshot: fetchedDate(skyDocs[0]), featureCount: skyline.features.length, provenance: 'measured+estimated+illustrative', breakdown: { considered: skyline.considered, estimatedHeights: skyline.features.filter((f) => f.est).length, steppedBuildings: skyline.stepped, shorelines: shores.length },
+    notes: `Outlines, heights and roof shapes are as mapped by volunteers. ${AREA.backdrop.buildings.map((b) => `${b.name}: ${b.minHeight} m and taller${b.levels ? `, where OpenStreetMap has no height its floor count × ${M_PER_LEVEL} m (estimated)` : ''}`).join('; ')}. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.`,
+    gaps: `Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Newport and Hoboken show only buildings with a recorded height or floor count, so many are missing, Hoboken Terminal among them. Liberty State Park and Brooklyn are bare land.`,
   }]),
   {
     id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',

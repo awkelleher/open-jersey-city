@@ -228,6 +228,120 @@ async function routes() {
   await page.close();
 }
 
+/** Riding the ferries and the Light Rail, from every stop. */
+async function rides() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  const all = await page.evaluate(async () => {
+    const { trams, ferries, passenger, land, footprints: fp } = ob, bad = [], names = new Set();
+    const cam = ob._three.camera.position; let boarded = 0, landed = 0, afloat = 0;
+    for (const c of [trams, ferries]) for (const h of c.halts) for (const s of c.services(h.id)) {
+      const what = `${h.name}: ${s.label}`; names.add(what);
+      if (s.next === h.id) bad.push([what, 'goes nowhere']);
+      await passenger.board(c, s.vehicle, h.id, s.next);
+      const body = c.body(s.vehicle), off = () => Math.hypot(cam.x - body.position.x, cam.z - body.position.z);
+      if (passenger.aboard?.vehicle !== s.vehicle || off() > 13) { bad.push([what, 'did not board', off()]); continue; }
+      boarded++;
+      await passenger.skip();
+      const at = c.call(s.vehicle).here;
+      if (at?.id !== s.next || off() > 13) bad.push([what, 'arrived at', at?.name, off()]);
+      await passenger.alight();
+      const x = cam.x, y = -cam.z;
+      if (land.outside(at.x, at.y)) { if (!passenger.aboard) bad.push([what, 'got off outside the model']); afloat++; } else {
+        landed++;
+        if (passenger.aboard || land.wet(x, y) || land.outside(x, y) || fp.inside(x, y) || Math.hypot(x - at.x, y - at.y) > 60) bad.push([what, 'got off badly', x, y, Math.hypot(x - at.x, y - at.y)]);
+      }
+    }
+    return { bad, boarded, landed, afloat, names: names.size };
+  });
+  assert.deepEqual(all.bad, [], 'every ride goes where it says');
+  assert(all.names >= 16 && all.afloat >= 4 && all.landed >= 10, `rides: ${JSON.stringify(all)}`);
+
+  // as a person would: walk to the stop, press B, look round, change seat, get off
+  await page.evaluate(() => { ob.setMode('atlas'); ob.setWeather('rain'); ob.walkTo(ob.world.transit.stations.find((s) => s.name === 'Essex Street').id); });
+  await page.waitForSelector('#boarding button[data-act=board]');
+  assert.match(await page.locator('#boarding').innerText(), /Essex Street[\s\S]*times are not[\s\S]*Harborside[\s\S]*Marin/);
+  await page.keyboard.press('b');
+  await page.waitForFunction(() => ob.passenger.aboard?.carrier === ob.trams);
+  assert(!(await page.locator('#walk-help').isVisible()), 'walking keys are not offered on board');
+  await page.waitForFunction(() => !ob.trams.call(ob.passenger.aboard.vehicle).here, null, { timeout: 15_000 });
+  // the view must stay fixed to the car in every drawn frame, while the car moves
+  const glued = await page.evaluate(async () => {
+    const { camera, scene } = ob._three, a = ob.passenger.aboard, body = a.carrier.body(a.vehicle), start = body.position.clone(), seat = a.carrier.seats[a.seat].at; let worst = 0;
+    for (let i = 0; i < 90; i++) { await new Promise(requestAnimationFrame); const p = body.worldToLocal(camera.position.clone()); worst = Math.max(worst, Math.hypot(p.x - seat[0], p.y - seat[2], p.z + seat[1])); }
+    const wet = []; scene.traverse((o) => { if (o.name === 'rain' && o.visible) wet.push(o.name); });
+    return { worst, moved: body.position.distanceTo(start), wet, outside: body.visible };
+  });
+  assert(glued.worst < .02 && glued.moved > .5, `the passenger stays put in a moving tram: ${JSON.stringify(glued)}`);
+  assert(!glued.wet.length && !glued.outside, 'it does not rain inside, and the car is seen from inside');
+  const look = () => page.evaluate(() => { const a = ob.passenger.aboard; return { turn: ob.walk.yaw - a.carrier.body(a.vehicle).rotation.y, seat: a.seat }; });
+  const ahead = await look();
+  await page.mouse.move(640, 420); await page.mouse.down(); await page.mouse.move(900, 420, { steps: 5 }); await page.mouse.up();
+  await page.waitForTimeout(60);
+  assert(Math.abs((await look()).turn - ahead.turn) > .7, 'dragging looks around');
+  await page.keyboard.press('v');
+  assert.equal((await look()).seat, 1, 'V changes place');
+  // hiding the layer leaves the car under you
+  await page.evaluate(() => ob.setLayer('transit', false));
+  assert(await page.evaluate(() => ob.trams.group.visible && !!ob.passenger.aboard), 'a hidden layer does not end the ride');
+  await page.evaluate(() => ob.setLayer('transit', true));
+  // the last stop waits for you, and offers the way back
+  for (let i = 0; i < 4 && await page.evaluate(() => { const a = ob.passenger.aboard; return !!a.carrier.call(a.vehicle).next; }); i++) await page.evaluate(() => ob.passenger.skip());
+  const end = await page.evaluate(() => { const a = ob.passenger.aboard; ob.trams.skip(() => false); return a.carrier.call(a.vehicle).here?.name; });
+  assert.equal(end, 'Harborside Financial Center', 'the tram waits at the last stop');
+  await page.waitForFunction(() => /Last stop in this model/.test(document.querySelector('#boarding').innerText));
+  await page.click('#boarding [data-act=back]');
+  await page.waitForFunction(() => { const a = ob.passenger.aboard; return a?.carrier === ob.trams && a.carrier.call(a.vehicle).next?.name === 'Exchange Place'; });
+  await page.keyboard.press('b'); // still at the platform: B gets off again
+  await page.waitForFunction(() => !ob.passenger.aboard);
+  assert(await page.evaluate(() => ob.mode() === 'walk' && ob.trams.runs.every((r) => r.cars[0].visible) && !document.body.classList.contains('aboard')), 'back on foot');
+
+  // out on the river
+  const river = (secs) => page.evaluate(async (secs) => { const f = ob.ferries, h = f.halts.find((q) => q.name.startsWith('Paulus Hook')), s = f.services(h.id).find((q) => /Brookfield/.test(q.label)); await ob.passenger.board(f, s.vehicle, h.id, s.next); let n = 0; f.skip(() => n++ >= secs * 10); }, secs);
+  await page.evaluate(() => ob.setWeather('clear'));
+  await river(85);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('4'); await page.waitForTimeout(80);
+  await page.keyboard.press('6'); await page.waitForTimeout(80);
+  assert(await page.evaluate(() => ob.mode() === 'walk' && !!ob.passenger.aboard), 'no bike or jet pack from mid-river');
+  const map = await page.evaluate(() => { const c = document.querySelector('#mini canvas'), p = c.getContext('2d').getImageData(c.width - 12, 12, 1, 1).data; return [...p.slice(0, 3)]; });
+  assert(map[2] > map[0] + 30, `the corner map shows water out there: ${map}`);
+  // reading or typing does not leave the passenger behind
+  const kept = await page.evaluate(async () => { document.querySelector('#inspector').hidden = false; const a = ob.passenger.aboard, b = a.carrier.body(a.vehicle), from = b.position.clone(); for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame); document.querySelector('#inspector').hidden = true; return { gap: ob._three.camera.position.distanceTo(b.position), moved: b.position.distanceTo(from) }; });
+  assert(kept.gap < 13 && kept.moved > 1, `still aboard while reading: ${JSON.stringify(kept)}`);
+  await shot(page, 'ferry-deck');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => ob.mode() === 'atlas' && !ob.passenger.aboard);
+  assert(!(await page.locator('#boarding').isVisible()), 'no ride card in the atlas');
+  await page.close();
+  console.log(`rides passed: ${all.boarded} from every stop, on board, at the last stop and on the river`);
+}
+
+/** The ride card on phones, upright and sideways. */
+async function phoneRides() {
+  await Promise.all([[390, 844], [844, 390], [360, 640]].map(async ([w, h]) => {
+    const phone = await open({ isMobile: true, hasTouch: true, viewport: { width: w, height: h } });
+    const overlaps = () => phone.evaluate(() => {
+      const box = (q) => { const e = document.querySelector(q); return e && e.offsetParent && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; }, c = box('#boarding'), hit = [];
+      if (!c || c.left < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off screen'];
+      for (const q of ['#topbar', '#mini', '#travel', '#stick', '#field-tools']) { const b = box(q); if (b && b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top) hit.push(q); }
+      for (const b of document.querySelectorAll('#boarding button')) if (b.offsetHeight < 43) hit.push('small button');
+      return hit;
+    });
+    await phone.evaluate(() => ob.walkTo(ob.world.transit.stations.find((s) => s.name.startsWith('Paulus Hook')).id));
+    await phone.waitForSelector('#boarding button[data-act=board]');
+    assert.deepEqual(await overlaps(), [], `ride card at a stop, ${w} × ${h}`);
+    await phone.tap('#boarding button:has-text("Brookfield")');
+    await phone.waitForFunction(() => ob.passenger.aboard && ob.ferries.call(ob.passenger.aboard.vehicle).next.name === 'Brookfield Place');
+    await phone.waitForTimeout(150);
+    assert.deepEqual(await overlaps(), [], `ride card on board, ${w} × ${h}`);
+    assert(!(await phone.locator('#stick').isVisible()), 'no joystick on board');
+    await phone.tap('#boarding [data-act=skip]');
+    await phone.waitForFunction(() => /Brookfield Place[\s\S]*Scenery only/.test(document.querySelector('#boarding').innerText));
+    await phone.close();
+  }));
+  console.log('rides on a phone passed');
+}
+
 /** Real multi-touch input on a phone-sized screen. */
 async function phone() {
   const page = await open({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
@@ -331,9 +445,11 @@ async function desktop() {
   await page.close();
 }
 
+// all of them, or only those named: node scripts/test_movement.mjs rides
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
-  for (const r of await Promise.allSettled([routes(), phone(), desktop()])) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }
+  for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }
   for (const e of new Set(errors)) { failed = true; console.error(`  ✗ ${e}`); }
 } finally {
   await browser.close();

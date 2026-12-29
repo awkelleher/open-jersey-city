@@ -119,6 +119,8 @@ export class Atmosphere {
   private nearGround = false;
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
+  /** Under a roof: no rain or snow falls round the camera. */
+  sheltered = false;
   private rain: THREE.LineSegments | null = null;
   private snow: THREE.Points | null = null;
   private pUniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(140, 70, 140) }, uOpacity: { value: 0.5 } };
@@ -348,6 +350,8 @@ export class Atmosphere {
     ENV.uTime.value += dt;
     this.pUniforms.uTime.value = ENV.uTime.value;
     this.pUniforms.uCam.value.copy(this.camera.position);
+    if (this.rain) this.rain.visible = !this.sheltered && this.preset.particles === 'rain';
+    if (this.snow) this.snow.visible = !this.sheltered && this.preset.particles === 'snow';
     const alt = Math.max(1, this.camera.position.y - groundUnderCamera);
     this.nearGround = alt < 26;
     this.pUniforms.uOpacity.value = (this.weather === 'snow' ? 0.9 : 0.42) * THREE.MathUtils.clamp(1.4 - alt / 400, 0.15, 1);

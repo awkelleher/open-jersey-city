@@ -274,6 +274,16 @@ try {
   await shot('41-marina', () => window.ob.lookFrom(-400, -440, 26, -430, -250, 0));
   await shot('42-ferry', () => { const f = window.ob.ferries.positions().find((q) => !q.waiting && q.x < 1500 && q.x > 0) ?? window.ob.ferries.positions()[0], c = Math.cos(f.heading), s = Math.sin(f.heading); window.ob.lookFrom(f.x + c * 38 - s * 30, f.y + s * 38 + c * 30, 14, f.x, f.y, 2); });
   await shot('43-skyline-night', () => { window.ob.setTime(1290); window.ob.walkAt(425, -60, 80, .1); });
+  // on board
+  const aboard = (from, to, secs) => page.evaluate(async ([from, to, secs]) => {
+    const { trams, ferries, passenger } = window.ob, c = [trams, ferries].find((q) => q.halts.some((h) => h.name.startsWith(from) && q.services(h.id).some((s) => s.label.includes(to))));
+    const h = c.halts.find((q) => q.name.startsWith(from)), s = c.services(h.id).find((q) => q.label.includes(to));
+    window.ob.setTime(630);
+    await passenger.board(c, s.vehicle, h.id, s.next);
+    let n = 0; c.skip(() => n++ >= secs * 10);
+  }, [from, to, secs]);
+  await aboard('Paulus Hook', 'Brookfield', 85); await shot('45-on-the-ferry', () => {});
+  await aboard('Essex', 'Harborside', 14); await shot('46-on-the-light-rail', () => {});
   await page.evaluate(() => { window.ob.setTime(630); window.ob.setMode('atlas'); });
 
   // controls

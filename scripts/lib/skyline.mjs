@@ -18,16 +18,26 @@ function outers(e) {
 }
 const ROOFS = { pyramidal: 1, dome: 2, onion: 2, round: 0, skillion: 3 };
 
-/** elements: Overpass results. Returns prisms {id, c, z0, z1, r, rh, dir, col, name, h}. */
-export function buildSkyline(elements) {
+/** Pull an outline in by `d` metres, so walls drawn on the same line do not flicker. */
+function shrink(ring, d) {
+  const n = ring.length, side = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  const out = ring.map((p, i) => { const u = side(ring[(i + n - 1) % n], p), v = side(p, ring[(i + 1) % n]), k = d / Math.max(.4, 1 + u[0] * v[0] + u[1] * v[1]); return [p[0] + (u[0] + v[0]) * k, p[1] + (u[1] + v[1]) * k]; });
+  return ringArea(out) > ringArea(ring) * .4 ? out : ring;
+}
+/**
+ * areas: [{ elements, levels, minHeight }], `elements` being Overpass results. Where `levels` is set, a building with
+ * no height gets its storeys × perLevel (`est`). `skip` holds the ids of buildings already in the model.
+ * Returns prisms {id, c, z0, z1, r, rh, dir, col, name, est}.
+ */
+export function buildSkyline(areas, perLevel, skip = new Set()) {
   const { views, standIn } = AREA.backdrop, seen = new Set(), outlines = [], parts = [];
-  for (const e of elements) {
-    const id = `${e.type}/${e.id}`, t = e.tags ?? {}, h = metres(t.height);
-    if (seen.has(id) || !h || t.location === 'underground' || t.building === 'no' || t['building:part'] === 'no') continue;
+  for (const { elements, levels, minHeight } of areas) for (const e of elements) {
+    const id = `${e.type}/${e.id}`, t = e.tags ?? {}, tagged = metres(t.height), h = tagged ?? (levels && +t['building:levels'] > 0 ? +t['building:levels'] * perLevel : 0);
+    if (seen.has(id) || skip.has(id) || !h || h < minHeight || t.location === 'underground' || t.building === 'no' || t['building:part'] === 'no') continue;
     seen.add(id);
     const rh = Math.min(metres(t['roof:height']) ?? 0, h), kind = rh ? ROOFS[t['roof:shape']] ?? 0 : 0;
     for (const ring of outers(e)) {
-      const f = { id, ring, z0: metres(t.min_height) ?? 0, z1: h, r: kind, rh: kind ? rh : 0, dir: +t['roof:direction'] || 0, col: /^#[0-9a-f]{6}$/i.test(t['building:colour'] ?? '') ? t['building:colour'].toLowerCase() : null, glass: t['building:material'] === 'glass', name: t.name ?? null, c: ringCentroid(ring) };
+      const f = { id, ring, est: !tagged, z0: metres(t.min_height) ?? 0, z1: h, r: kind, rh: kind ? rh : 0, dir: +t['roof:direction'] || 0, col: /^#[0-9a-f]{6}$/i.test(t['building:colour'] ?? '') ? t['building:colour'].toLowerCase() : null, glass: t['building:material'] === 'glass', name: t.name ?? null, c: ringCentroid(ring) };
       if (f.z0 >= f.z1) continue;
       (t['building:part'] ? parts : outlines).push(f);
     }
@@ -41,6 +51,7 @@ export function buildSkyline(elements) {
     stepped++;
     for (const p of mine) p.name ??= o.name;
     o.z1 = Math.min(o.z1, standIn); o.r = o.rh = 0;
+    o.ring = shrink(o.ring, 1.5);
   }
   const all = [...outlines, ...parts].filter((f) => f.z1 > f.z0);
   // Leave out what no viewpoint can see over the buildings in front of it.
@@ -60,7 +71,7 @@ export function buildSkyline(elements) {
     }
   }
   const kept = all.filter((f) => visible.has(f));
-  return { features: kept.map((f) => ({ id: f.id, z0: Math.round(f.z0), z1: +f.z1.toFixed(1), ...(f.r ? { r: f.r, rh: Math.round(f.rh), ...(f.r === 3 ? { dir: f.dir } : {}) } : {}), ...(f.col ? { col: f.col } : {}), ...(f.glass ? { glass: 1 } : {}), ...(f.name && f.z1 > 150 ? { name: f.name } : {}), c: f.ring.flatMap(([x, y]) => [Math.round(x), Math.round(y)]) })), considered: all.length, stepped };
+  return { features: kept.map((f) => ({ id: f.id, z0: Math.round(f.z0), z1: +f.z1.toFixed(1), ...(f.r ? { r: f.r, rh: Math.round(f.rh), ...(f.r === 3 ? { dir: f.dir } : {}) } : {}), ...(f.col ? { col: f.col } : {}), ...(f.glass ? { glass: 1 } : {}), ...(f.est ? { est: 1 } : {}), ...(f.name && f.z1 > 150 ? { name: f.name } : {}), c: f.ring.flatMap(([x, y]) => [Math.round(x), Math.round(y)]) })), considered: all.length, stepped };
 }
 
 /** Land polygons from OpenStreetMap coastlines, which keep the land on their left. */

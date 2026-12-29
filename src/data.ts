@@ -167,7 +167,7 @@ export interface ClockFacts { id: string; x: number; y: number; ground: number; 
 
 /** Far-off towers. z0, z1: metres above ground; r: 1 pointed, 2 domed, 3 sloping roof, rh metres high; dir: compass direction a slope faces. */
 export interface SkylineData {
-  features: { id: string; z0: number; z1: number; c: number[]; r?: number; rh?: number; dir?: number; col?: string; glass?: number; name?: string }[];
+  features: { id: string; z0: number; z1: number; c: number[]; r?: number; rh?: number; dir?: number; col?: string; glass?: number; /** height worked out from a floor count */ est?: number; name?: string }[];
   shores: number[][];
 }
 

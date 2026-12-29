@@ -9,6 +9,7 @@ import './hud.css';
 import { setupTouch } from './touch';
 import { MiniMap } from './minimap';
 import { NearbyPlaces, type Front } from './nearby';
+import { Passenger, type Carrier } from './passenger';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { DownloadError, loadLayout, loadSkyline, loadStreets, loadFeatures, nextFrame, makeGround, toLonLat, pairs, type SearchEntry, type Catalog } from './data';
@@ -25,7 +26,7 @@ import { Waterfront } from './waterfront';
 import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
-import { Land } from './land';
+import { inPolygon, Land } from './land';
 import { solarDirection, solarPositionOn, formatTime, SEASONS, type Season } from './sun';
 import { Footprints } from './footprints';
 import { RoadNet, type Seg } from './roadnet';
@@ -201,9 +202,10 @@ async function main() {
     if (trees) trees.group.visible = layerState.trees;
     if (transit) transit.visible = layerState.transit;
     if (stations) stations.group.visible = layerState.transit;
-    if (trams) trams.group.visible = layerState.transit;
+    // a hidden layer does not take the deck from under your feet
+    if (trams) trams.group.visible = layerState.transit || passenger.aboard?.carrier === trams;
     if (boats) boats.group.visible = layerState.boats;
-    if (ferries) ferries.group.visible = layerState.boats;
+    if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
     if (clock) clock.group.visible = layerState.buildings;
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
@@ -385,7 +387,7 @@ async function main() {
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
   const HELP: Record<'walk' | RideKind, [string, string]> = {
     walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · drag to look · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
     bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
@@ -510,6 +512,27 @@ async function main() {
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
   let nearby: NearbyPlaces | null = null;
+  const passenger = new Passenger(() => walk, () => [trams, ferries].filter((c): c is NonNullable<typeof c> => !!c), {
+    enterWalk: () => { if (mode !== 'walk') setMode('walk'); select(null); pace.settle(); },
+    stepOff,
+    changed: () => { pace.settle(); atmosphere.sheltered = passenger.aboard?.carrier.kind === 'light_rail'; applyLayers(); },
+    toast,
+  });
+  /** Where a passenger stands after getting off: the platform beside the tram's doors, or dry land nearest the ferry. */
+  function stepOff(halt: { x: number; y: number }, from: THREE.Object3D, kind: Carrier['kind']): [number, number, number] | null {
+    if (land.outside(halt.x, halt.y)) return null;
+    const bx = from.position.x, by = -from.position.z, a = from.rotation.y;
+    const facing = (x: number, y: number) => (Math.atan2(x - bx, y - by) * 180) / Math.PI;
+    if (kind === 'light_rail') for (const v of [2.4, 2.8, 3.3]) for (const u of [2.6, -2.6, 0]) for (const side of [-1, 1]) {
+      const x = bx + u * Math.cos(a) - side * v * Math.sin(a), y = by + u * Math.sin(a) + side * v * Math.cos(a);
+      if (world.transit.platforms.some((p) => inPolygon([p.c], x, y)) && standable(x, y)) return [x, y, 90 - ((a + side * Math.PI / 2) * 180) / Math.PI];
+    }
+    for (let r = 0; r <= 60; r += 1.5) for (let k = 0, n = Math.max(1, Math.round(r * 2)); k < n; k++) {
+      const x = halt.x + r * Math.cos((k / n) * Math.PI * 2), y = halt.y + r * Math.sin((k / n) * Math.PI * 2);
+      if (standable(x, y)) return [x, y, facing(x, y)];
+    }
+    return null;
+  }
   let pendingStart: Start | undefined;
   let pendingMode = hash.get('mode') as Mode | null;
   function setMode(m: Mode, start?: Start) {
@@ -524,6 +547,8 @@ async function main() {
     }
     pendingMode = null;
     if (m === mode) return;
+    const afloat = !!passenger.aboard && land.outside(camera.position.x, -camera.position.z);
+    if (afloat && isStreet(m)) { toast('Too far out: wait until you are back inside the model.'); syncModeUi(); return; }
     const prev = mode;
     ($('#search-results') as HTMLElement).hidden = true; // never leave a search dropdown over the view
     let [fx, fy, fh, look] = start ?? streetFocus();
@@ -577,7 +602,7 @@ async function main() {
       camera.near = 0.5;
       camera.updateProjectionMatrix();
       const ahead = [fx + Math.sin((fh * Math.PI) / 180) * 60, fy + Math.cos((fh * Math.PI) / 180) * 60];
-      jumpTo(ahead[0], ahead[1], 320, fh, 38);
+      if (afloat) goHome(); else jumpTo(ahead[0], ahead[1], 320, fh, 38);
     }
     syncModeUi();
     applyLayers();
@@ -870,7 +895,7 @@ async function main() {
     const c = world.meta.counts;
     $('#modal-body').innerHTML = `<div class="about">
       <h2>About ${esc(world.meta.name)}</h2>
-      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather, trams, ferries and boats are simulations. The trams and ferries follow mapped tracks and routes but run to no timetable, and the boats at the docks are made up.</p>
+      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather, trams, ferries and boats are simulations. The trams and ferries follow mapped tracks and routes, and you can ride them from their stops, but they run to no timetable, and the boats at the docks are made up.</p>
       <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height, ${c.buildingsForReview} flagged for review) · ${c.parcels.toLocaleString()} tax lots · ${c.namedStreets} named streets. Lidar flown ${esc(world.meta.snapshots.lidar)}. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
       <h3>Credits</h3>
       <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
@@ -1024,7 +1049,11 @@ async function main() {
       controls.target.lerpVectors(anim.fromTgt, anim.toTgt, k);
       if (t >= 1) anim = null;
     }
-    if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) { /* Hold the viewpoint while reading or typing. */ }
+    // Vehicles move first, so a passenger's view is never a frame behind the deck.
+    trams?.tick(dt);
+    boats?.tick(dt);
+    ferries?.tick(dt);
+    if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) walk.follow(); // hold the viewpoint while reading or typing
     else if (mode === 'walk') {
       walk.update(dt);
       if (walk.stopped !== stopped) {
@@ -1078,13 +1107,10 @@ async function main() {
     const tfx = isStreet(mode) ? camera.position.x : controls.target.x, tfy = isStreet(mode) ? -camera.position.z : -controls.target.z;
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     objects?.tick(dt);
-    trams?.tick(dt);
-    boats?.tick(dt);
-    ferries?.tick(dt);
     clock?.update(minutes);
     backdrop?.update(isStreet(mode), dist, layerState.skyline);
     if (traffic) {
-      traffic.player = mode === 'walk' ? { x: camera.position.x, y: -camera.position.z } : isRide(mode) && ride.kind !== 'jet' ? { x: ride.x, y: ride.y, car: ride.kind === 'drive' } : null;
+      traffic.player = passenger.aboard ? null : mode === 'walk' ? { x: camera.position.x, y: -camera.position.z } : isRide(mode) && ride.kind !== 'jet' ? { x: ride.x, y: ride.y, car: ride.kind === 'drive' } : null;
       traffic.update(dt, tfx, tfy, layerState.streets && (isStreet(mode) || dist < 2600));
     }
     atmosphere.update(dt, gCam, !!terrain);
@@ -1101,10 +1127,12 @@ async function main() {
     atmosphere.render();
     if (loaded) pace.frame(now);
     if (isStreet(mode)) minimap.draw(now, ...streetFocus());
+    const reading = !$('#inspector').hidden || !$('#modal').hidden;
+    { const [px, py] = streetFocus(); passenger.update((mode === 'walk' || mode === 'bike') && !reading, mode === 'walk', px, py); }
     if (buildings && world.places.pois.length) {
       nearby ??= new NearbyPlaces($('#eats'), world, buildings.facades.fronts, ground, (id) => { const s = idIndex.get(id); if (s) select(s); });
       const [px, py] = streetFocus(), feet = mode === 'walk' ? camera.position.y - walk.eye : ride?.z ?? 0;
-      nearby.update(isStreet(mode) && layerState.buildings && !!$('#inspector').hidden && !!$('#modal').hidden, camera, px, py, feet, window.innerWidth, window.innerHeight, document.body.classList.contains('touch') ? 190 : 110);
+      nearby.update(isStreet(mode) && layerState.buildings && !reading && !passenger.aboard, camera, px, py, feet, window.innerWidth, window.innerHeight, Math.max(document.body.classList.contains('touch') ? 190 : 110, passenger.bottom + 8));
     }
     if (isRide(mode) && ride.hud && now - hudAt > 100) { hudAt = now; renderHud(); }
     if (labels) {
@@ -1205,6 +1233,7 @@ async function main() {
     get trams() { return trams; },
     get boats() { return boats; },
     get ferries() { return ferries; },
+    passenger,
     get clock() { return clock; },
     get backdrop() { return backdrop; },
     minimap,
@@ -1443,7 +1472,9 @@ async function main() {
     if (world.meta.counts.skyline && !backdrop) {
       showStage('Raising the skyline');
       try {
-        backdrop = new Backdrop(world, await loadSkyline(), terrain.extent);
+        const sky = await loadSkyline();
+        backdrop = new Backdrop(world, sky, terrain.extent);
+        minimap.beyond(sky.shores, (ferries?.halts ?? []).filter((h) => land.outside(h.x, h.y)));
         scene.add(backdrop.group);
         applyLook();
         await nextFrame();

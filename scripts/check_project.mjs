@@ -282,6 +282,8 @@ if (AREA.backdrop) {
   ok(wet.length < F.length * .01, `skyline shapes standing in the river: ${wet.length}`);
   const top = [...mid].sort((a, b) => b[2].z1 - a[2].z1)[0][2];
   ok(top.name === 'One World Trade Center' && Math.abs(top.z1 - 541) < 2, `the tallest is ${top.name}, ${top.z1} m`);
+  const own = new Set(read('buildings.json').features.map((b) => b.osm?.id)), north = mid.filter(([, y]) => y > 0 && y < 3500).filter(([x]) => x < 1100), est = F.filter((f) => f.est);
+  ok(north.length > 100 && est.length > 0 && est.length < F.length * .1 && !F.some((f) => own.has(f.id)), `Newport and Hoboken: ${north.length} shapes, none also in the model; ${est.length} heights from floor counts`);
   ok(dry(0, 0) && !dry(900, 0) && dry(2500, -300), 'both banks are land and the river between them is not');
   ok(fs.statSync(path.join(D, 'skyline.json')).size < 6e5, 'the skyline stays a small download');
 }

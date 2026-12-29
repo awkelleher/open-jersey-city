@@ -16,6 +16,9 @@ export class WalkControls {
   /** what stopped the walker in the last frame, if anything */
   stopped: '' | 'wall' | 'water' | 'edge' = '';
   private keys = new MovementKeys();
+  /** While aboard a boat or tram: where the eyes are, and which way the vehicle points (radians from east). */
+  carried: (() => { at: THREE.Vector3; angle: number }) | null = null;
+  private lastAngle = 0;
   resetDrag: () => void;
 
   constructor(private camera: THREE.PerspectiveCamera, dom: HTMLElement, private surface: Ground, private fp: Footprints, private land: Land) {
@@ -39,11 +42,33 @@ export class WalkControls {
 
   /** Place the walker at data-space (x, y) looking along heading (degrees clockwise from north). */
   start(x: number, y: number, headingDeg: number, pitch = 0.02) {
+    this.carried = null;
     this.keys.clear();
     this.yaw = (-headingDeg * Math.PI) / 180;
     this.pitch = pitch;
     this.stopped = '';
     this.camera.position.set(x, this.surface(x, y) + this.eye, -y);
+    this.apply();
+  }
+
+  /** Ride along with something. `face` is degrees left of the way it points. */
+  carry(where: NonNullable<WalkControls['carried']>, face = 0, pitch = 0) {
+    this.keys.clear();
+    this.carried = where;
+    this.stopped = '';
+    this.lastAngle = where().angle;
+    this.yaw = this.lastAngle - Math.PI / 2 + (face * Math.PI) / 180;
+    this.pitch = pitch;
+    this.follow();
+  }
+  drop() { this.carried = null; }
+  /** Keep up with the vehicle, turning as it turns. */
+  follow() {
+    if (!this.carried) return;
+    const { at, angle } = this.carried();
+    this.yaw += Math.atan2(Math.sin(angle - this.lastAngle), Math.cos(angle - this.lastAngle));
+    this.lastAngle = angle;
+    this.camera.position.copy(at);
     this.apply();
   }
 
@@ -68,6 +93,11 @@ export class WalkControls {
     if (k.has('ArrowLeft') || k.has('KeyQ')) this.yaw += 1.6 * dt;
     if (k.has('ArrowRight') || k.has('KeyE')) this.yaw -= 1.6 * dt;
     this.stopped = '';
+    if (this.carried) {
+      this.yaw -= s * 1.6 * dt;
+      this.follow();
+      return;
+    }
     if (f || s) {
       const fx = -Math.sin(this.yaw), fy = Math.cos(this.yaw); // data-space forward
       const rx = Math.cos(this.yaw), ry = Math.sin(this.yaw);

@@ -5,7 +5,7 @@ import type { Front } from './nearby';
 const SCALES = [0.3, 0.55, 0.95, 1.7, 3];
 const C = {
   outside: '#dcd8cf', land: '#f4f1ea', building: '#e6e0d5', wall: '#d6cfc1', casing: '#d3ccbf', road: '#ffffff', major: '#fde9a9', majorCasing: '#e3c876',
-  path: '#c3b8a5', rail: '#8d7fa8', street: '#4c4a46', station: '#0c7c8c', food: '#d9682a', park: '#3f7a3a', place: '#6b5a8a', you: '#1a6fe0',
+  path: '#c3b8a5', rail: '#8d7fa8', street: '#4c4a46', station: '#0c7c8c', food: '#d9682a', park: '#3f7a3a', place: '#6b5a8a', ferry: '#4f93b8', you: '#1a6fe0',
 };
 const LAND: Record<string, string> = { water: '#a5d3e8', park: '#cbe6c0', grass: '#d8ebcd', pier: '#ece6d9', pitch: '#b9dcae', playground: '#d8e6b8' };
 const SHORT: Record<string, string> = { Street: 'St', Avenue: 'Ave', Boulevard: 'Blvd', Drive: 'Dr', Place: 'Pl', Road: 'Rd', Plaza: 'Plz' };
@@ -45,6 +45,8 @@ export class MiniMap {
   private roads: Shape[] = [];
   private rails: Shape[] = [];
   private marks: Mark[] = [];
+  private shores: Shape[] = [];
+  private routes: Shape[] = [];
   private streets: Street[] = [];
   private drawn: Mark[] = [];
   private built = false;
@@ -113,6 +115,16 @@ export class MiniMap {
     this.stale = true;
   }
 
+  /** Land and ferry landings beyond the model, once the skyline has loaded, so a ferry passenger still has a map. */
+  beyond(shores: number[][], landings: { name: string; x: number; y: number }[]) {
+    if (!this.built) this.build();
+    this.shores = shores.map((c) => shape([c], 'shore', true));
+    this.routes = this.world.transit.ferries.filter((f) => f.run).map((f) => shape([f.run!], 'ferry', false));
+    for (const l of landings) this.marks.unshift({ ...l, kind: 'station' });
+    this.centre = [Infinity, Infinity];
+    this.stale = true;
+  }
+
   private where(e: MouseEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect(), s = SCALES[this.zoom];
     return [this.at[0] + this.pan[0] + (e.clientX - r.left - r.width / 2) / s, this.at[1] + this.pan[1] - (e.clientY - r.top - r.height / 2) / s];
@@ -166,6 +178,10 @@ export class MiniMap {
     const metres = () => g.setTransform(s * dpr, 0, 0, -s * dpr, (W / 2 - cx * s) * dpr, (H / 2 + cy * s) * dpr);
     g.fillStyle = C.outside; g.fillRect(0, 0, W * dpr, H * dpr);
     metres();
+    if (this.shores.length) {
+      g.fillStyle = LAND.water; g.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      g.fillStyle = C.outside; for (const q of this.shores) if (seen(q)) g.fill(q.path);
+    }
     g.save();
     g.fillStyle = C.land; g.fill(this.area.path);
     g.clip(this.area.path);
@@ -186,6 +202,9 @@ export class MiniMap {
     g.strokeStyle = C.rail; g.lineWidth = Math.max(1.2 / s, 0.9);
     for (const q of this.rails) if (seen(q)) g.stroke(q.path);
     g.restore();
+    g.strokeStyle = C.ferry; g.lineWidth = 1.4 / s; g.setLineDash([6 / s, 5 / s]);
+    for (const q of this.routes) if (seen(q)) g.stroke(q.path);
+    g.setLineDash([]);
     g.strokeStyle = '#a9a294'; g.lineWidth = 1 / s; g.setLineDash([5 / s, 4 / s]); g.stroke(this.area.path); g.setLineDash([]);
 
     // Names and icons, most useful first; anything that would touch one already placed is left out.

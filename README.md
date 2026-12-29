@@ -21,6 +21,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **Zillow** buttons in a building's record open that house, or what is for sale around it, on zillow.com. The model itself holds no listings or prices.
 - **The corner map** shows where you are in Walk, Bike and Jet pack. Click a spot or a restaurant to go there, drag to look around, and press <kbd>M</kbd> for a bigger one.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
+- **Ride the ferry or the Light Rail.** Walk or bike to a landing or platform and a card lists where you can go. Click one, or press <kbd>B</kbd>. If it is not there yet, the clock runs forward until it is. On board, drag to look around, press <kbd>V</kbd> to change place, skip ahead to the next stop, or get off at any stop in the model.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
 - **Layers** turns trees, transit, street objects, parks and more on and off.
@@ -61,7 +62,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
 | Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
-| Manhattan skyline, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
+| Manhattan skyline, Newport and Hoboken, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
 | Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
@@ -87,8 +88,9 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The water has no depth or tide.** It is drawn at the −0.7 m level in the elevation model.
 - **Docks mapped as lines have estimated widths**, and you cannot walk on them. Railings are not mapped, so none are drawn.
 - **PATH is underground.** Its tunnels show as a line on the map. Three street entrances are drawn; five more are inside buildings.
-- **The trams run to no timetable.** Shelters, wires, poles and signs are illustrative.
-- **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Hoboken, Newport, Liberty State Park and Brooklyn are bare land beyond the modelled area.
+- **The trams run to no timetable.** The inside of the car, shelters, wires, poles and signs are illustrative.
+- **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Liberty State Park and Brooklyn are bare land beyond the modelled area.
+- **Newport and Hoboken are scenery too, with many buildings missing.** Only those with a height or floor count in OpenStreetMap are drawn, so Hoboken Terminal is not. You can ride a ferry to Hoboken or Manhattan, but not get off there.
 - **The boats are made up.** They lie along mapped docks, but nobody has recorded which boats are there. Ferries follow five mapped routes at an invented pace and to no timetable.
 - **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.

@@ -20,10 +20,11 @@
     "about": "The view across the river. Buildings outside the modelled area, drawn as simple shapes that cannot be opened.",
     "buildings": [
       { "name": "Lower Manhattan", "south": 40.6995, "west": -74.0205, "north": 40.7255, "east": -73.9955, "minHeight": 20 },
-      { "name": "Midtown", "south": 40.7255, "west": -74.0125, "north": 40.769, "east": -73.965, "minHeight": 70 }
+      { "name": "Midtown", "south": 40.7255, "west": -74.0125, "north": 40.769, "east": -73.965, "minHeight": 70 },
+      { "name": "Newport and Hoboken waterfront", "south": 40.7206, "west": -74.0425, "north": 40.7455, "east": -74.0215, "minHeight": 10, "levels": true }
     ],
     "standIn": 20,
-    "views": [[430, -60, 5], [430, -330, 5], [450, 430, 5], [0, 0, 60], [450, -100, 150], [300, 200, 400], [-600, -300, 400]],
+    "views": [[430, -60, 5], [430, -330, 5], [450, 430, 5], [0, 0, 60], [450, -100, 150], [300, 200, 400], [-600, -300, 400], [800, 700, 6], [1010, 1564, 6], [930, 2190, 6], [1560, 17, 6], [2590, -1640, 6]],
     "shore": { "south": 40.682, "west": -74.085, "north": 40.79, "east": -73.95 },
     "shoreFetch": { "south": 40.655, "west": -74.09, "north": 40.8, "east": -73.95 }
   },

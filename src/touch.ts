@@ -107,7 +107,7 @@ export function setupTouch(world: World, focus: () => [number, number, number]) 
   function layout() {
     const visible = detected || media.matches;
     body.classList.toggle('touch', visible);
-    (byId('search-input') as HTMLInputElement).placeholder = visible ? 'Search Brookline' : desktopPlaceholder;
+    (byId('search-input') as HTMLInputElement).placeholder = visible ? 'Search' : desktopPlaceholder;
     if (visible && street) showHint();
     layers(false);
     reset();

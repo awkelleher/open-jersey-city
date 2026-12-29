@@ -37,29 +37,24 @@ export interface Building extends Correctable {
   name?: string;
   nameSource?: string;
   address?: string;
-  zip?: string;
+  addressSource?: string;
+  useSource?: string;
   stories?: number;
-  heightFt?: number;
   footprintM2: number;
-  townFeatureId?: string;
-  townEdited?: string;
+  /** Measured steps above ground, lowest first. No rings means the whole footprint. */
+  tiers?: { z0: number; h: number; rings?: number[][] }[];
+  survey?: { p95: number; p99: number; max: number; points: number };
+  /** why a person should check this building */
+  review?: string;
   parcel?: string;
   parcelClass?: string;
   yearBuilt?: number;
-  style?: string;
-  zoning?: string;
-  units?: number;
-  mhc?: { id?: string; name?: string; built?: string; style?: string; maker?: string; use?: string; designation?: string; legend?: string; join?: string };
-  osm?: { id: string; name?: string; levels?: number; roof?: string; material?: string };
-  storefronts?: { name?: string; status?: string; type?: string }[];
+  yearSource?: string;
+  osm?: { id: string; levels?: number; height?: number; roof?: string; material?: string };
   facadeMaterial?: string;
   facadeColour?: string;
   roofShape?: string;
   roofColour?: string;
-  /** facade: family, family basis, material + source/basis, colour + source, storeys, shopfront */
-  fac: { fam: string; b: string; m: string; mSrc: 'estimated' | 'osm' | 'verified'; mBasis?: string; c: string; cSrc: 'estimated' | 'verified'; st: number; shop?: boolean };
-  /** roof: shape, pitch (deg), shape source + basis, colour + source */
-  roof: { s: string; p: number; sSrc: 'estimated' | 'osm' | 'verified'; sBasis: string; c: string; cSrc: 'aerial' | 'estimated' | 'verified' };
   storefrontName?: string;
   historicNote?: string;
   c: [number, number];
@@ -71,27 +66,20 @@ export interface Parcel extends Correctable {
   address?: string;
   classCode?: string;
   classDesc?: string;
-  assessorNbhd?: string;
-  landAreaSqft?: number;
-  finishedAreaSqft?: number;
-  landValue?: number;
-  buildingValue?: number;
-  totalValue?: number;
-  locId?: string;
+  block?: string;
+  lot?: string;
+  buildingDesc?: string;
+  landAreaM2?: number;
   yearBuilt?: number;
-  style?: string;
-  assessorStories?: number;
   units?: number;
-  zoning?: string;
-  assessorRecords?: number;
-  fy?: number;
+  taxRecords?: number;
   historicNote?: string;
 }
 
 export interface Tree extends Correctable {
   x: number; y: number; g: number;
   dbh?: number; dbhSuspect?: boolean; common?: string; sci?: string; genus?: string; planted?: number; condition?: string; site?: string;
-  park?: boolean; wires?: boolean; address?: string; src: 'town' | 'osm'; leafType?: string;
+  park?: boolean; wires?: boolean; address?: string; src: 'city' | 'osm'; leafType?: string;
 }
 
 export type BikeSideKind = 'track' | 'buffered' | 'lane' | 'shared';
@@ -111,8 +99,7 @@ export interface LandcoverFeature { id: string; kind: string; name?: string; ope
 export interface Waterway { id: string; kind: string; name?: string; c: number[] }
 
 export interface Stop extends Correctable {
-  mbtaId: string; name: string; routes?: string[]; x: number; y: number; g: number; wheelchair?: boolean; municipality?: string;
-  inTown?: boolean; onStreet?: string; atStreet?: string;
+  name: string; operator?: string; routes?: string[]; x: number; y: number; g: number; wheelchair?: boolean; onStreet?: string; atStreet?: string;
 }
 export interface TransitData {
   lines: { id: string; route: string; name: string; source: string; c: number[] }[];
@@ -126,7 +113,6 @@ export interface TransitData {
 export interface Poi extends Correctable {
   name: string; cat: string; x: number; y: number; g: number; landmark?: boolean; kind?: string; addr?: string;
   website?: string; wikidata?: string; wikipedia?: string; heritage?: string;
-  mhcId?: string; built?: string; style?: string; maker?: string; designation?: string;
 }
 export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
@@ -138,22 +124,24 @@ export interface TourStop { key: string; title: string; blurb: string; x: number
 export type SearchEntry = [label: string, kind: string, x: number, y: number, ref: string | null, extra: string | null];
 
 export interface Meta {
+  name: string; place: string; municipality: string; state: string;
   built: string;
+  home: { x: number; y: number; distance: number; heading: number; pitch: number };
   origin: { lat: number; lon: number };
   terrain: { cell: number; x0: number; y0: number; w: number; h: number; min: number; max: number };
   counts: Record<string, number>;
   snapshots: Record<string, string>;
   heightCounts: Record<string, number>;
   metresPerStorey: number;
-  townAreaKm2: number;
+  areaKm2: number;
+  omitted: { osm: string; why: string }[];
 }
 
 export interface Catalog { layers: { id: string; title: string; source: string; sourceUrl: string; license: string; snapshot: string; featureCount: number; provenance: string; notes?: string; gaps?: string; illustrative?: string; estimated?: string }[] }
 
-/** traffic.json: MassDOT AADT matched to OSM roads, plus estimated time profiles */
+/** traffic.json: measured daily volumes matched to OSM roads, plus estimated time profiles */
 export interface TrafficData {
-  source: string; sourceUrl: string; snapshot: string; massdotSegments: number;
-  massdotDerivation: Record<string, { label: string; count: number }>;
+  source: string; sourceUrl: string; snapshot: string; basis: string;
   deriv: Record<string, string>;
   classDefaults: Record<string, number>;
   profiles: { weekdayHourShare: number[]; weekendHourShare: number[]; dayOfWeek: number[]; month: number[]; provenance: string; basis: string };
@@ -161,16 +149,6 @@ export interface TrafficData {
   /** road id → [aadt, deriv (-1 = class default), year, K %, D %, dirShare] */
   segments: Record<string, [number, number, number, number, number, number]>;
 }
-
-export interface ConstructionSource { name: string; url: string; date: string; record?: string; recordType?: string; recordStatus?: string; recordCreated?: string }
-export interface ConstructionSite {
-  id: string; name: string; address: string; parcel?: string; x: number; y: number; g: number;
-  status: 'under construction' | 'active permit' | 'approved not started' | 'proposed';
-  label: string; tier: 'sign' | 'planning' | 'permit'; defaultOn: boolean;
-  title?: string; headline?: string; near?: string; description: string; notes?: string; confidence?: string; locatedBy?: string;
-  checked: string; source: ConstructionSource; more: ConstructionSource[];
-}
-export interface ConstructionData { source: string; snapshot: string; provenance: string; tiers: Record<string, number>; caveat: string; excluded: { id: string; why: string }[]; sites: ConstructionSite[] }
 
 export interface StreetObject {
   id: string;
@@ -180,16 +158,7 @@ export interface StreetObject {
   sourceId?: string;
 }
 
-export interface Parking {
-  id: string; source: string; dataset: 'osm' | 'meters' | 'lots' | 'onstreet' | 'offstreet';
-  kind: 'metered' | 'permit' | 'time_limited' | 'loading' | 'no_parking' | 'public_lot' | 'osm_lane' | 'private' | 'public' | 'other';
-  regulations?: string; tag?: string; inventory?: number; location?: string | number;
-  description?: string; rate?: string; limit?: string; lengthFt?: number;
-  c: number[]; rings?: number[][][]; road?: string; side?: number;
-}
-
 export interface World {
-  parking: Parking[];
   objects: StreetObject[];
   meta: Meta;
   terrain: Int16Array;
@@ -206,7 +175,6 @@ export interface World {
   tour: TourStop[];
   search: SearchEntry[];
   traffic: TrafficData | null;
-  construction: ConstructionData | null;
   corrections: { applied: (CorrectionRecord & { target: string; layer: string })[]; errors: string[] };
 }
 
@@ -285,20 +253,25 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    parking: [], objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [],
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [],
     transit: { lines: [], rails: [], platforms: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
-    traffic: null, construction: null,
+    traffic: null,
   };
   return { world, blocks: blocks as CoarseBuildings, roads: roads as number[][] };
 }
 
 export async function loadStreets(world: World, onProgress?: Progress) {
-  const [land, roads, transit, places, search, corrections, traffic, construction, parking] = await download(
-    ['landcover', 'roads', 'transit', 'places', 'search', 'corrections_applied', 'traffic', 'construction', 'parking']
-      .map(name => name + '.json'), onProgress);
-  Object.assign(world, { landcover: land.features, waterways: land.waterways, roads: roads.features,
-    transit, places, search, corrections, traffic, construction, parking: parking.features });
+  const names = ['landcover', 'roads', 'places', 'search', 'corrections_applied'];
+  // Baked only when there is data for them.
+  if (world.meta.counts.stops) names.push('transit');
+  if (world.meta.counts.trafficWays) names.push('traffic');
+  const files = await download(names.map(name => name + '.json'), onProgress);
+  const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
+  Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, roads: got.roads.features,
+    places: got.places, search: got.search, corrections: got.corrections_applied });
+  if (got.transit) world.transit = got.transit;
+  if (got.traffic) world.traffic = got.traffic;
 }
 
 export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' | 'trees' | 'objects', onProgress?: Progress) {

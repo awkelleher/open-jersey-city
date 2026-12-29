@@ -133,7 +133,7 @@ body.touch #sidebar .panel { background: none; border-radius: 0; border: 0; bord
   :root { --hud: #1b191b; --hud-solid: #1b191b; }
 }
 
-/* Keep the street's vanishing point and the Pierce roofline clear. */
+/* Keep the street's vanishing point and the rooflines clear. */
 body:not(.touch):is(.walk,.ride):not(.layers-open) #field-tools {
   left: auto; right: 16px; transform: none;
 }
@@ -179,3 +179,7 @@ body:not(.touch):is(.walk,.ride) #search-input { text-overflow: ellipsis; }
   }
   body.touch.walk #field-tools button { padding-inline: 5px; font-size: 12px; }
 }
+/* Atlas and X-ray only: no travel bar, so the sources link stands alone. */
+.no-travel #travel { display: none; }
+.touch.no-travel:not(.walk,.ride) #statusbar { left: auto; right: var(--right); bottom: calc(var(--bottom) + 5px); }
+.touch.no-travel:not(.walk,.ride) #about-link { width: auto; height: 44px; padding: 0 14px; background: var(--hud); border: 1px solid var(--hud-line); border-radius: 14px; }

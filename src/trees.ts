@@ -7,10 +7,6 @@ import { ENV } from './env';
 // inches), not canopy. We draw crowns with a simple generic rule so the street
 // reads correctly; this is documented in BASELINE.md.
 export function treeForm(t: Tree) {
-  // Keep the two young Harvard St trees within 9 m of the bowed marquee
-  // low and compact in both LODs. Preserve inventory positions and picking.
-  if (t.id === 'tree-13940' || t.id === 'tree-10406')
-    return { height: 3.75, crownR: .72, trunkH: 2.15, clearance: 2.15, trimmed: true };
   const dbh = t.dbh && t.dbh > 0 && !t.dbhSuspect ? t.dbh : 14;
   const height = Math.min(24, Math.max(4.5, 3.5 + 0.48 * dbh));
   const crownR = Math.min(8, Math.max(1.4, 1.1 + 0.13 * dbh));
@@ -119,7 +115,7 @@ function treeSites(world:World, ribbons:THREE.Mesh[]) {
             point.set(t.x,0,-t.y);
             tri.closestPointToPoint(point,hit);
             const d=point.distanceTo(hit);
-            if(code===3 && d>.52 && d<3 && t.src==='town'){
+            if(code===3 && d>.52 && d<3 && t.src==='city'){
               verges.set(i,along.clone());
             } else if(code!==1 && code!==3){
               if(d<.38) blocked.add(i);
@@ -242,7 +238,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
       if (!this.grid.has(cell)) this.grid.set(cell, []);
       this.grid.get(cell)!.push(i);
       const f = treeForm(t);
-      const squash = t.genus === 'Pinus' || t.genus === 'Picea' ? 1.5 : f.trimmed ? .9 : .79+.235*Math.sin(i*73);
+      const squash = t.genus === 'Pinus' || t.genus === 'Picea' ? 1.5 : .79+.235*Math.sin(i*73);
       q.setFromAxisAngle(new THREE.Vector3(0,1,0), i*2.4);
       p.set(t.x, t.g + Math.max(f.clearance, f.trunkH-.38*f.crownR) + f.crownR*squash*1.25, -t.y);
       s.set(f.crownR, f.crownR * squash, f.crownR*(.89+.13*Math.sin(i*49)));

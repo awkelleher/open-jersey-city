@@ -7,7 +7,7 @@
   --ink-3: #7c8487;
   --rule: #d9d0bf;
   --brick: #a8442a;
-  --green-line: #00843d;
+  --rail: #2f6fa8;
   --measured: #2f5d8a;
   --estimated: #c08a1e;
   --verified: #2e7d4f;
@@ -158,7 +158,7 @@ dl.kv dd small { color: var(--ink-3); }
 .lbl.poi { font: 500 11.5px var(--sans); color: var(--ink); background: rgba(251, 248, 242, 0.92); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 6px 1px 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .lbl.poi::after { content: ''; position: absolute; left: calc(50% + var(--tip, 0px)); bottom: -5px; width: 1px; height: 5px; background: var(--ink-3); }
 .lbl.poi .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
-.lbl.stn { font: 600 11px var(--sans); color: #fff; background: var(--green-line); border-radius: 3px; padding: 1px 6px; }
+.lbl.stn { font: 600 11px var(--sans); color: #fff; background: var(--rail); border-radius: 3px; padding: 1px 6px; }
 .lbl.stn::before { content: 'T'; display: inline-block; font-weight: 800; margin-right: 4px; }
 
 #loading { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--paper); transition: opacity 0.15s; }
@@ -178,7 +178,7 @@ dl.kv dd small { color: var(--ink-3); }
 #milestones { display: flex; justify-content: space-between; list-style: none; padding: 0; margin: 9px 0 0; font: 12px var(--sans); color: var(--ink-3); }
 #milestones li::before { content: '○ '; }
 #milestones .done { color: var(--ink-2); }
-#milestones .done::before { content: '✓ '; color: var(--green-line); }
+#milestones .done::before { content: '✓ '; color: var(--rail); }
 #milestones .active, #milestones .error { color: var(--brick); font-weight: 600; }
 #milestones .active::before { content: '● '; }
 #milestones .error::before { content: '! '; }
@@ -189,8 +189,8 @@ dl.kv dd small { color: var(--ink-3); }
 #refine-actions #retry-refinement { background: var(--brick); border-color: var(--brick); color: var(--card); }
 #refine-actions button:active { box-shadow: inset 0 2px 5px #1f2a2e55; }
 #refine-actions button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.complete #refine-bar { background: var(--green-line); }
-.complete #refine-title, .complete #refine-percent { color: var(--green-line); }
+.complete #refine-bar { background: var(--rail); }
+.complete #refine-title, .complete #refine-percent { color: var(--rail); }
 @media (pointer: coarse) { #refine-actions button { min-height: 44px; } }
 @media (max-width: 767px) and (min-height: 501px) {
   #refine-status { left: 12px; right: 12px; width: auto; bottom: calc(38px + env(safe-area-inset-bottom)); }

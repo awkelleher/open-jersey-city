@@ -1,18 +1,16 @@
 // Geographic constants and small geometry helpers shared by the pipeline.
 
-/** Fetch envelope: Town of Brookline plus a small buffer (Muddy River, Cleveland Circle, Chestnut Hill). */
-export const BBOX = { south: 42.288, west: -71.182, north: 42.358, east: -71.100 };
+import { AREA } from './area.mjs';
 
-/** OpenStreetMap relation for the Town of Brookline, Massachusetts (wikidata Q49142). */
-export const OSM_RELATION = 2306361;
+/** The modelled area, from config/area.json. */
+export const BBOX = AREA.bbox;
 
 /**
- * Local scene origin (near the geographic centre of town). The viewer works in
- * metres on a local tangent plane: x = east, z = -north (three.js convention),
- * y = up. At Brookline's scale (~7 km) an equirectangular projection about this
- * origin is accurate to well under 0.1%.
+ * Local scene origin. The viewer works in metres on a local tangent plane:
+ * x = east, z = -north (three.js convention), y = up. Over a few kilometres an
+ * equirectangular projection about this origin is accurate to well under 0.1%.
  */
-export const ORIGIN = { lat: 42.3245, lon: -71.1405 };
+export const ORIGIN = AREA.origin;
 const R = 6378137;
 const kx = (Math.PI / 180) * R * Math.cos((ORIGIN.lat * Math.PI) / 180);
 const ky = (Math.PI / 180) * R;
@@ -123,4 +121,47 @@ export function stitchRings(segments) {
     if (ring.length >= 4 && key(ring[0]) === key(ring[ring.length - 1])) rings.push(ring);
   }
   return rings;
+}
+
+/** Clip an [x,y] polyline to a rectangle. Returns zero or more polylines. */
+export function clipLine(points, [x0, y0, x1, y1]) {
+  const out = [];
+  let run = [];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const dx = bx - ax, dy = by - ay;
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]]) {
+      if (p === 0) { if (q < 0) t0 = 2; continue; }
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    if (t0 > t1) { if (run.length > 1) out.push(run); run = []; continue; }
+    const at = (t) => (t === 0 ? points[i - 1] : t === 1 ? points[i] : [ax + dx * t, ay + dy * t]);
+    if (!run.length) run.push(at(t0));
+    if (t1 > t0) run.push(at(t1));
+    if (t1 < 1) { if (run.length > 1) out.push(run); run = []; }
+  }
+  if (run.length > 1) out.push(run);
+  return out;
+}
+
+/** Clip a ring to a rectangle (Sutherland-Hodgman). Returns an open ring, possibly empty. */
+export function clipRing(ring, [x0, y0, x1, y1]) {
+  let poly = ring;
+  for (const [axis, bound, keepLess] of [[0, x0, false], [0, x1, true], [1, y0, false], [1, y1, true]]) {
+    const inside = (p) => (keepLess ? p[axis] <= bound : p[axis] >= bound);
+    const next = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length];
+      if (inside(P)) next.push(P);
+      if (inside(P) !== inside(Q)) {
+        const t = (bound - P[axis]) / (Q[axis] - P[axis]);
+        next.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]);
+      }
+    }
+    poly = next;
+    if (!poly.length) break;
+  }
+  return poly;
 }

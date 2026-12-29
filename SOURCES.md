@@ -1,11 +1,11 @@
 # Inspiration and credits
 
-Open Brookline is inspired by other open, browser-based city models and street experiences. These are the projects and posts it draws on. Listing them is not a license to copy their photos, models, or code. Dataset provenance is in [DATA_SOURCES.md](DATA_SOURCES.md).
+This project is a fork of [Open Brookline](https://github.com/citizenlee/openbrookline), and this list of its inspirations is kept from there. Open Brookline is inspired by other open, browser-based city models and street experiences. These are the projects and posts it draws on. Listing them is not a license to copy their photos, models, or code. Dataset provenance is in [DATA_SOURCES.md](DATA_SOURCES.md).
 
 ## Starting point
 
 - [Post by @abdumajid_3001](https://x.com/abdumajid_3001/status/2136543442633105584), shared alongside the Open Cambridge post.
-- [Post by @realburhanazeem](https://x.com/realburhanazeem/status/2136469238810587488). The Open Cambridge post that started the Brookline model.
+- [Post by @realburhanazeem](https://x.com/realburhanazeem/status/2136469238810587488). The Open Cambridge post that started Open Brookline.
 - [Open Cambridge](https://github.com/burhanazeem/open-cambridge).
 - [Open Cambridge site](https://burhanazeem.github.io/open-cambridge/).
 

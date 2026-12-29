@@ -91,7 +91,7 @@ export class RideControls {
     for (const m of Object.values(this.models)) { m.visible = false; scene.add(m); }
     riders().then(pair => {
       this.pair = pair;
-      // Both rigs face -Z. Brookline's vehicle roots face +Z.
+      // Both rigs face -Z. Vehicle roots face +Z.
       pair.cyclist.group.rotation.y = Math.PI;
       pair.pilot.group.rotation.set(0, Math.PI, 0, 'YXZ');
       this.models.bike.add(pair.cyclist.group);

@@ -1,0 +1,265 @@
+{
+  "project": "Open Jersey City",
+  "place": "Paulus Hook & Exchange Place",
+  "municipality": "Jersey City",
+  "state": "New Jersey",
+  "bbox": {
+    "south": 40.7095,
+    "west": -74.0445,
+    "north": 40.7205,
+    "east": -74.0295
+  },
+  "origin": {
+    "lat": 40.715,
+    "lon": -74.0375
+  },
+  "contextMargin": 350,
+  "terrainCell": 5,
+  "home": {
+    "lat": 40.7152,
+    "lon": -74.0368,
+    "distance": 1500,
+    "heading": 305,
+    "pitch": 32
+  },
+  "sources": {
+    "parcels": {
+      "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/FeatureServer/0",
+      "municipalityField": "MUN_NAME",
+      "municipalityValue": "JERSEY CITY CITY"
+    },
+    "lidar": {
+      "project": "NJ_NE6County_B23",
+      "flown": "2025-03-24",
+      "crs": 6527,
+      "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/NJ_NE6County_B23/NJ_NE6Co_2_B23/LAZ/USGS_LPC_NJ_NE6County_B23_{tile}.laz",
+      "tiles": [
+        "K6D14",
+        "K6D15",
+        "K7B2",
+        "K7B3"
+      ]
+    },
+    "dem": {
+      "crs": 26918,
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NJ_NE6County_B23/TIFF/USGS_1M_18_x58y451_NJ_NE6County_B23.tif"
+    }
+  },
+  "review": [
+    {
+      "osm": "way/259759694",
+      "why": "55 Hudson Street was still under construction when the lidar was flown on 2025-03-24, so the measured height is the unfinished structure."
+    }
+  ],
+  "checks": {
+    "streets": [
+      "Grand Street",
+      "Hudson Street",
+      "Montgomery Street",
+      "Washington Street",
+      "Warren Street",
+      "Morris Street",
+      "Essex Street",
+      "Greene Street"
+    ],
+    "water": [
+      "Hudson River",
+      "Morris Canal Basin"
+    ],
+    "buildingsMin": 550,
+    "measuredShareMin": 0.95,
+    "parcelsMin": 300,
+    "roadsMin": 150,
+    "sidewalksMin": 100
+  },
+  "names": {
+    "relation/2389611": "Hudson River"
+  },
+  "lidarGaps": [
+    {
+      "osm": "way/700605541",
+      "part": "way/700605544",
+      "height": 134,
+      "heightSource": "OpenStreetMap height tag on the tower part way/700605544",
+      "why": "The 2025-03-24 lidar has no returns from Vantage Tower One's roof, only from the podium. The 2025 state aerial shows the tower. Its outline and height come from OpenStreetMap."
+    },
+    {
+      "osm": "way/700605542",
+      "ring": [
+        [
+          -74.0437,
+          40.713606
+        ],
+        [
+          -74.043317,
+          40.713573
+        ],
+        [
+          -74.043357,
+          40.713331
+        ],
+        [
+          -74.043763,
+          40.713343
+        ]
+      ],
+      "height": 134.1,
+      "heightSource": "Published height, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City",
+      "why": "The 2025-03-24 lidar has only 37 returns, at 138 to 139 m, from the top of Vantage Tower Two. The height is the published figure and the outline was traced by eye from the 2025 state aerial."
+    }
+  ],
+  "publishedHeights": {
+    "source": "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City",
+    "revision": 1386335969,
+    "consulted": "2026-12-29",
+    "tolerance": 0.1,
+    "note": "Every completed or topped-out building on the list that stands in the modelled area, except the two Vantage towers, whose drawn heights are not measured. approximate marks heights the list itself estimates from floor counts. outlier gives the reason a difference beyond the tolerance is accepted.",
+    "buildings": [
+      {
+        "name": "99 Hudson Street",
+        "osm": "way/509002835",
+        "height": 271
+      },
+      {
+        "name": "30 Hudson Street",
+        "osm": "way/259686624",
+        "height": 238.1
+      },
+      {
+        "name": "Sable (Jersey City Urby)",
+        "osm": "way/450195382",
+        "height": 213.5
+      },
+      {
+        "name": "55 Hudson",
+        "osm": "way/259759694",
+        "height": 197.8,
+        "outlier": "Under construction when the lidar was flown."
+      },
+      {
+        "name": "Haus25",
+        "osm": "way/989169076",
+        "height": 190.8
+      },
+      {
+        "name": "101 Hudson Street",
+        "osm": "way/508993049",
+        "height": 167
+      },
+      {
+        "name": "235 Grand Street",
+        "osm": "way/700605543",
+        "height": 163.7,
+        "outlier": "Unexplained. The highest lidar return is 146.7 m."
+      },
+      {
+        "name": "Trump Plaza",
+        "osm": "way/700602217",
+        "at": [
+          -74.036407,
+          40.719707
+        ],
+        "height": 162.2
+      },
+      {
+        "name": "70 Columbus",
+        "osm": "way/380292530",
+        "height": 161.4
+      },
+      {
+        "name": "90 Columbus",
+        "osm": "way/700593234",
+        "height": 161.4
+      },
+      {
+        "name": "Exchange Place Centre",
+        "osm": "way/259774431",
+        "height": 157.1,
+        "outlier": "The narrow crown reaches 150.7 m in the lidar but is too small to be drawn as a step."
+      },
+      {
+        "name": "77 Hudson Street",
+        "osm": "way/259759696",
+        "at": [
+          -74.03495,
+          40.714603
+        ],
+        "height": 155.1
+      },
+      {
+        "name": "70 Greene Street",
+        "osm": "way/259759696",
+        "at": [
+          -74.035774,
+          40.714733
+        ],
+        "height": 152.8
+      },
+      {
+        "name": "Trump Bay Street",
+        "osm": "way/700602217",
+        "at": [
+          -74.035522,
+          40.719894
+        ],
+        "height": 147.5
+      },
+      {
+        "name": "Harborside Plaza 5",
+        "osm": "way/74268326",
+        "height": 146.3
+      },
+      {
+        "name": "50 Columbus",
+        "osm": "way/259782470",
+        "height": 125.9
+      },
+      {
+        "name": "The Morgan at Provost Square",
+        "osm": "way/403427175",
+        "height": 116.7
+      },
+      {
+        "name": "151 Bay Street",
+        "osm": "way/405671867",
+        "height": 117,
+        "approximate": true
+      },
+      {
+        "name": "Liberty View Towers East",
+        "osm": "way/259686630",
+        "at": [
+          -74.035164,
+          40.713196
+        ],
+        "height": 115.8
+      },
+      {
+        "name": "Liberty View Towers West",
+        "osm": "way/259686630",
+        "at": [
+          -74.036034,
+          40.713326
+        ],
+        "height": 115.8
+      },
+      {
+        "name": "10 Provost",
+        "osm": "way/700602230",
+        "height": 94,
+        "approximate": true
+      },
+      {
+        "name": "Grove Point Apartments",
+        "osm": "way/244778951",
+        "height": 93,
+        "approximate": true
+      },
+      {
+        "name": "International Financial Tower",
+        "osm": "way/264970766",
+        "height": 92.4
+      }
+    ]
+  }
+}

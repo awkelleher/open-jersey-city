@@ -1,5 +1,5 @@
 name: Correction
-description: Point out something wrong or missing in Open Brookline (with a date and source)
+description: Point out something wrong or missing in the model (with a date and source)
 title: "Correction: "
 labels: ["correction"]
 body:
@@ -7,7 +7,7 @@ body:
     id: feature
     attributes:
       label: Feature id or address
-      description: Shown at the bottom of the inspector (e.g. bldg-2eb31757), or the street address.
+      description: Shown at the bottom of the inspector (e.g. bldg-w259686624), or the street address.
     validations:
       required: true
   - type: textarea
@@ -30,7 +30,7 @@ body:
     id: source
     attributes:
       label: How do you know?
-      description: Site visit, your own photo (attach it), permit, assessor card, historic atlas, article link…
+      description: Site visit, your own photo (attach it), permit, tax record, historic atlas, article link…
     validations:
       required: true
   - type: textarea

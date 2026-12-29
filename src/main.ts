@@ -1,8 +1,3 @@
-import { cornerLocals } from './localPlacement';
-import { explore } from './explore';
-import { buildingPreview } from './buildingPreview';
-import { objectTiles } from './objectTiles';
-import { streetProbe } from './shopGlass';
 import { fieldNotes, type Pin } from './notes';
 import { riderSurface } from './rider/surface';
 import { world as riderLight } from './rider/materials';
@@ -11,7 +6,6 @@ import { objectGround } from './objectGround';
 import './style.css';
 import './touch.css';
 import './hud.css';
-import { buildStorefronts } from './storefronts';
 import { setupTouch } from './touch';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
@@ -19,8 +13,7 @@ import { DownloadError, loadLayout, loadStreets, loadFeatures, nextFrame, makeGr
 import { buildBlocks, buildRoadSketch } from './coarse';
 import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from './terrain';
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
-import { buildParking, parkingSpaces } from './parking';
-import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, GREEN } from './linear';
+import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
@@ -30,21 +23,18 @@ import { RoadNet } from './roadnet';
 import { fitWidths } from './roadFit';
 import { RideControls, brakingDecel, type RideKind } from './ride';
 import { Atmosphere, WEATHER, QUALITY, type Weather, type Quality } from './atmosphere';
-import { TrafficSim, transitVehicles, DAYS, MONTHS } from './traffic';
+import { TrafficSim, DAYS, MONTHS } from './traffic';
+import { CONFIG } from './config';
 import { renderInspector, correctionTemplate, selectionCentre, type Selection } from './inspector';
-import { ConstructionLayer, constructionCard } from './construction';
-import type { ConstructionSite } from './data';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-type Mode = 'atlas' | 'walk' | 'bike' | 'drive' | 'jet' | 'xray';
+export type Mode = 'atlas' | 'walk' | 'bike' | 'drive' | 'jet' | 'xray';
 const RIDE_MODES: Mode[] = ['bike', 'drive', 'jet'];
 const isRide = (m: Mode) => RIDE_MODES.includes(m);
 const isStreet = (m: Mode) => m === 'walk' || isRide(m);
-const COOLIDGE_START = { x: 1570.9, y: 1972.5, heading: 325 };
-const CORNER_APPROACH = { x: 1592.6, y: 1933, heading: 348 };
-type LayerKey = 'parking' | 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'construction' | 'planning' | 'permits';
+type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks';
 
 /** animated pedestrians within 75 m: fewer on phones and fanless laptops */
 const PEOPLE_CAP: Record<Quality, number> = { low: 10, medium: 16, high: 18 };
@@ -63,7 +53,7 @@ async function main() {
   const requested = hash.get('quality') as Quality;
   const quality = Object.hasOwn(QUALITY, requested) ? requested : defaultQuality;
   const { world, blocks, roads } = await loadLayout(f => { meter('loading', Math.round(f * 85)); });
-  $('#loading-text').textContent = 'Drawing town layout…';
+  $('#loading-text').textContent = 'Drawing the area…';
   await nextFrame();
   const ground = makeGround(world.meta, world.terrain);
 
@@ -89,7 +79,6 @@ async function main() {
   sun.shadow.camera.far = 6000;
   sun.shadow.radius = 1.65;
   scene.add(sun, sun.target);
-  const probe=streetProbe(renderer,scene,camera);
   const atmosphere = new Atmosphere(renderer, scene, camera, sun, hemi, quality);
 
   // ------------------------------------------------------------ layers
@@ -99,17 +88,16 @@ async function main() {
   scene.add(terrainSketch, massing, roadSketch);
 
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
-  let spaces: ReturnType<typeof parkingSpaces>;
-  let parking: ReturnType<typeof buildParking>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group, fleet: THREE.Group;
-  let roadNet: RoadNet, traffic: TrafficSim, construction: ConstructionLayer, labels: LabelLayer;
+  let transit: THREE.Group | undefined;
+  let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
-  let streamObjects:((x:number,y:number)=>void)|undefined;
-  let trees: TreeLayer, objects: StreetObjects, stops: ReturnType<typeof buildStops>;
+  let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
   let parcelLines: THREE.LineSegments;
-  let colour: ColourMode = 'real';
+  let colour: ColourMode = 'plain';
+  const HOME = world.meta.home;
+  const goHome = () => jumpTo(HOME.x, HOME.y, HOME.distance, HOME.heading, HOME.pitch);
 
   // ------------------------------------------------------------ controls
   const controls = new MapControls(camera, canvas);
@@ -158,7 +146,6 @@ async function main() {
     const specs: LabelSpec[] = [];
     for (const n of world.places.neighborhoods) specs.push({ text: n.name, cls: 'nbhd', x: n.x, y: n.g + 40, z: -n.y, priority: 100, maxDist: 9000, layer: 'landmarks' });
     world.transit.stations.forEach((s, i) => {
-      if (!s.routes?.some((r) => r === 'Green-C' || r === 'Green-D')) return;
       specs.push({ text: s.name, cls: 'stn', x: s.x, y: s.g + 13, z: -s.y, priority: 80, maxDist: 2600, layer: 'transit', onClick: () => select({ kind: 'station', index: i, f: s }, true) });
     });
     const CAT_STYLE: Record<string, [number, number, string]> = {
@@ -174,31 +161,26 @@ async function main() {
   }
 
   // ------------------------------------------------------------ layer toggles
-  const layerState: Record<LayerKey, boolean> = { parking: true, objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, construction: true, planning: false, permits: false };
+  const layerState: Record<LayerKey, boolean> = { objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true };
   function renderLayers() {
+    const n = world.meta.counts;
     const LAYERS: { key: LayerKey; name: string; sw: string; count: number | undefined }[] = [
-      { key: 'buildings', name: 'Buildings', sw: '#e6d3b3', count: world.meta.counts.buildings },
-      { key: 'parcels', name: 'Parcels / lots', sw: '#8c6a48', count: world.meta.counts.parcels },
-      { key: 'streets', name: 'Streets & sidewalks', sw: '#b5aea2', count: world.meta.counts.roads + world.meta.counts.sidewalks + world.meta.counts.crossings + world.meta.counts.paths },
-      { key: 'parking', name: 'Parking & zones', sw: '#27a6b2', count: world.parking.length || undefined },
-      { key: 'objects', name: 'Street objects & people', sw: '#356277', count: world.meta.counts.objects },
-      { key: 'bike', name: 'Bike lanes & cycleways', sw: '#3f9a5d', count: world.meta.counts.roadsWithBikeFacility + world.meta.counts.cycleways },
-      { key: 'trees', name: 'Street trees & canopy', sw: '#7d9b58', count: world.meta.counts.treesTownInventory + world.meta.counts.treesOsmOnly },
-      { key: 'parks', name: 'Parks & water', sw: LANDCOVER_COLORS.park, count: world.meta.counts.landcover },
-      { key: 'transit', name: 'Transit: Green Line & bus', sw: GREEN, count: world.meta.counts.greenLineStopsInTown + world.meta.counts.busStopsInTown },
+      { key: 'buildings', name: 'Buildings', sw: '#e6d3b3', count: n.buildings },
+      { key: 'parcels', name: 'Tax lots', sw: '#8c6a48', count: n.parcels },
+      { key: 'streets', name: 'Streets & sidewalks', sw: '#b5aea2', count: n.roads + n.sidewalks + n.crossings + n.paths },
+      { key: 'bike', name: 'Bike lanes & cycleways', sw: '#3f9a5d', count: n.roadsWithBikeFacility + n.cycleways },
+      { key: 'parks', name: 'Parks, piers & water', sw: LANDCOVER_COLORS.park, count: n.landcover },
       { key: 'landmarks', name: 'Landmarks & names', sw: '#a8442a', count: labels ? world.places.pois.filter((p) => p.landmark).length + world.places.neighborhoods.length : undefined },
-      { key: 'construction', name: 'Construction signs', sw: '#e8772e', count: construction?.count('default') },
-      { key: 'planning', name: 'Proposals (not started)', sw: '#3b6f96', count: construction?.count('planning') },
-      { key: 'permits', name: 'Routine building permits', sw: '#f2c230', count: construction?.count('permit') },
+      // Listed only once the bake has data for them.
+      ...(n.trees ? [{ key: 'trees' as const, name: 'Trees', sw: '#7d9b58', count: n.trees }] : []),
+      ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
+      ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
     ];
     $('#layer-list').innerHTML = LAYERS.map((l) => `<label class="layer"><input type="checkbox" data-layer="${l.key}" ${layerState[l.key] ? 'checked' : ''}/><span class="sw" style="background:${l.sw}"></span><span class="name">${l.name}</span><span class="count">${l.count?.toLocaleString() ?? '…'}</span></label>`).join('');
   }
   renderLayers();
-  let storefronts: THREE.Group | undefined;
   function applyLayers() {
-    if (parking) { parking.group.visible = layerState.parking; parking.highlight(mode === 'xray'); }
     if (infill) infill.mesh.visible = layerState.streets;
-    if (storefronts) storefronts.visible = layerState.buildings;
     (massing ?? buildings.group).visible = layerState.buildings;
     (roadSketch ?? streets.streets).visible = layerState.streets;
     if (parcelLines) parcelLines.visible = layerState.parcels;
@@ -207,10 +189,6 @@ async function main() {
     if (trees) trees.group.visible = layerState.trees;
     if (transit) transit.visible = layerState.transit;
     if (stops) { stops.group.visible = layerState.transit; }
-    if (construction) {
-      construction.show = { construction: layerState.construction, planning: layerState.planning, permits: layerState.permits };
-      construction.apply();
-    }
     if (labels) {
       labels.hiddenLayers.clear();
       if (!layerState.landmarks) labels.hiddenLayers.add('landmarks');
@@ -249,22 +227,19 @@ async function main() {
     const rows = (o: Record<string, { label: string; color: string }>) => Object.values(o).map((v) => `<div class="legend-row"><i style="background:${v.color}"></i>${v.label}</div>`).join('');
     const rampRow = (r: { from: number; to: number; stops: string[] }, unit: string) => `<div class="legend-ramp" style="background:linear-gradient(90deg,${r.stops.join(',')})"></div><div class="legend-ends"><span>${r.from}${unit}</span><span>${r.to}${unit}+</span></div>`;
     let html = '';
-    if (m === 'real') {
-      const c = world.meta.counts;
-      html = `<details class="look-note"><summary>About this look (estimated facades)</summary><p class="fine" style="margin-top:4px">Facades and roofs are <b>data-informed illustrations</b>: wall material, colour, windows and porches are <b>estimated</b> from assessor style, year built, storeys, use and the MHC inventory. Shop signs and displays are illustrative and do not identify actual tenants. No public dataset records real wall appearance. ${(c.roofColoursFromAerial || 0).toLocaleString()} roof colours are sampled from MassGIS 2025 aerial imagery; the ground is that imagery (leaf-off, spring 2025). Click a building for its sources.</p></details>`;
-    }
+    if (m === 'plain') html = '<p class="fine">Plain blocks: OpenStreetMap footprints raised to lidar heights, with steps where a roof has clear levels. No walls, windows or roof shapes are shown yet.</p>';
     if (m === 'use') html = rows(USE_COLOURS);
     if (m === 'provenance') {
       const c = world.meta.counts;
       html = rows(PROV_COLOURS) + `<p class="fine">${c.buildingsMeasuredHeight.toLocaleString()} measured · ${c.buildingsEstimatedHeight.toLocaleString()} estimated · ${c.buildingsVerified} verified</p>`;
     }
-    if (m === 'age') html = rampRow(AGE_RAMP, '') + '<div class="legend-row"><i style="background:#d9d6cf"></i>No assessor year</div><p class="fine">Year built from MassGIS assessor records.</p>';
-    if (m === 'height') html = rampRow(HEIGHT_RAMP, ' m');
-    if (m !== 'real') html += `<div style="margin-top:8px;border-top:1px solid var(--rule);padding-top:8px">${STREET_LEGEND.map(([l, c]) => `<div class="legend-row"><i style="background:${c}"></i>${l}</div>`).join('')}<div class="legend-row"><i style="background:${GREEN}"></i>MBTA Green Line C / D</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.park}"></i>Park / open space</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.water}"></i>Water</div></div>`;
+    if (m === 'age') html = rampRow(AGE_RAMP, '') + '<div class="legend-row"><i style="background:#d9d6cf"></i>No year on record</div><p class="fine">Year built from New Jersey tax records. One year covers a whole tax lot.</p>';
+    if (m === 'height') html = rampRow(HEIGHT_RAMP, ' m') + '<p class="fine">Square-root scale, so low blocks and tall towers both read.</p>';
+    html += `<div style="margin-top:8px;border-top:1px solid var(--rule);padding-top:8px">${STREET_LEGEND.map(([l, c]) => `<div class="legend-row"><i style="background:${c}"></i>${l}</div>`).join('')}${world.meta.counts.stops ? `<div class="legend-row"><i style="background:${RAIL_COLOUR}"></i>Rail</div>` : ''}<div class="legend-row"><i style="background:${LANDCOVER_COLORS.park}"></i>Park / open space</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.pier}"></i>Pier</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.water}"></i>Water</div></div>`;
     $('#legend').innerHTML = html;
   }
   function applyLook() {
-    const real = buildings?.realistic ?? (colour === 'real');
+    const real = !!buildings?.realistic;
     atmosphere.setRealistic(real);
     terrain?.setGround(real);
     streets?.setRealistic(real);
@@ -285,7 +260,7 @@ async function main() {
   let season: Season | null = 'equinox';
   let month = 3, day = 20; // 1-12, day of month
   let dow = 2; // 0 = Monday
-  const defaultMinutes = 16 * 60 + 30;
+  const defaultMinutes = 10 * 60 + 30; // morning light on the waterfront
   let minutes = defaultMinutes;
   const sunDir = new THREE.Vector3(0, 1, 0);
   const monthSel = $<HTMLSelectElement>('#month'), dowSel = $<HTMLSelectElement>('#dow');
@@ -357,6 +332,8 @@ async function main() {
   $<HTMLInputElement>('#traffic-on').addEventListener('change', (e) => { if (!traffic) return; traffic.enabled = (e.target as HTMLInputElement).checked; if (!traffic.enabled) traffic.clear(); updateTrafficReadout(); });
 
   // ------------------------------------------------------------ modes
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.hidden = !CONFIG.modes.includes(b.dataset.mode as Mode)));
+  document.body.classList.toggle('no-travel', !CONFIG.modes.some((m) => m !== 'atlas' && m !== 'xray'));
   let mode: Mode = 'atlas';
   let preXray: { colour: ColourMode; parcels: boolean } | null = null;
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
@@ -414,6 +391,7 @@ async function main() {
   let pendingStart: Start | undefined;
   let pendingMode = hash.get('mode') as Mode | null;
   function setMode(m: Mode, start?: Start) {
+    if (!CONFIG.modes.includes(m)) return;
     if (m === 'xray') void ensureParcels();
     if (!buildings && m !== 'atlas') {
       pendingStart = start;
@@ -423,24 +401,9 @@ async function main() {
     }
     pendingMode = null;
     if (m === mode) return;
-    journeys.cancel();
     const prev = mode;
     ($('#search-results') as HTMLElement).hidden = true; // never leave a search dropdown over the view
-    const corner = !start && !isStreet(prev) && isStreet(m);
-    let [fx, fy, fh] = start ?? streetFocus();
-    // A change of vehicle at the pedestrian starting point needs a lane,
-    // even if the sidewalk falls inside the estimated roadway envelope.
-    const approach = !start && (m === 'bike' || m === 'drive') &&
-      (corner || (prev === 'walk' && Math.hypot(fx-1554.6,fy-1970.5)<8) ||
-       (prev === 'bike' && m === 'drive' && Math.hypot(fx-CORNER_APPROACH.x,fy-CORNER_APPROACH.y)<12));
-    if (corner || approach) {
-      const { x, y, heading } = COOLIDGE_START;
-      [fx, fy, fh] = [x, y, heading];
-      // On foot: the mapped walk on the Pierce corner, looking along Beacon past the shop windows.
-      if (m === 'walk') [fx, fy, fh] = [1554.6, 1970.5, 276];
-      // Bike and car: northbound Harvard Street, just short of the Beacon Street crossing.
-      if (m === 'bike' || m === 'drive') [fx, fy, fh] = [CORNER_APPROACH.x, CORNER_APPROACH.y, CORNER_APPROACH.heading];
-    }
+    const [fx, fy, fh] = start ?? streetFocus();
     // bike and car need a street: refuse rather than start off the network
     if ((m === 'bike' || m === 'drive') && !(isRide(prev) && ride.enabled) && !ride.canStart(m, fx, fy)) {
       toast(`No ${m === 'drive' ? 'street' : 'street or path'} within 250 m of the view centre: move closer to a street to ${m === 'drive' ? 'drive' : 'ride'}.`);
@@ -472,9 +435,8 @@ async function main() {
       controls.enabled = false;
       camera.near = 0.3;
       camera.updateProjectionMatrix();
-      if (m === 'walk') { walk.enabled = true; walk.start(fx, fy, fh); if (corner) walk.pitch = .045; }
-      else if (approach && (traffic.clearAround(fx, fy, 45), ride.startOnStreet(m as 'bike' | 'drive', 'Harvard Street', fx, fy, fh))) { /* clear lane on the approach */ }
-      else if (!ride.start(m as RideKind, fx, fy, fh, corner && m === 'jet', isStreet(prev))) { toast(ride.lastError); mode = 'atlas'; controls.enabled = true; camera.near = 0.5; camera.updateProjectionMatrix(); }
+      if (m === 'walk') { walk.enabled = true; walk.start(fx, fy, fh); }
+      else if (!ride.start(m as RideKind, fx, fy, fh, false, isStreet(prev))) { toast(ride.lastError); mode = 'atlas'; controls.enabled = true; camera.near = 0.5; camera.updateProjectionMatrix(); }
     } else if (isStreet(prev)) {
       controls.enabled = true;
       camera.near = 0.5;
@@ -493,7 +455,7 @@ async function main() {
   document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
     if (mode === 'atlas' && b.dataset.mode === 'atlas') {
       anim = null;
-      jumpTo(COOLIDGE_START.x, COOLIDGE_START.y, 1500, 210, 45);
+      goHome();
     }
     setMode(b.dataset.mode as Mode);
   }));
@@ -507,14 +469,12 @@ async function main() {
   const idIndex = new Map<string, Selection>();
   let pendingSearch: string | null = null;
   let current: Selection | null = null;
-  let currentSign: string | null = null;
   let hashReady = false; // do not rewrite the hash until the initial deep link has been applied
-  /** Deep link: #select / sign / mode / weather / view / time / month / day / dow / look / quality / layers. */
+  /** Deep link: #select / mode / weather / view / time / month / day / dow / look / quality. */
   function updateHash() {
     if (!hashReady) return;
     const h = new URLSearchParams();
     if (current) h.set('select', current.f.id);
-    if (currentSign) h.set('sign', currentSign);
     if (mode !== 'atlas') h.set('mode', mode);
     if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
     if (mode === 'atlas' || mode === 'xray') {
@@ -526,10 +486,8 @@ async function main() {
     if (season) { if (season !== 'equinox') h.set('season', season); }
     else { h.set('month', String(month)); h.set('day', String(day)); }
     if (dow !== 2) h.set('dow', String(dow));
-    if (colour !== 'real') h.set('look', colour === 'use' ? 'map' : colour);
+    if (colour !== 'plain') h.set('look', colour);
     if (atmosphere.quality !== defaultQuality) h.set('quality', atmosphere.quality);
-    const extra = (['planning', 'permits'] as LayerKey[]).filter((k) => layerState[k]);
-    if (extra.length) h.set('layers', extra.join(','));
     const str = h.toString();
     history.replaceState(null, '', str ? `#${str}` : location.pathname + location.search);
   }
@@ -545,7 +503,6 @@ async function main() {
   function select(sel: Selection | null, fly = false) {
     pendingSearch = null;
     current = sel;
-    currentSign = null;
     buildings?.select(sel?.kind === 'building' ? sel.index : -1);
     trees?.select(sel?.kind === 'tree' ? sel.index : -1);
     if (selLine) { scene.remove(selLine); selLine.geometry.dispose(); selLine = null; }
@@ -581,7 +538,7 @@ async function main() {
       flyTo(cx, cy, dist, undefined, 42);
     }
   }
-  $('#inspector-close').addEventListener('click', () => { if (!closeSign()) select(null); });
+  $('#inspector-close').addEventListener('click', () => { select(null); });
   $('#inspector-body').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const goto = t.closest<HTMLElement>('[data-goto]');
@@ -604,32 +561,6 @@ async function main() {
     const c = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
     if (c) { e.preventDefault(); navigator.clipboard?.writeText(c.dataset.copy!).then(() => (c.textContent = 'copied'), () => (c.textContent = 'select it to copy')); }
   });
-
-  // ------------------------------------------------------------ construction signs
-  let signReturnFocus: HTMLElement | null = null;
-  function openSign(site: ConstructionSite, from?: HTMLElement | null, fly = false) {
-    if (!world.construction) return;
-    select(null);
-    currentSign = site.id;
-    signReturnFocus = from ?? null;
-    $('#inspector-body').innerHTML = constructionCard(site, world.construction);
-    const insp = $('#inspector');
-    addNoteAction();
-    insp.hidden = false;
-    insp.scrollTop = 0;
-    selMarker.position.set(site.x, ground(site.x, site.y) + 0.8, -site.y);
-    selMarker.visible = true;
-    if (fly) flyTo(site.x, site.y, site.tier === 'permit' ? 260 : 420, undefined, 38);
-    ($('#inspector-close') as HTMLElement).focus({ preventScroll: true });
-    updateHash();
-  }
-  function closeSign() {
-    if (!currentSign) return false;
-    select(null);
-    signReturnFocus?.focus({ preventScroll: true });
-    signReturnFocus = null;
-    return true;
-  }
 
   // picking
   const raycaster = new THREE.Raycaster();
@@ -695,12 +626,7 @@ async function main() {
     if (layerState.streets) targets.push(streets.streets);
     if (layerState.bike) targets.push(streets.bike);
     if (layerState.streets && infill) targets.push(infill.mesh);
-    if (layerState.parking && parking) targets.push(...parking.pickables);
-    targets.push(...construction.pickables);
     const hits = raycaster.intersectObjects(targets, false);
-    // a sign hovering in front of everything else wins
-    const signHit = hits.find((h) => h.object.userData.layer === 'construction');
-    if (!locate && signHit) { const sg = construction?.byId(signHit.object.userData.id); if (sg) return openSign(sg.site, sg.btn); }
     const g = pickGround(raycaster.ray, ground);
     const groundDist = g ? g.distanceTo(raycaster.ray.origin) : Infinity;
     const hit = hits.find((h) => h.distance <= groundDist + 3);
@@ -708,13 +634,6 @@ async function main() {
       if(locate)locate(hit?.point ?? g,sel??undefined);
       else select(sel);
     };
-    if (parking && layerState.parking) {
-      let i: number | undefined;
-      if (hit?.object === parking.markings) i = hit.object.userData.faceOwner[hit.faceIndex!];
-      else if (hit?.object.userData.owners) i = hit.object.userData.owners[hit.instanceId!];
-      else if (g && (!hit || hit.object === streets.streets)) i = parking.at(g.x, -g.z);
-      if (i != null) return choose({kind:'parking', index:i, f:world.parking[i]});
-    }
     // parcels win over streets/terrain when the parcel layer is on
     const preferParcel = layerState.parcels && (!hit || hit.object === streets.streets || hit.object === streets.bike);
     if (preferParcel && g) {
@@ -724,7 +643,7 @@ async function main() {
     if (!hit) return choose(null);
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
-    if (o === trees?.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
+    if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
     if (o.userData.layer === 'station') { const i = o.userData.index; return choose({ kind: 'station', index: i, f: world.transit.stations[i] }); }
     if (o.userData.layer === 'busstop' && hit.instanceId != null) return choose({ kind: 'busstop', index: hit.instanceId, f: world.transit.busStops[hit.instanceId] });
     if ((o === infill?.mesh || o === streets.streets || o === streets.bike) && hit.faceIndex != null) {
@@ -743,8 +662,6 @@ async function main() {
       item=current;
       const [x,y]=selectionCentre(item);
       point.set(x,ground(x,y),-y);
-    }else if(selected && currentSign){
-      point.copy(selMarker.position);target=currentSign;place='Construction · '+currentSign;
     }else{
       pick(innerWidth/2,innerHeight/2,(p,sel)=>{
         if(p && p.distanceTo(camera.position)<800){
@@ -763,11 +680,8 @@ async function main() {
   }
   const notes=fieldNotes(()=>locateNote(),()=>{
     pick(innerWidth/2,innerHeight/2);
-    if(!current&&!currentSign)toast('Aim at a building, street or tree, or tap it directly.');
-  },()=>isStreet(mode)&&!!$('#modal').hidden,id=>buildingPreview(renderer,buildings,storefronts,id));
-  const journeys=explore(scene,camera,ground,world.tour,walkAt,()=>[dow,minutes],m=>{
-    minutes=m;$<HTMLInputElement>('#time').value=String(m);updateSun();
-  },toast);
+    if(!current)toast('Aim at a building, street or tree, or tap it directly.');
+  },()=>isStreet(mode)&&!!$('#modal').hidden);
   function addNoteAction(){
     const b=document.createElement('button');
     b.className='note-selected';b.textContent='＋ Leave a note or photo';
@@ -806,27 +720,20 @@ async function main() {
   $('#about-link').addEventListener('click', async (e) => {
     e.preventDefault();
     if (!catalog) catalog = await fetch(`${import.meta.env.BASE_URL}data/catalog.json`).then((r) => r.json()).catch(() => null);
-    const photos: {source_url:string;source_title:string;author:string;date:string;license_url:string;license:string;modifications:string}[] =
-      await fetch(import.meta.env.BASE_URL + 'textures/photos/ATTRIBUTION.json').then(r=>r.json()).catch(()=>[]);
     const c = world.meta.counts;
     $('#modal-body').innerHTML = `<div class="about">
-      <h2>About Open Brookline</h2>
-      <p>Town of Brookline Parking GIS supplies curb and off-street inventories, meters and public lots. © OpenStreetMap contributors supply additional parking tags. Parked vehicles, occupancy and curb markings are illustrative. Check posted signs for current restrictions. Gaps in mapped sidewalks are filled with estimated concrete walks.</p>
-      <h3>Reading the street layers</h3>
-      <p>Parking · teal meters, violet permits, gold time limits, red restrictions, green public lots. Click a marking or car for details. Cars, inferred sidewalks, people, parked bikes and extra lamps are illustrative. Business names and furniture locations from © OpenStreetMap contributors. Sign designs and wall placements are illustrative.</p>
-      <p>An open, contributable 3D model of the Town of Brookline, Massachusetts, built entirely from public records. Every feature carries its source. <b>Measured</b> means a value from a public dataset (Town GIS, MassGIS, MBTA, OSM, USGS). <b>Estimated</b> means we derived it (for example, height from storey count). <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Some details are <b>estimated or illustrative</b>: facade materials and colours, roof forms, tree crown shapes, the weather, and the simulated traffic (MassDOT volumes with estimated time profiles). Construction signs come from dated public records (checked ${esc(world.construction?.snapshot ?? 'n/a')}).</p>
-      <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height) · ${c.parcels.toLocaleString()} parcels · ${(c.treesTownInventory + c.treesOsmOnly).toLocaleString()} trees · ${c.namedStreets} named streets · ${c.greenLineStopsInTown} Green Line stops · ${c.busStopsInTown} bus stops in town. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
-      <p>Illustrative riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
-      <h3>Harvard Street · Wikimedia Commons</h3>
-      <p>Storefront lettering uses OpenStreetMap names. Wall assignments, bays and finishes are illustrative. We crop and adjust perspective in the viewer. The adapted Pierce imagery remains CC BY-SA 3.0.</p>
-      ${photos.map(p => `<p><a href="${esc(p.source_url)}" target="_blank" rel="noopener">${esc(p.source_title)}</a> · ${esc(p.author)} (${esc(p.date)}) · <a href="${esc(p.license_url)}" target="_blank" rel="noopener">${esc(p.license)}</a><br>${esc(p.modifications)}</p>`).join('')}
+      <h2>About ${esc(world.meta.name)}</h2>
+      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather is a simulation.</p>
+      <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height, ${c.buildingsForReview} flagged for review) · ${c.parcels.toLocaleString()} tax lots · ${c.namedStreets} named streets. Lidar flown ${esc(world.meta.snapshots.lidar)}. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
+      <h3>Credits</h3>
+      <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
       <h3>Layers & sources</h3>
       <table><tr><th>Layer</th><th>Source</th><th>Snapshot</th><th>Count</th><th>Licence</th></tr>
       ${(catalog?.layers || []).map((l) => `<tr><td>${esc(l.title)}<br><small class="fine">${esc(l.provenance)}</small></td><td>${esc(l.source)}</td><td>${esc(l.snapshot)}</td><td>${l.featureCount.toLocaleString()}</td><td><small>${esc(l.license)}</small></td></tr>`).join('')}
       </table>
       <h3>Known gaps</h3>
       <ul>${(catalog?.layers || []).filter((l) => l.gaps).map((l) => `<li><b>${esc(l.title)}:</b> ${esc(l.gaps)}</li>`).join('')}</ul>
-      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL); Town of Brookline GIS; MassGIS (Commonwealth of Massachusetts); MBTA; USGS 3DEP via AWS Terrain Tiles.</p>
+      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL). Tax lots: New Jersey Office of GIS. Lidar and terrain: U.S. Geological Survey 3DEP.</p>
     </div>`;
     modal.hidden = false;
   });
@@ -859,7 +766,7 @@ async function main() {
     active = 0;
     results.innerHTML = shown.length
       ? shown.map((e, i) => `<li role="option" data-i="${i}" aria-selected="${i === 0}"><span class="kind">${esc(e[1])}</span><span class="label">${esc(e[0])}</span>${e[5] ? `<span class="extra">${esc(e[5])}</span>` : ''}</li>`).join('')
-      : '<li class="empty">No match in Brookline’s public records. Try a street name.</li>';
+      : '<li class="empty">No match in this area. Try a street name.</li>';
     results.hidden = false;
   }
   function choose(e: SearchEntry) {
@@ -868,11 +775,6 @@ async function main() {
     input.blur();
     const sel = e[4] ? idIndex.get(e[4]) : undefined;
     pendingSearch = !buildings && e[4]?.startsWith('bldg-') ? e[4] : null;
-    if (sel?.kind === 'parking') {
-      setLayer('parking', true);
-      select(sel, true);
-      return;
-    }
     if (sel && (e[1] === 'building' || e[1] === 'address' || e[1] === 'transit' || e[1] === 'landmark' || e[1] === 'place')) { select(sel, true); return; }
     const dist = e[1] === 'neighborhood' ? 900 : e[1] === 'street' ? 420 : 220;
     if (sel && e[1] === 'street') select(sel);
@@ -903,8 +805,8 @@ async function main() {
     select(null);
     flyTo(t.x, t.y, t.dist, t.heading, t.pitch, 1800);
     $('#inspector-body').innerHTML = `<div class="insp-kind">Tour · ${i + 1} of ${world.tour.length}</div><h2 class="insp-title">${esc(t.title)}</h2><p>${esc(t.blurb)}</p>
-      <p class="src-note">Camera framing is an editorial choice. The stop is anchored to <span class="id-chip">${esc(t.anchoredTo)}</span>. Click any building, tree, street or stop to inspect its public record.</p>
-      <div class="actions"><button class="btn ghost" data-tour-nav="-1">← Previous</button><button class="btn" data-tour-nav="1">Next stop →</button><button class="btn ghost" data-tour-walk="${i}">Walk here</button></div>`;
+      <p class="src-note">Camera framing is an editorial choice. The stop is anchored to <span class="id-chip">${esc(t.anchoredTo)}</span>. Click any building or street to inspect its record.</p>
+      <div class="actions"><button class="btn ghost" data-tour-nav="-1">← Previous</button><button class="btn" data-tour-nav="1">Next stop →</button>${CONFIG.modes.includes('walk') ? `<button class="btn ghost" data-tour-walk="${i}">Walk here</button>` : ''}</div>`;
     $('#inspector').hidden = false;
   }
   $('#tour-list').addEventListener('click', (e) => { const li = (e.target as HTMLElement).closest<HTMLElement>('[data-tour]'); if (li) tourStop(+li.dataset.tour!); });
@@ -919,7 +821,7 @@ async function main() {
   // ------------------------------------------------------------ keyboard
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
-    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if (closeSign()) { /* returned focus to the sign */ } else if(current) select(null); else if (isStreet(mode)) setMode('atlas'); else select(null); }
+    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if(current) select(null); else if (isStreet(mode)) setMode('atlas'); else select(null); }
     const KEYS: Record<string, Mode> = { '1': 'atlas', '2': 'walk', '3': 'xray', '4': 'bike', '5': 'drive', '6': 'jet' };
     if (KEYS[e.key]) setMode(KEYS[e.key]);
     if (e.key === '?' && isStreet(mode)) { toggleHelp(); return; }
@@ -975,7 +877,6 @@ async function main() {
       if (t >= 1) anim = null;
     }
     if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) { /* Hold the viewpoint while reading or typing. */ }
-    else if(journeys.tick(dt,mode,walk,atmosphere.weather==='rain')){ /* On board or selecting a trip. */ }
     else if (mode === 'walk') walk.update(dt);
     else if (isRide(mode)) ride.update(dt);
     else {
@@ -1020,7 +921,6 @@ async function main() {
 
     const gCam = ground(camera.position.x, -camera.position.z);
     const tfx = isStreet(mode) ? camera.position.x : controls.target.x, tfy = isStreet(mode) ? -camera.position.z : -controls.target.z;
-    if(objects&&layerState.objects&&layerState.streets&&camera.position.y-gCam<110)streamObjects?.(camera.position.x,-camera.position.z);
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     objects?.tick(dt);
     if (traffic) {
@@ -1028,32 +928,15 @@ async function main() {
       traffic.update(dt, tfx, tfy, layerState.streets && (isStreet(mode) || dist < 2600));
     }
     atmosphere.update(dt, gCam, !!terrain);
-    const real = buildings?.realistic ?? (colour === 'real');
+    const real = !!buildings?.realistic;
     // close realistic views show the track itself; the green route band is for the wider map
     // oversized map symbols and curb-zone tints give way too (zones stay clickable).
     const close = real && (isStreet(mode) || mode === 'atlas' && dist < 320);
     transit?.userData.streetView(close);
     if (stops) stops.markers.visible = !close;
-    if (parking) parking.markings.visible = !close;
-    if (fleet) {
-      fleet.visible=real&&traffic.enabled&&layerState.streets;
-      const service=journeys.service();
-      if(service&&fleet.visible)fleet.userData.schedule(service,dow,minutes,dt,journeys.riding()?camera.position:null,journeys.seconds());
-    }
     trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet');
-    buildings?.updateLod(camera.position);
     camera.updateMatrixWorld();
-    construction?.update(camera, window.innerWidth, window.innerHeight, true, isStreet(mode) || dist < 100);
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
-    if (storefronts?.visible) {
-      for (const item of storefronts.children) {
-        const pilot = !!item.userData.nodes;
-        item.visible = (pilot ? real : layerState.landmarks) && item.position.distanceToSquared(camera.position) < (pilot ? 270 : 120) ** 2;
-      }
-    }
-    probe(!journeys.riding() && !!storefronts?.visible && real && (isStreet(mode) || dist < 80) && atmosphere.quality!=='low' &&
-      Math.hypot(camera.position.x-1570,camera.position.z+1970)<175 && camera.position.y-gCam<22,
-      [atmosphere.weather,month,Math.floor(minutes/15)].join('/'));
     atmosphere.render();
     touch.draw(now);
     if (isRide(mode) && ride.hud && now - hudAt > 100) { hudAt = now; renderHud(); }
@@ -1081,7 +964,7 @@ async function main() {
   }
 
   // ------------------------------------------------------------ initial view (hash deep links)
-  jumpTo(COOLIDGE_START.x, COOLIDGE_START.y, 1500, 210, 45);
+  goHome();
   if (hash.get('view')) {
     const [x, y, d, h, p] = hash.get('view')!.split(',').map(Number);
     jumpTo(x, y, d, h, p);
@@ -1096,9 +979,8 @@ async function main() {
   ($('#time') as HTMLInputElement).value = String(minutes);
   updateSun();
   const look = hash.get('look');
-  setColour(look === 'map' || look === 'use' ? 'use' : look && ['provenance', 'age', 'height'].includes(look) ? (look as ColourMode) : 'real');
+  setColour(look && ['use', 'provenance', 'age', 'height'].includes(look) ? (look as ColourMode) : 'plain');
   setQuality(quality);
-  for (const k of (hash.get('layers') || '').split(',')) if (k === 'planning' || k === 'permits') layerState[k] = true;
   applyLayers();
   requestAnimationFrame(tick);
   await nextFrame();
@@ -1122,13 +1004,7 @@ async function main() {
     world,
     jumpTo,
     flyTo,
-    setMode: (m: Mode) => {
-      const focus = streetFocus();
-      // A general mode switch near the junction uses the pedestrian entry.
-      // walkAt remains the exact-coordinate entry point.
-      const cornerWalk = m === 'walk' && !isStreet(mode) && Math.hypot(focus[0]-COOLIDGE_START.x,focus[1]-COOLIDGE_START.y)<30;
-      setMode(m, cornerWalk ? undefined : focus);
-    },
+    setMode: (m: Mode) => setMode(m),
     setColour,
     tourStop,
     walkAt,
@@ -1144,9 +1020,6 @@ async function main() {
       controls.update();
     },
     sunState: () => ({ season, month, day, minutes, elevation: Math.asin(sunDir.y) * 180 / Math.PI }),
-    get construction() { return construction; },
-    openSign: (id: string, fly = true) => { const sg = construction?.byId(id); if (sg) openSign(sg.site, sg.btn, fly); return !!sg; },
-    closeSign,
     toast,
     setWeather,
     setQuality,
@@ -1201,13 +1074,12 @@ async function main() {
       terrainSketch.removeFromParent();
       terrainSketch.geometry.dispose();
       terrainSketch.material.dispose();
-      terrain.loadOrtho();
+      if (world.meta.counts.groundImagery) terrain.loadOrtho();
     }
     applyLook();
     await nextFrame();
     advance(23);
     if (!roadNet) { roadNet = new RoadNet(world.roads); await fitWidths(roadNet); }
-    spaces ??= parkingSpaces(world.parking, roadNet);
     await nextFrame();
     if (roadSketch) {
       streets = await buildStreets(world.roads, ground, roadNet, world.transit.rails);
@@ -1221,15 +1093,16 @@ async function main() {
     applyLook();
     await nextFrame();
     advance(27);
-    traffic ??= new TrafficSim(roadNet, world.roads, world.traffic, ground, scene);
-    traffic.cap = QUALITY[atmosphere.quality].traffic;
-    traffic.enabled = $<HTMLInputElement>('#traffic-on').checked;
+    if (world.traffic && !traffic) {
+      traffic = new TrafficSim(roadNet, world.roads, world.traffic, ground, scene);
+      traffic.cap = QUALITY[atmosphere.quality].traffic;
+      traffic.enabled = $<HTMLInputElement>('#traffic-on').checked;
+    }
+    $('#traffic-panel').hidden = !traffic;
     updateSun();
     await nextFrame();
-    if (!transit) {
-      transit = buildTransitLines(world, ground, streets.roadTop);
-      fleet = transitVehicles(world.transit, ground);
-      transit.add(fleet);
+    if (!transit && world.transit.rails.length) {
+      transit = buildTransitLines(world, ground);
       scene.add(transit);
     }
     applyLayers();
@@ -1244,15 +1117,11 @@ async function main() {
     searchIdx = world.search.map(e => ({ e, n: norm(e[0]) }));
     input.disabled = false;
     await nextFrame();
-    if (!construction) {
-      construction = new ConstructionLayer(world.construction, ground, $('#cons-overlay'));
-      construction.onOpen = (site, btn) => openSign(site, btn);
-      scene.add(construction.group);
-    }
     renderLayers();
     applyLayers();
   }
 
+  let streetSurface = ground;
   async function refineBuildings() {
     footprints ??= new Footprints(world.buildings);
     if (!infill) {
@@ -1260,25 +1129,9 @@ async function main() {
       scene.add(infill.mesh);
       applyLook();
     }
-    if (!parking) {
-      parking = buildParking(world.parking, roadNet, footprints, ground, spaces, streets.roadTop);
-      scene.add(parking.group);
-      world.parking.forEach((f, index) => {
-        const sel = { kind: 'parking' as const, index, f };
-        idIndex.set(f.id, sel);
-        const [x, y] = selectionCentre(sel);
-        const label = f.dataset === 'meters' ? 'Parking meter ' + f.location :
-          f.kind === 'public_lot' ? 'Public parking lot' :
-          f.kind === 'osm_lane' ? 'Unmarked parking' : f.regulations || 'No parking';
-        const extra = f.description || String(f.location ?? '');
-        const e: SearchEntry = [label, 'parking', x, y, f.id, extra];
-        searchIdx.push({ e, n: norm(label + ' ' + extra) });
-      });
-      applyLayers();
-    }
     await nextFrame();
     advance(56);
-    buildings ??= await BuildingLayer.create(world.buildings, { footprints, streetDir: (x, y, r) => roadNet.streetDir(x, y, r) });
+    buildings ??= await BuildingLayer.create(world.buildings, footprints);
     buildings.recolour(colour);
     if (massing) {
       massing.removeFromParent();
@@ -1288,31 +1141,17 @@ async function main() {
       massing = null;
       scene.add(buildings.group);
     }
-    if (!storefronts) {
-      storefronts = buildStorefronts(world, buildings, footprints);
-      scene.add(storefronts);
-    }
-    construction.alignRoofs((x, y) => footprints.topAt(x, y));
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
-    const surface = riderSurface([streets.streets, streets.bike, infill.mesh, transit.getObjectByName('rails') as THREE.Mesh], ground);
+    const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh] : [])], ground);
     walk ??= new WalkControls(camera, canvas, surface, world.buildings);
     ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface);
     ride.getGrip = () => atmosphere.grip();
-    traffic.surface = surface;
-    // Corner starts: bare asphalt or lane paint, off the crossings, and clear of poles and street furniture.
-    let known: unknown, fixtures: { x: number; y: number }[] = [];
-    const poles = () => {
-      if (known !== world.objects) {
-        known = world.objects;
-        fixtures = world.objects.filter(o => o.kind !== 'person' && Math.hypot(o.x - COOLIDGE_START.x, o.y - COOLIDGE_START.y) < 120)
-          .map(o => o.kind === 'signal' ? { x: o.x - o.reach! * Math.cos(o.angle), y: o.y - o.reach! * Math.sin(o.angle) } : o);
-      }
-      return fixtures;
-    };
+    streetSurface = surface;
+    if (traffic) traffic.surface = surface;
+    // Bare asphalt or lane paint, off the crossings.
     ride.openRoad = (x, y) => surface(x, y) - streets.roadTop(x, y) < .05 &&
-      !roadNet.nearest(x, y, 12, s => world.roads[s.ri].kind === 'crossing', (s, _, d) => d < s.halfW + .3) &&
-      !poles().some(o => Math.hypot(o.x - x, o.y - y) < 1);
-    ride.obstacleAt = (x, y, r) => (traffic.enabled && traffic.near(x, y, r)) || (layerState.parking && parking.blocks(x,y,r));
+      !roadNet.nearest(x, y, 12, s => world.roads[s.ri].kind === 'crossing', (s, _, d) => d < s.halfW + .3);
+    ride.obstacleAt = (x, y, r) => !!traffic?.enabled && traffic.near(x, y, r);
     ride.onKindChange = (k) => { if (mode !== k && isRide(mode)) { mode = k; syncModeUi(); } };
 
     applyLayers();
@@ -1320,7 +1159,8 @@ async function main() {
     if (selected?.startsWith('parcel-')) void ensureParcels().then(() => api.select(selected!));
     else if (selected) api.select(selected);
     if (pendingMode && ['walk', 'bike', 'drive', 'jet', 'xray'].includes(pendingMode)) setMode(pendingMode, pendingStart);
-    if (hash.has('sign')) api.openSign(hash.get('sign')!, !hash.has('view'));
+    hashReady = true;
+    updateHash();
     await nextFrame();
   }
 
@@ -1334,17 +1174,14 @@ async function main() {
     applyLook();
     applyLayers();
     if (selected?.startsWith('tree-')) api.select(selected);
-    hashReady = true;
-    updateHash();
   }
 
   async function refineObjects() {
-    if (!streamObjects) world.objects=cornerLocals(world.roads,world.objects);
     const heights = objectGround(world, [streets.streets, streets.bike]);
     await nextFrame();
-    objects ??= new StreetObjects(world.objects, heights, traffic.surface ?? ground, world.roads);
+    objects ??= new StreetObjects(world.objects, heights, streetSurface, world.roads);
     objects.setPeopleCap(PEOPLE_CAP[atmosphere.quality]);
-    stops ??= buildStops(world, heights, roadNet, traffic.surface ?? ground);
+    stops ??= buildStops(world, heights, roadNet, streetSurface);
     scene.add(objects.group, stops.group);
     applyLayers();
     await nextFrame();
@@ -1352,11 +1189,12 @@ async function main() {
 
   // Reserve the last part of each interval for geometry and scene setup.
   const stages = [
-    { id: 'streets', title: 'Loading roads & terrain', start: 0, downloaded: 20, end: 30, build: refineStreets },
-    { id: 'buildings', title: 'Refining facades & roofs', start: 30, downloaded: 54, end: 65, build: refineBuildings },
-    { id: 'trees', title: 'Loading street trees', start: 65, downloaded: 80, end: 85, build: refineTrees },
-    { id: 'objects', title: 'Placing street objects', start: 85, downloaded: 95, end: 100, build: refineObjects },
+    { id: 'streets', name: 'Streets', title: 'Loading streets & terrain', start: 0, downloaded: 20, end: 30, build: refineStreets },
+    { id: 'buildings', name: 'Buildings', title: 'Raising buildings', start: 30, downloaded: 54, end: 65, build: refineBuildings },
+    ...(world.meta.counts.trees ? [{ id: 'trees' as const, name: 'Trees', title: 'Loading trees', start: 65, downloaded: 80, end: 85, build: refineTrees }] : []),
+    ...(world.meta.counts.objects ? [{ id: 'objects' as const, name: 'Details', title: 'Placing street objects', start: 85, downloaded: 95, end: 99, build: refineObjects }] : []),
   ] as const;
+  $('#milestones').innerHTML = stages.map((s) => `<li>${s.name}</li>`).join('');
   const milestones = Array.from(status.querySelectorAll('li'));
   const title = $('#refine-title');
   const actions = $('#refine-actions');
@@ -1389,14 +1227,7 @@ async function main() {
         if (!downloaded) {
           const progress = (f: number) => advance(step.start + f * (step.downloaded - step.start));
           if (step.id === 'streets') await loadStreets(world, progress);
-          else if(step.id==='objects'){
-            try{
-              streamObjects=await objectTiles(items=>{
-                world.objects=cornerLocals(world.roads,items);
-                objects.replace(world.objects,objectGround(world,[streets.streets,streets.bike]));
-              });
-            }catch{await loadFeatures(world,'objects',progress)}
-          }else await loadFeatures(world, step.id, progress);
+          else await loadFeatures(world, step.id, progress);
           downloaded = true;
           await nextFrame();
         }
@@ -1412,10 +1243,11 @@ async function main() {
       downloaded = false;
       completedStages.add(stage);
       advance(step.end);
-      if (stage !== 'objects') api.stage = stage;
+      api.stage = stage;
     }
     stage = 'full';
-    showStage('Full town ready ·');
+    advance(100);
+    showStage('Ready ·');
     await new Promise(resolve => setTimeout(resolve, 1400));
     status.hidden = true;
     api.stage = 'full';
@@ -1435,5 +1267,5 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   const t = document.getElementById('loading-text');
-  if (t) t.textContent = `Could not load Open Brookline: ${err.message}. Run "npm run bake" to generate public/data.`;
+  if (t) t.textContent = `Could not load the model: ${err.message}. Run "npm run bake" to generate public/data.`;
 });

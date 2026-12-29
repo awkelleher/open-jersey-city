@@ -1,4 +1,4 @@
-// Shared, cache-first HTTP helpers for the Open Brookline data pipeline.
+// Shared, cache-first HTTP helpers for the data pipeline.
 //
 // Every network response is written to data/raw/ so a bake can be re-run
 // offline and so snapshots are reproducible. Pass --refresh to any fetch
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const RAW = path.join(ROOT, 'data', 'raw');
-export const UA = 'open-brookline-data-pipeline/0.1 (+local open-source civic model)';
+export const UA = 'open-jersey-city-data-pipeline/0.1 (local open-source civic model)';
 const REFRESH = process.argv.includes('--refresh') || process.env.OB_REFRESH === '1';
 
 fs.mkdirSync(RAW, { recursive: true });
@@ -83,14 +83,18 @@ export async function cachedBinary(cacheName, url) {
  * record is retrieved exactly once; validates the total against
  * returnCountOnly.
  */
-export async function arcgisLayer(cacheName, layerUrl, { where = '1=1', outFields = '*', pageSize = 1000, geometry = true } = {}) {
+export async function arcgisLayer(cacheName, layerUrl, { where = '1=1', outFields = '*', pageSize = 1000, geometry = true, bbox } = {}) {
   const p = rawPath(cacheName);
   if (!REFRESH && fs.existsSync(p)) {
     const fc = readJSON(p);
     console.log(`  cache  ${cacheName}: ${fc.features.length} features`);
     return fc;
   }
-  const q = (params) => `${layerUrl}/query?${new URLSearchParams({ f: 'json', ...params })}`;
+  const spatial = bbox ? {
+    geometry: [bbox.west, bbox.south, bbox.east, bbox.north].join(','), geometryType: 'esriGeometryEnvelope',
+    inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+  } : {};
+  const q = (params) => `${layerUrl}/query?${new URLSearchParams({ f: 'json', ...spatial, ...params })}`;
   const meta = JSON.parse((await httpGet(`${layerUrl}?f=json`)).toString());
   const oidField = (meta.fields || []).find((f) => f.type === 'esriFieldTypeOID')?.name || meta.objectIdField || 'OBJECTID';
   const countRes = JSON.parse((await httpGet(q({ where, returnCountOnly: 'true' }))).toString());
@@ -99,6 +103,7 @@ export async function arcgisLayer(cacheName, layerUrl, { where = '1=1', outField
   let offset = 0;
   while (offset < total) {
     const url = `${layerUrl}/query?${new URLSearchParams({
+      ...spatial,
       f: geometry ? 'geojson' : 'json',
       where,
       outFields,
@@ -125,7 +130,7 @@ export async function arcgisLayer(cacheName, layerUrl, { where = '1=1', outField
   }
   const fc = {
     type: 'FeatureCollection',
-    _source: { url: layerUrl, where, fetched: new Date().toISOString(), expectedCount: total, layerName: meta.name },
+    _source: { url: layerUrl, where, bbox, fetched: new Date().toISOString(), expectedCount: total, layerName: meta.name },
     features,
   };
   writeJSON(p, fc);

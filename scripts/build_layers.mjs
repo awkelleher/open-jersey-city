@@ -1,59 +1,71 @@
 #!/usr/bin/env node
-// Bake cached raw public data (data/raw/) into compact viewer layers
-// (public/data/), apply community corrections, and write layers/catalog.json.
+// Bake cached raw public data (data/raw/) and the committed lidar measurements
+// (data/derived/) into compact viewer layers (public/data/), apply community
+// corrections, and write layers/catalog.json.
 //
 //   node scripts/build_layers.mjs
 //
-// Coordinates in public/data are metres on a local tangent plane around
-// ORIGIN (see scripts/lib/geo.mjs): [x east, y north], rounded to 0.1 m.
+// The area and its sources come from config/area.json. Coordinates in
+// public/data are metres on a local tangent plane around its origin
+// (see scripts/lib/geo.mjs): [x east, y north], rounded to 0.1 m.
 
-import { streetObjects } from './lib/street_objects.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PNG } from 'pngjs';
 import { ROOT, RAW, readJSON, writeJSON } from './lib/fetchers.mjs';
+import { AREA } from './lib/area.mjs';
 import {
-  BBOX, ORIGIN, OSM_RELATION, project, unproject, ringArea, ringCentroid, pointInRing, pointInPolygon,
-  simplify, stitchRings, tileXToLon, tileYToLat, lonToTileX, latToTileY,
+  BBOX, ORIGIN, project, ringArea, ringCentroid, pointInRing, pointInPolygon,
+  simplify, stitchRings, clipLine, clipRing,
 } from './lib/geo.mjs';
-import { describeBuilding } from './lib/facades.mjs';
-import { matchTraffic, PROFILES, CLASS_DEFAULT, DERIV } from './lib/traffic.mjs';
 import { loadCorrections, applyCorrections } from './lib/corrections.mjs';
 
 const OUT = path.join(ROOT, 'public', 'data');
 fs.mkdirSync(OUT, { recursive: true });
 const raw = (f) => readJSON(path.join(RAW, f));
+const derived = (f) => readJSON(path.join(ROOT, 'data', 'derived', f));
 const r1 = (v) => Math.round(v * 10) / 10;
-const r2 = (v) => Math.round(v * 100) / 100;
 const clean = (s) => (typeof s === 'string' ? s.trim() : s) || undefined;
-const titleCase = (s) =>
-  s ? s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Of|And|The)\b/g, (m) => m.toLowerCase()).replace(/^./, (m) => m.toUpperCase()) : s;
-const FT = 0.3048;
-const SQFT = 0.09290304;
-const fetchedDate = (fc) => (fc._source?.fetched || new Date().toISOString()).slice(0, 10);
-const catalog = [];
+const fetchedDate = (doc) => doc._source.fetched.slice(0, 10);
+const median = (list) => { const s = [...list].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+const count = (list, key) => list.reduce((m, x) => { const k = key(x); m[k] = (m[k] || 0) + 1; return m; }, {});
+const mode = (list) => Object.entries(count(list, (x) => x)).sort((a, b) => b[1] - a[1])[0]?.[0];
 const counts = {};
+const OSM = { sourceUrl: 'https://www.openstreetmap.org/copyright', license: 'ODbL-1.0 © OpenStreetMap contributors' };
 
-function flat(ring) {
-  const out = [];
-  for (const [x, y] of ring) out.push(r1(x), r1(y));
-  return out;
-}
-function projRing(ring) {
-  return ring.map(([lon, lat]) => project(lon, lat));
-}
+const flat = (ring) => ring.flatMap(([x, y]) => [r1(x), r1(y)]);
+const projRing = (ring) => ring.map(([lon, lat]) => project(lon, lat));
 function stripClosing(ring) {
-  if (ring.length > 1) {
-    const a = ring[0], b = ring[ring.length - 1];
-    if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) return ring.slice(0, -1);
-  }
-  return ring;
+  const a = ring[0], b = ring[ring.length - 1];
+  return ring.length > 1 && Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9 ? ring.slice(0, -1) : ring;
 }
 /** GeoJSON Polygon/MultiPolygon -> array of polygons, each [outer, ...holes] in local metres, open rings. */
 function geomPolys(g) {
   if (!g) return [];
   const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
   return polys.map((p) => p.map((r) => stripClosing(projRing(r))).filter((r) => r.length >= 3)).filter((p) => p.length);
+}
+/** OSM way or multipolygon relation -> array of polygons in local metres. */
+function osmPolys(e) {
+  if (e.type === 'way') {
+    const g = e.geometry || [], z = g[g.length - 1];
+    if (!z || g[0].lat !== z.lat || g[0].lon !== z.lon) return []; // an open line, such as a finger pier
+    const r = stripClosing(g.map((p) => project(p.lon, p.lat)));
+    return r.length >= 3 ? [[r]] : [];
+  }
+  const rings = (role) => stitchRings(e.members.filter((m) => m.type === 'way' && m.geometry && (m.role || 'outer') === role)
+    .map((m) => m.geometry.map((p) => [p.lon, p.lat]))).map((r) => stripClosing(projRing(r))).filter((r) => r.length >= 3);
+  const inners = rings('inner');
+  return rings('outer').map((o) => [o, ...inners.filter((h) => pointInRing(h[0], o))]);
+}
+const polyArea = (poly) => Math.abs(ringArea(poly[0])) - poly.slice(1).reduce((s, h) => s + Math.abs(ringArea(h)), 0);
+/** Points spread over a polygon, for joins that a single centroid gets wrong on L-shaped or shared lots. */
+function samples(poly) {
+  const [a, b, c, d] = bboxOf(poly[0]), out = [];
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+    const p = [a + ((c - a) * (i + .5)) / 9, b + ((d - b) * (j + .5)) / 9];
+    if (pointInPolygon(p, poly)) out.push(p);
+  }
+  return out.length ? out : [ringCentroid(poly[0])];
 }
 
 // ---------------------------------------------------------------- spatial index
@@ -82,67 +94,22 @@ const bboxOf = (ring) => {
   for (const [x, y] of ring) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; }
   return [a, b, c, d];
 };
-
-// ---------------------------------------------------------------- town boundary
-console.log('Boundary');
-const bRel = raw('osm_boundary.json').elements[0];
-const outerSegs = bRel.members.filter((m) => m.type === 'way' && m.role === 'outer').map((m) => m.geometry.map((p) => [p.lon, p.lat]));
-const boundaryLL = stitchRings(outerSegs).sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)));
-const boundary = boundaryLL.map((r) => stripClosing(projRing(r)));
-const boundaryRing = boundary[0];
-const inTown = (x, y) => boundary.some((r) => pointInRing([x, y], r));
-const townAreaKm2 = boundary.reduce((s, r) => s + Math.abs(ringArea(r)), 0) / 1e6;
-writeJSON(path.join(OUT, 'boundary.json'), { source: `OSM relation ${OSM_RELATION}`, rings: boundary.map(flat) });
-console.log(`  rings ${boundary.length}, area ${townAreaKm2.toFixed(2)} km²`);
-catalog.push({
-  id: 'boundary', title: 'Town of Brookline boundary', file: 'public/data/boundary.json', group: 'Context',
-  source: 'OpenStreetMap', sourceUrl: `https://www.openstreetmap.org/relation/${OSM_RELATION}`, license: 'ODbL-1.0',
-  snapshot: fetchedDate(raw('osm_boundary.json')._source ? { _source: raw('osm_boundary.json')._source } : {}),
-  featureCount: boundary.length, provenance: 'measured',
-  notes: `Outer ring area ${townAreaKm2.toFixed(2)} km². Used for clipping and the "inside Brookline" integrity check.`,
-  gaps: 'OSM municipal boundary; not a surveyed legal boundary.',
-});
+// ---------------------------------------------------------------- area boundary
+console.log(`${AREA.project}: ${AREA.place}`);
+const [ax0, ay0] = project(BBOX.west, BBOX.south), [ax1, ay1] = project(BBOX.east, BBOX.north);
+const AREA_RECT = [ax0, ay0, ax1, ay1];
+const areaKm2 = ((ax1 - ax0) * (ay1 - ay0)) / 1e6;
+const boundary = [[[ax0, ay0], [ax1, ay0], [ax1, ay1], [ax0, ay1]]];
+writeJSON(path.join(OUT, 'boundary.json'), { source: 'config/area.json', rings: boundary.map(flat) });
 
 // ---------------------------------------------------------------- terrain
-console.log('Terrain');
-const tIndex = readJSON(path.join(RAW, 'terrain', 'index.json'));
-const tiles = new Map();
-for (const [x, y] of tIndex.tiles) {
-  const png = PNG.sync.read(fs.readFileSync(path.join(RAW, 'terrain', `terrarium_${tIndex.z}_${x}_${y}.png`)));
-  tiles.set(`${x},${y}`, png);
-}
-function elevPixel(px, py) {
-  const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
-  const t = tiles.get(`${tx},${ty}`);
-  if (!t) return NaN;
-  const ix = Math.min(255, Math.max(0, Math.floor(px - tx * 256)));
-  const iy = Math.min(255, Math.max(0, Math.floor(py - ty * 256)));
-  const o = (iy * t.width + ix) * 4;
-  return t.data[o] * 256 + t.data[o + 1] + t.data[o + 2] / 256 - 32768;
-}
-function elevLL(lon, lat) {
-  const px = lonToTileX(lon, tIndex.z) * 256 - 0.5, py = latToTileY(lat, tIndex.z) * 256 - 0.5;
-  const x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
-  const a = elevPixel(x0, y0), b = elevPixel(x0 + 1, y0), c = elevPixel(x0, y0 + 1), d = elevPixel(x0 + 1, y0 + 1);
-  return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
-}
-const TCELL = 10;
-const [tx0, ty0] = project(BBOX.west, BBOX.south);
-const [tx1, ty1] = project(BBOX.east, BBOX.north);
-const gx0 = Math.floor(tx0 / TCELL) * TCELL, gy0 = Math.floor(ty0 / TCELL) * TCELL;
-const GW = Math.ceil((tx1 - gx0) / TCELL) + 1, GH = Math.ceil((ty1 - gy0) / TCELL) + 1;
-const terr = new Int16Array(GW * GH);
-let tmin = Infinity, tmax = -Infinity;
-for (let j = 0; j < GH; j++)
-  for (let i = 0; i < GW; i++) {
-    const [lon, lat] = unproject(gx0 + i * TCELL, gy0 + j * TCELL);
-    let e = elevLL(lon, lat);
-    if (!Number.isFinite(e)) e = 0;
-    terr[j * GW + i] = Math.round(e * 10);
-    if (e < tmin) tmin = e;
-    if (e > tmax) tmax = e;
-  }
+const dem = derived('terrain.json');
+const { cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH } = dem;
+const terr = Int16Array.from(dem.decimetres);
+if (terr.length !== GW * GH) throw new Error('data/derived/terrain.json has the wrong size');
+const EXTENT = [gx0, gy0, gx0 + (GW - 1) * TCELL, gy0 + (GH - 1) * TCELL];
 fs.writeFileSync(path.join(OUT, 'terrain.bin'), Buffer.from(terr.buffer));
+const tmin = terr.reduce((a, b) => Math.min(a, b)) / 10, tmax = terr.reduce((a, b) => Math.max(a, b)) / 10;
 function ground(x, y) {
   const fx = (x - gx0) / TCELL, fy = (y - gy0) / TCELL;
   const i = Math.max(0, Math.min(GW - 2, Math.floor(fx))), j = Math.max(0, Math.min(GH - 2, Math.floor(fy)));
@@ -150,294 +117,168 @@ function ground(x, y) {
   const g = (a, b) => terr[b * GW + a] / 10;
   return g(i, j) * (1 - u) * (1 - v) + g(i + 1, j) * u * (1 - v) + g(i, j + 1) * (1 - u) * v + g(i + 1, j + 1) * u * v;
 }
-console.log(`  grid ${GW}x${GH} @ ${TCELL} m, elevation ${tmin.toFixed(1)}–${tmax.toFixed(1)} m`);
-const terrainMeta = { file: 'terrain.bin', format: 'int16-le decimetres, row-major from south-west', cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH, min: r1(tmin), max: r1(tmax) };
-catalog.push({
-  id: 'terrain', title: 'Terrain elevation', file: 'public/data/terrain.bin', group: 'Context',
-  source: 'AWS Open Data Terrain Tiles (Mapzen terrarium encoding); US coverage derived from USGS 3DEP/NED',
-  sourceUrl: tIndex.url, license: 'Public domain (USGS 3DEP); see https://github.com/tilezen/joerd/blob/master/docs/attribution.md',
-  snapshot: tIndex.fetched.slice(0, 10), featureCount: GW * GH, provenance: 'measured',
-  notes: `Resampled from z${tIndex.z} tiles (~7 m/px) to a ${TCELL} m grid in metres above sea level. Range ${tmin.toFixed(1)}–${tmax.toFixed(1)} m.`,
-  gaps: 'Bare-earth model at ~7–10 m resolution: retaining walls, embankments and small knolls are smoothed. Not LiDAR roof detail.',
-});
+console.log(`  terrain ${GW}x${GH} @ ${TCELL} m, ${tmin} to ${tmax} m`);
 
 // ---------------------------------------------------------------- parcels
-console.log('Parcels');
-const parcelsFC = raw('brookline_parcels.geojson');
-const l3 = raw('massgis_l3_parcels_brookline_attrs.json');
-const l3ByLoc = new Map();
-for (const f of l3.features) {
-  const p = f.properties;
-  if (!p.LOC_ID) continue;
-  if (!l3ByLoc.has(p.LOC_ID)) l3ByLoc.set(p.LOC_ID, []);
-  l3ByLoc.get(p.LOC_ID).push(p);
+// New Jersey property classes, N.J.A.C. 18:12-2.2
+const PROP_CLASS = {
+  1: 'Vacant land', 2: 'Residential (four families or fewer)', '3A': 'Farm (regular)', '3B': 'Farm (qualified)',
+  '4A': 'Commercial', '4B': 'Industrial', '4C': 'Apartment (five or more families)',
+  '5A': 'Railroad class I', '5B': 'Railroad class II', '6A': 'Personal property, telephone', '6B': 'Petroleum refinery equipment',
+  '15A': 'Public school property', '15B': 'Other school property', '15C': 'Public property',
+  '15D': 'Church and charitable property', '15E': 'Cemetery', '15F': 'Other exempt property',
+};
+const ABBR = { ST: 'Street', AVE: 'Avenue', AV: 'Avenue', BLVD: 'Boulevard', DR: 'Drive', PL: 'Place', CT: 'Court', RD: 'Road', LN: 'Lane', PLZ: 'Plaza', SQ: 'Square', TER: 'Terrace', PKWY: 'Parkway', HWY: 'Highway' };
+/** "126 NEWARK AVE." -> "126 Newark Avenue" */
+function tidyAddress(s) {
+  const words = clean(s)?.replace(/[.,]/g, ' ').trim().split(/\s+/);
+  if (!words) return undefined;
+  return words.map((w, i) => (i > 1 && ABBR[w.toUpperCase()]) || (/^\d/.test(w) ? w.toUpperCase().replace(/(\d)(ST|ND|RD|TH)$/, (_, d, e) => d + e.toLowerCase()) : w[0].toUpperCase() + w.slice(1).toLowerCase())).join(' ')
+    .replace(/\bJ F Kennedy\b/i, 'John F. Kennedy');
 }
-function summariseL3(rows) {
-  if (!rows?.length) return {};
-  const years = rows.map((r) => r.YEAR_BUILT).filter((y) => y && y > 1600 && y < 2100);
-  const styles = {};
-  for (const r of rows) if (clean(r.STYLE)) styles[r.STYLE.trim()] = (styles[r.STYLE.trim()] || 0) + 1;
-  const stories = rows.map((r) => parseFloat(r.STORIES)).filter((s) => s > 0 && s < 40);
-  const units = rows.reduce((s, r) => s + (r.UNITS || 0), 0);
-  const zoning = rows.map((r) => clean(r.ZONING)).find(Boolean);
-  return {
-    yearBuilt: years.length ? Math.min(...years) : undefined,
-    style: Object.entries(styles).sort((a, b) => b[1] - a[1])[0]?.[0],
-    assessorStories: stories.length ? Math.max(...stories) : undefined,
-    units: units || undefined,
-    zoning,
-    assessorRecords: rows.length,
-    fy: rows.find((r) => r.FY)?.FY,
-  };
-}
-const parcels = [];
-const parcelGrid = new Grid(80);
-const parcelPolys = [];
+const parcelsFC = raw('parcels.geojson');
+const lots = new Map();
 for (const f of parcelsFC.features) {
-  const p = f.properties;
-  const polys = geomPolys(f.geometry);
-  if (!polys.length) continue;
-  const l3s = summariseL3(l3ByLoc.get(p.LOC_ID));
-  const addr = [p.PAR_ADD_NO_1 || '', clean(p.PAR_ADD_NO_2) ? `-${p.PAR_ADD_NO_2.trim()}` : '', ' ', clean(p.PAR_ADD_ST_1) || ''].join('').trim();
-  const id = `parcel-${(p.PARCEL_ID || String(p.OBJECTID)).replace(/\s+/g, '-')}`;
-  const idx = parcels.length;
+  const p = f.properties, key = `${p.PCLBLOCK}-${p.PCLLOT}`;
+  if (!lots.has(key)) lots.set(key, []);
+  lots.get(key).push({ p, polys: geomPolys(f.geometry) });
+}
+const parcels = [], parcelPolys = [], parcelGrid = new Grid(80);
+for (const [key, rows] of lots) {
+  // Condominium units repeat their building's lot polygon. Keep each distinct piece of land once.
+  const pieces = [];
+  for (const poly of rows.flatMap((r) => r.polys).sort((a, b) => polyArea(b) - polyArea(a))) {
+    const c = samples(poly);
+    if (!pieces.some((q) => c.filter((pt) => pointInPolygon(pt, q)).length > c.length / 2)) pieces.push(poly);
+  }
+  if (!pieces.length) continue;
+  const units = rows.filter((r) => /^C/.test(r.p.PCLQCODE || '') && r.p.PROP_CLASS === '2').length;
+  // Parking spaces and unbuilt units are taxed as vacant land; they do not describe the lot when anything else is on it.
+  const main = rows.some((r) => r.p.PROP_CLASS !== '1') ? rows.filter((r) => r.p.PROP_CLASS !== '1') : rows;
+  const classCode = mode(main.map((r) => r.p.PROP_CLASS).filter(Boolean));
+  const years = main.map((r) => +r.p.YR_CONSTR).filter((y) => y > 1600 && y <= new Date().getFullYear() + 1);
   const rec = {
-    id,
-    rings: polys.map((poly) => poly.map(flat)),
-    parcelId: p.PARCEL_ID,
-    address: addr ? titleCase(addr) : undefined,
-    classCode: p.CLASS_CODE,
-    classDesc: clean(p.CLASS_CODE_DESC),
-    assessorNbhd: clean(p.N_CODE_DESC),
-    landAreaSqft: p.TOT_LND_AREA || undefined,
-    finishedAreaSqft: p.TOT_FIN_AREA || undefined,
-    landValue: p.LAND_VALUE || undefined,
-    buildingValue: p.BLDG_VALUE || undefined,
-    totalValue: p.TOT_VALUE || undefined,
-    locId: p.LOC_ID,
-    ...l3s,
+    id: `parcel-${key.replace(/[^\w.-]+/g, '-')}`,
+    rings: pieces.map((poly) => poly.map((r) => clipRing(r, EXTENT)).filter((r) => r.length >= 3).map(flat)).filter((poly) => poly.length),
+    parcelId: rows.map((r) => r.p.PAMS_PIN).sort((a, b) => a.length - b.length)[0].split('_').slice(0, 3).join('_'),
+    block: rows[0].p.PCLBLOCK, lot: rows[0].p.PCLLOT,
+    address: tidyAddress(mode(main.map((r) => r.p.PROP_LOC).filter(Boolean))),
+    classCode, classDesc: PROP_CLASS[classCode],
+    buildingDesc: clean(mode(main.map((r) => r.p.BLDG_DESC).filter(Boolean))),
+    landAreaM2: Math.round(pieces.reduce((s, poly) => s + polyArea(poly), 0)),
+    yearBuilt: years.length ? +mode(years) : undefined,
+    units: units || undefined,
+    taxRecords: rows.length,
   };
+  for (const poly of pieces) parcelGrid.insertBBox(parcels.length, ...bboxOf(poly[0]));
   parcels.push(rec);
-  parcelPolys.push(polys);
-  for (const poly of polys) parcelGrid.insertBBox(idx, ...bboxOf(poly[0]));
+  parcelPolys.push(pieces);
 }
-// duplicate PARCEL_IDs get a suffix so feature ids stay unique
-{
-  const seen = new Map();
-  for (const p of parcels) {
-    const n = seen.get(p.id) || 0;
-    seen.set(p.id, n + 1);
-    if (n) p.id = `${p.id}-${n + 1}`;
-  }
-}
-function parcelAt(x, y) {
-  for (const i of parcelGrid.query(x, y)) if (parcelPolys[i].some((poly) => pointInPolygon([x, y], poly))) return i;
-  return -1;
-}
-console.log(`  ${parcels.length} parcels, ${parcels.filter((p) => p.yearBuilt).length} with MassGIS year built`);
-
-// ---------------------------------------------------------------- auxiliary point layers for building joins
-const mhcFC = raw('massgis_mhc_inventory_brookline.geojson');
-const mhc = mhcFC.features
-  .filter((f) => f.geometry)
-  .map((f) => {
-    const p = f.properties;
-    const [x, y] = project(...f.geometry.coordinates);
-    return {
-      x, y,
-      mhcId: clean(p.MHCN),
-      historicName: clean(p.HISTORIC_N),
-      commonName: clean(p.COMMON_NAM),
-      address: clean(p.ADDRESS),
-      built: clean(p.CONSTRUCTI),
-      style: clean(p.ARCHITECTU)?.replace(/;\s*$/, ''),
-      maker: clean(p.MAKER)?.replace(/;\s*$/, ''),
-      use: clean(p.USE_TYPE)?.replace(/;\s*$/, ''),
-      significance: clean(p.SIGNIFICAN)?.replace(/;\s*$/, ''),
-      designation: clean(p.DESIGNATIO),
-      legend: clean(p.LEGEND),
-      demolished: clean(p.DEMOLISHED),
-      type: clean(p.TYPE),
-    };
-  });
-const mhcGrid = new Grid(60);
-mhc.forEach((m, i) => mhcGrid.insertPoint(i, m.x, m.y));
-// address fallback for MHC records whose point falls just outside the footprint
-const STREET_ABBR = { STREET: 'ST', AVENUE: 'AVE', ROAD: 'RD', TERRACE: 'TER', PLACE: 'PL', PARKWAY: 'PKWY', COURT: 'CT', LANE: 'LN', SQUARE: 'SQ', CIRCLE: 'CIR', DRIVE: 'DR', BOULEVARD: 'BLVD', PATH: 'PATH', WAY: 'WAY', ROW: 'ROW', HIGHWAY: 'HWY' };
-function normStreet(s) {
-  return String(s || '').toUpperCase().replace(/[.,]/g, '').split(/\s+/).map((w) => STREET_ABBR[w] || w).join(' ').trim();
-}
-function parseAddr(a) {
-  const m = String(a || '').trim().match(/^(\d+)[A-Z]?(?:\s*-\s*(\d+)[A-Z]?)?\s+(.+)$/i);
-  if (!m) return null;
-  return { from: +m[1], to: m[2] ? +m[2] : +m[1], street: normStreet(m[3]) };
-}
-const mhcByStreet = new Map();
-mhc.forEach((m, i) => {
-  if (m.type === 'Area' || m.type === 'Object' || m.type === 'Structure') return;
-  for (const part of String(m.address || '').split(/;|,/)) {
-    const a = parseAddr(part);
-    if (!a) continue;
-    if (!mhcByStreet.has(a.street)) mhcByStreet.set(a.street, []);
-    mhcByStreet.get(a.street).push({ ...a, i });
-  }
-});
-function mhcByAddress(addr, cx, cy) {
-  const a = parseAddr(addr);
-  if (!a) return [];
-  return (mhcByStreet.get(a.street) || [])
-    .filter((r) => a.from >= r.from && a.from <= r.to && Math.hypot(mhc[r.i].x - cx, mhc[r.i].y - cy) < 120)
-    .map((r) => mhc[r.i]);
-}
-
-const osmBT = raw('osm_building_tags.json').elements.filter((e) => e.center);
-const osmB = osmBT.map((e) => {
-  const [x, y] = project(e.center.lon, e.center.lat);
-  const t = e.tags;
-  return { x, y, osmId: `${e.type}/${e.id}`, name: t.name, levels: t['building:levels'] ? parseFloat(t['building:levels']) : undefined, height: t.height ? parseFloat(t.height) : undefined, roof: t['roof:shape'], material: t['building:material'], building: t.building };
-});
-const osmBGrid = new Grid(60);
-osmB.forEach((m, i) => osmBGrid.insertPoint(i, m.x, m.y));
-
-const storeFC = raw('brookline_storefronts.geojson');
-const stores = storeFC.features.filter((f) => f.geometry).map((f) => {
-  const p = f.properties;
-  const [x, y] = project(...f.geometry.coordinates);
-  return { x, y, name: clean(p.BusinessName), status: clean(p.ActiveorVacant), type: clean(p.BusinessType), area: clean(p.CommercialArea), address: clean(p.Address) };
-});
-const storeGrid = new Grid(60);
-stores.forEach((m, i) => storeGrid.insertPoint(i, m.x, m.y));
+const parcelAt = (x, y) => parcelGrid.query(x, y).find((i) => parcelPolys[i].some((poly) => pointInPolygon([x, y], poly))) ?? -1;
+console.log(`  ${parcels.length} lots from ${parcelsFC.features.length} tax records, ${parcels.filter((p) => p.yearBuilt).length} with a year built`);
 
 // ---------------------------------------------------------------- buildings
-console.log('Buildings');
-const bFC = raw('brookline_buildings.geojson');
-const M_PER_STORY = 3.96; // median BLDGHEIGHT/NUMSTORIES across 10,389 town footprints with both values
+const bDoc = raw('osm_buildings.json');
+const lidar = derived('building_heights.json');
+const outlines = bDoc.elements.filter((e) => e.tags.building);
+const osmKey = (e) => `${e.type}/${e.id}`;
+const review = new Map(AREA.review.map((r) => [r.osm, r.why]));
+const omitted = [];
+const metres = (v) => (/^\s*[\d.]+\s*m?\s*$/.test(v || '') ? parseFloat(v) : undefined);
+const M_PER_LEVEL = Math.round(100 * median(outlines.filter((e) => +e.tags['building:levels'] > 0 && lidar.buildings[osmKey(e)]?.h)
+  .map((e) => lidar.buildings[osmKey(e)].h / +e.tags['building:levels']))) / 100;
+const shapes = outlines.map((e) => ({ e, poly: osmPolys(e).sort((a, b) => polyArea(b) - polyArea(a))[0] })).filter((s) => s.poly);
+for (const s of shapes) { s.area = polyArea(s.poly); s.pts = samples(s.poly); }
+// The same building is sometimes mapped twice, one outline inside another.
+for (const s of shapes) {
+  const host = shapes.find((o) => o !== s && o.area > s.area && s.pts.filter((p) => pointInPolygon(p, o.poly)).length > .8 * s.pts.length);
+  if (host) {
+    s.skip = `inside ${osmKey(host.e)}, which is drawn instead`;
+    host.e.tags = { ...s.e.tags, ...Object.fromEntries(Object.entries(host.e.tags).filter(([k, v]) => k !== 'building' || v !== 'yes')) };
+    if (!host.e.tags.building) host.e.tags.building = 'yes';
+  }
+  if (s.e.tags.location === 'underground') s.skip = 'tagged as underground in OpenStreetMap';
+}
+const USE_FROM_OSM = {
+  apartments: 'multifamily', residential: 'multifamily', dormitory: 'multifamily', house: 'residential', terrace: 'residential', detached: 'residential',
+  commercial: 'commercial', office: 'commercial', retail: 'commercial', hotel: 'commercial', industrial: 'industrial', warehouse: 'industrial',
+  church: 'civic', school: 'civic', museum: 'civic', government: 'civic', public: 'civic', civic: 'civic', hospital: 'civic', university: 'civic',
+  train_station: 'transport', transportation: 'transport', parking: 'transport', garage: 'transport',
+};
+function useOf(t, parcel) {
+  if (USE_FROM_OSM[t.building]) return [USE_FROM_OSM[t.building], `OpenStreetMap building=${t.building}`];
+  const c = parcel?.classCode;
+  if (!c) return [undefined, undefined];
+  const why = `property class ${c}`;
+  if (c === '2') return [(parcel.units || 0) > 4 ? 'multifamily' : 'residential', why];
+  // 15F covers tax-abated towers as well as institutions, and class 1 is land, so neither says what a building is.
+  return [{ '4A': 'commercial', '4B': 'industrial', '4C': 'multifamily', '15A': 'civic', '15B': 'civic', '15C': 'civic', '15D': 'civic', '5A': 'transport', '5B': 'transport' }[c], why];
+}
+// Lidar can miss a glass tower completely and measure only its podium. Known cases
+// are listed in config/area.json; any other tower part whose OpenStreetMap height
+// is far above the drawn roof is flagged for review.
+const gaps = new Map(AREA.lidarGaps.map((g) => [g.osm, g]));
+const towerParts = bDoc.elements.filter((e) => e.tags['building:part'] && (metres(e.tags.height) || +e.tags['building:levels'] > 0))
+  .map((e) => ({ id: osmKey(e), ring: osmPolys(e)[0]?.[0], h: metres(e.tags.height) ?? +e.tags['building:levels'] * 3 })).filter((p) => p.ring);
 const buildings = [];
-const usedIds = new Set();
-const hCounts = { townHeight: 0, townStories: 0, osmHeight: 0, osmLevels: 0, assessorStories: 0, typeDefault: 0 };
-for (const f of bFC.features) {
-  const p = f.properties;
-  const polys = geomPolys(f.geometry);
-  if (!polys.length) continue;
-  const poly = polys.sort((a, b) => Math.abs(ringArea(b[0])) - Math.abs(ringArea(a[0])))[0];
-  const outer = poly[0];
-  const area = Math.abs(ringArea(outer)) - poly.slice(1).reduce((s, h) => s + Math.abs(ringArea(h)), 0);
-  if (area < 4) continue;
-  const [cx, cy] = ringCentroid(outer);
-  const inside = (pt) => pointInPolygon(pt, poly);
-  const near = (grid, list) => grid.query(cx, cy, 80).map((i) => list[i]).filter((m) => inside([m.x, m.y]));
-  let mh = near(mhcGrid, mhc).filter((m) => m.type !== 'Area');
-  let mhcJoin = 'point-in-footprint';
-  if (!mh.length) { mh = mhcByAddress(clean(p.ADDRESSFUL) || clean(p.ADDRESS), cx, cy); mhcJoin = 'address match'; }
-  const ob = near(osmBGrid, osmB);
-  const sf = near(storeGrid, stores);
-  const pIdx = parcelAt(...(inside([cx, cy]) ? [cx, cy] : outer[0]));
-  const parcel = pIdx >= 0 ? parcels[pIdx] : undefined;
-
-  // ground: sample terrain at vertices
-  const gs = outer.map(([x, y]) => ground(x, y)).sort((a, b) => a - b);
-  const gMin = gs[0], gMed = gs[Math.floor(gs.length / 2)];
-
-  // height with explicit provenance
-  const type = clean(p.TYPE)?.replace(/\s+/g, '') || 'BLDG';
-  let height, hSource, hProv;
-  const osmH = ob.find((o) => o.height > 0)?.height;
-  const osmL = ob.find((o) => o.levels > 0)?.levels;
-  if (p.BLDGHEIGHT > 0) { height = p.BLDGHEIGHT * FT; hSource = 'Town of Brookline GIS BLDGHEIGHT (ft)'; hProv = 'measured'; hCounts.townHeight++; }
-  else if (osmH) { height = osmH; hSource = 'OpenStreetMap height tag'; hProv = 'measured'; hCounts.osmHeight++; }
-  else if (p.NUMSTORIES > 0) { height = p.NUMSTORIES * M_PER_STORY; hSource = `Town GIS NUMSTORIES (${p.NUMSTORIES}) × ${M_PER_STORY} m/storey`; hProv = 'estimated'; hCounts.townStories++; }
-  else if (osmL) { height = osmL * M_PER_STORY; hSource = `OSM building:levels (${osmL}) × ${M_PER_STORY} m/storey`; hProv = 'estimated'; hCounts.osmLevels++; }
-  else if (parcel?.assessorStories && type === 'BLDG') { height = parcel.assessorStories * M_PER_STORY; hSource = `MassGIS assessor STORIES (${parcel.assessorStories}) × ${M_PER_STORY} m/storey`; hProv = 'estimated'; hCounts.assessorStories++; }
-  else { height = type === 'OUTBLDG' ? 3.5 : type === 'OVHD-WALKWAY' ? 4 : 7.9; hSource = `Default for ${type} (no height or storey data)`; hProv = 'estimated'; hCounts.typeDefault++; }
-  height = Math.max(2.5, Math.min(height, 160));
-
-  let id = `bldg-${String(p.GlobalID || p.OBJECTID).replace(/[{}]/g, '').slice(0, 8).toLowerCase()}`;
-  if (usedIds.has(id)) id = `bldg-${String(p.GlobalID).replace(/[{}]/g, '').toLowerCase()}`;
-  usedIds.add(id);
-
-  const mhcBest = mh.sort((a, b) => (b.historicName ? 1 : 0) - (a.historicName ? 1 : 0))[0];
-  const name = clean(p.NAME) ? titleCase(p.NAME.trim()) : ob.find((o) => o.name)?.name || mhcBest?.historicName || mhcBest?.commonName;
+const hCounts = { lidar: 0, lidarGap: 0, osmHeight: 0, osmLevels: 0, default: 0 };
+for (const { e, poly, area, pts, skip } of shapes) {
+  if (skip) { omitted.push({ osm: osmKey(e), why: skip }); continue; }
+  if (area < 4) { omitted.push({ osm: osmKey(e), why: 'smaller than 4 m²' }); continue; }
+  const t = e.tags, m = lidar.buildings[osmKey(e)] || {};
+  const lot = mode(pts.map(([x, y]) => parcelAt(x, y)).filter((i) => i >= 0));
+  const parcel = lot === undefined ? undefined : parcels[lot];
+  const gs = poly[0].map(([x, y]) => ground(x, y));
+  const levels = +t['building:levels'] || undefined, tagged = metres(t.height);
+  let h, hSource, hProv, tiers, note;
+  if (m.h) {
+    h = m.h; hProv = 'measured'; hCounts.lidar++; tiers = m.tiers;
+    hSource = `USGS lidar ${lidar.flown}: ${m.percentile}th percentile of ${m.roofPoints.toLocaleString('en-US')} roof returns minus ground`;
+  } else {
+    note = m.groundInside > 20
+      ? `The ${lidar.flown} lidar shows bare ground here: the building may be newer than the survey, or gone.`
+      : `The ${lidar.flown} lidar has too few roof returns here to measure a height.`;
+    if (tagged) { h = tagged; hProv = 'measured'; hSource = 'OpenStreetMap height tag'; hCounts.osmHeight++; }
+    else if (levels) { h = levels * M_PER_LEVEL; hProv = 'estimated'; hSource = `OpenStreetMap building:levels (${levels}) × ${M_PER_LEVEL} m`; hCounts.osmLevels++; }
+    else { h = M_PER_LEVEL; hProv = 'estimated'; hSource = `Default of one storey (${M_PER_LEVEL} m): no height on record`; hCounts.default++; }
+  }
+  const gap = gaps.get(osmKey(e));
+  if (gap) {
+    const part = towerParts.find((p) => p.id === gap.part);
+    const ring = gap.ring?.map(([lon, lat]) => project(lon, lat)) ?? part?.ring;
+    if (!ring || !m.h) throw new Error(`config/area.json lidarGaps: no outline or podium for ${gap.osm}`);
+    tiers = [...(m.tiers ?? [{ z0: 0, h: m.h }]), { z0: r1(m.h), h: gap.height, rings: [flat(ring)] }];
+    h = gap.height; hProv = 'estimated'; hSource = `${gap.heightSource} (the lidar missed this tower)`; note = gap.why;
+    hCounts.lidar--; hCounts.lidarGap++;
+  }
+  const roofAt = ([x, y]) => (tiers ? Math.max(0, ...tiers.filter((q) => !q.rings || pointInPolygon([x, y], q.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))))).map((q) => q.h)) : h);
+  const missed = towerParts.find((p) => { return pointInPolygon(ringCentroid(p.ring), poly) && p.h > 1.5 * Math.max(...samples([p.ring]).map(roofAt)) + 5; });
+  if (missed && !note && !review.has(osmKey(e))) note = `OpenStreetMap part ${missed.id} is tagged about ${Math.round(missed.h)} m, far above the lidar roof here.`;
+  const [use, useSource] = useOf(t, parcel);
+  const osmAddress = t['addr:housenumber'] && t['addr:street'] ? `${t['addr:housenumber']} ${t['addr:street']}` : undefined;
+  const c = ringCentroid(poly[0]);
   buildings.push({
-    id,
-    rings: poly.map(flat),
-    h: r1(height),
-    hProv,
-    hSource,
-    base: r1(gMin),
-    gnd: r1(gMed),
-    type,
-    use: clean(p.FEATURECOD),
-    name,
-    nameSource: clean(p.NAME) ? 'town' : ob.find((o) => o.name) ? 'osm' : mhcBest?.historicName || mhcBest?.commonName ? 'mhc' : undefined,
-    address: clean(p.ADDRESSFUL) ? titleCase(p.ADDRESSFUL.trim()) : clean(p.ADDRESS) ? titleCase(p.ADDRESS.trim()) : parcel?.address,
-    zip: clean(p.ZIPCODE),
-    stories: p.NUMSTORIES || undefined,
-    heightFt: p.BLDGHEIGHT || undefined,
-    footprintM2: r1(area),
-    townFeatureId: clean(p.FEATUREID),
-    townEdited: p.last_edi_1 ? new Date(p.last_edi_1).toISOString().slice(0, 10) : undefined,
-    parcel: parcel?.id,
-    parcelClass: parcel?.classDesc,
-    yearBuilt: parcel?.yearBuilt,
-    style: parcel?.style,
-    zoning: parcel?.zoning,
-    units: parcel?.units,
-    mhc: mhcBest ? { id: mhcBest.mhcId, name: mhcBest.historicName || mhcBest.commonName, built: mhcBest.built, style: mhcBest.style, maker: mhcBest.maker, use: mhcBest.use, designation: mhcBest.designation, legend: mhcBest.legend, join: mhcJoin } : undefined,
-    osm: ob.length ? { id: ob[0].osmId, name: ob[0].name, levels: ob[0].levels, roof: ob[0].roof, material: ob[0].material } : undefined,
-    storefronts: sf.length ? sf.map((s) => ({ name: s.name, status: s.status, type: s.type })) : undefined,
-    c: [r1(cx), r1(cy)],
+    id: `bldg-${e.type[0]}${e.id}`,
+    rings: poly.map(flat), h: r1(h), hProv, hSource,
+    base: r1(Math.min(...gs)), gnd: r1(m.ground ?? median(gs)),
+    tiers,
+    type: t.building, use, useSource,
+    name: t.name, nameSource: t.name ? 'osm' : undefined,
+    address: osmAddress ?? parcel?.address, addressSource: osmAddress ? 'OpenStreetMap' : parcel?.address ? 'tax lot' : undefined,
+    footprintM2: r1(area), parcel: parcel?.id, parcelClass: parcel?.classDesc,
+    // A tax lot's year is only this building's year when it is the main thing on the lot.
+    yearBuilt: +(t.start_date || '').slice(0, 4) || parcel?.yearBuilt,
+    yearSource: +(t.start_date || '').slice(0, 4) ? 'OpenStreetMap' : parcel?.yearBuilt ? 'tax lot' : undefined,
+    osm: { id: osmKey(e), levels, height: tagged, roof: t['roof:shape'], material: t['building:material'] },
+    survey: m.h ? { p95: m.p95, p99: m.p99, max: m.max, points: m.roofPoints } : undefined,
+    review: review.get(osmKey(e)) ?? note,
+    c: [r1(c[0]), r1(c[1])],
   });
 }
-console.log(`  ${buildings.length} buildings`, hCounts);
-
-// ---------------------------------------------------------------- trees
-console.log('Trees');
-const COND = ['Excellent', 'Good', 'Fair', 'Poor', 'Dead'];
-const LOCN = { 1: 'Tree pit', 2: 'Tree lawn', 3: 'Median', 4: 'Natural area' };
-const treeFC = raw('brookline_trees.geojson');
-const trees = [];
-const treeGrid = new Grid(20);
-const seenTreeIds = new Set();
-for (const f of treeFC.features) {
-  const p = f.properties;
-  if (!f.geometry || p.IsStump === 1) continue;
-  const [x, y] = project(...f.geometry.coordinates);
-  let id = `tree-${p.ID || p.OBJECTID}`;
-  if (seenTreeIds.has(id)) id = `tree-${p.ID}-o${p.OBJECTID}`;
-  seenTreeIds.add(id);
-  trees.push({
-    id, x: r1(x), y: r1(y), g: r1(ground(x, y)),
-    dbh: p.DBH || undefined,
-    dbhSuspect: p.DBH > 80 || undefined, // >80 in DBH is exceptional (>300 in is surely a typo); kept as recorded, flagged for verification
-    common: clean(p.CommonName),
-    sci: clean(p.ScientificName),
-    genus: clean(p.Genus),
-    planted: p.YR_PLANT || undefined,
-    condition: COND[p.CONDITION],
-    site: LOCN[p.LOCATION],
-    park: p.PARKTREE === 1 || undefined,
-    wires: p.OV_WIRE === 1 || undefined,
-    address: [p.STRNUM || clean(p.ADDRESS), clean(p.STREETNAME)].filter(Boolean).join(' ') ? titleCase([p.STRNUM || clean(p.ADDRESS), clean(p.STREETNAME)].filter(Boolean).join(' ')) : undefined,
-    src: 'town',
-  });
-  treeGrid.insertPoint(trees.length - 1, x, y);
-}
-const townTreeCount = trees.length;
-const osmTrees = raw('osm_trees.json');
-let osmTreeAdded = 0;
-for (const e of osmTrees.elements) {
-  if (e.type !== 'node') continue;
-  const [x, y] = project(e.lon, e.lat);
-  if (treeGrid.query(x, y, 4).some((i) => Math.hypot(trees[i].x - x, trees[i].y - y) < 4)) continue; // already in town inventory
-  trees.push({ id: `osm-node-${e.id}`, x: r1(x), y: r1(y), g: r1(ground(x, y)), common: e.tags.species ? undefined : e.tags['species:en'] || e.tags.genus, sci: e.tags.species || e.tags.genus, src: 'osm', leafType: e.tags.leaf_type });
-  osmTreeAdded++;
-}
-const treeRows = osmTrees.elements.filter((e) => e.type === 'way').map((e) => ({ id: `osm-way-${e.id}`, c: flat(e.geometry.map((p) => project(p.lon, p.lat))) }));
-console.log(`  ${trees.filter((t) => t.dbhSuspect).length} trees flagged with unusually large DBH (>80 in) for verification`);
-console.log(`  ${townTreeCount} town inventory trees + ${osmTreeAdded} OSM-only trees, ${treeRows.length} OSM tree rows`);
+for (const id of review.keys()) if (!buildings.some((b) => b.osm.id === id)) throw new Error(`config/area.json review entry ${id} is not a drawn building`);
+console.log(`  ${buildings.length} buildings`, hCounts, `${M_PER_LEVEL} m per level, ${omitted.length} omitted`);
 
 // ---------------------------------------------------------------- roads & paths
-console.log('Streets, sidewalks, bike facilities');
 const hw = raw('osm_highways.json');
 const ROAD_W = { motorway: 14, trunk: 13, trunk_link: 7, primary: 12, primary_link: 7, secondary: 11, secondary_link: 6, tertiary: 9, tertiary_link: 6, residential: 7.5, unclassified: 7, living_street: 6, service: 4.5, pedestrian: 6, track: 3, construction: 6 };
 const oneWayTag = (t) => t.oneway === 'yes' || t.oneway === '-1' || (t.junction === 'roundabout' && t.oneway !== 'no');
@@ -457,8 +298,7 @@ for (const e of hw.elements) {
   const lanes = parseInt(t.lanes) || undefined;
   let width = t.width ? parseFloat(t.width) : undefined;
   let osmWidthSuspect;
-  // Some Massachusetts OSM ways carry right-of-way widths (e.g. 51.8/61/76.2 m = 170/200/250 ft) in width=*.
-  // Those are not carriageway widths, so we keep the tag for reference and estimate instead.
+  // A very large width=* is a right of way, not a carriageway: keep the tag for reference and estimate instead.
   if (width && (!(width > 0) || width > (kind === 'road' ? 25 : 12))) { osmWidthSuspect = t.width; width = undefined; }
   const widthSource = width ? 'osm' : 'estimated';
   if (!width) width = kind === 'road' ? (lanes ? Math.max(ROAD_W[t.highway] * 0.6, lanes * 3.3 + 1.5) : ROAD_W[t.highway]) : kind === 'sidewalk' ? 1.8 : kind === 'crossing' ? 3 : kind === 'cycleway' ? 2.2 : kind === 'pedestrian' ? 6 : 1.6;
@@ -508,24 +348,26 @@ for (const e of hw.elements) {
     [sL, sR] = [sR, sL];
     [dL, dR] = [dR == null ? undefined : -dR || 0, dL == null ? undefined : -dL || 0];
   }
-  const pts = simplify(geom.map((p) => project(p.lon, p.lat)), 0.3);
-  roads.push({
-    id: `osm-way-${e.id}`, kind, hw: t.highway, name: t.name, ref: t.ref,
+  if (t.indoor === 'yes') continue;
+  const pieces = clipLine(simplify(geom.map((p) => project(p.lon, p.lat)), 0.3), AREA_RECT);
+  // A way that leaves the area and comes back becomes several pieces; the ~n suffix keeps ids unique.
+  pieces.forEach((pts, piece) => roads.push({
+    id: `osm-way-${e.id}${piece ? `~${piece + 1}` : ''}`, kind, hw: t.highway, name: t.name, ref: t.ref,
     w: r1(width), wSrc: widthSource, osmWidthSuspect, lanes, oneway, maxspeed: t.maxspeed, surface: t.surface,
     bike: bike.length ? [...new Set(bike)].join(', ') : undefined, bikeKind: kind === 'road' ? bikeKind : undefined, bikeContra,
     bikeL: kind === 'road' ? sL : undefined, bikeR: kind === 'road' ? sR : undefined, bikeLDir: kind === 'road' && sL ? dL : undefined, bikeRDir: kind === 'road' && sR ? dR : undefined,
     bridge: t.bridge === 'yes' || undefined, tunnel: t.tunnel === 'yes' || undefined, layer: t.layer ? parseInt(t.layer) : undefined,
     c: flat(pts),
-  });
+  }));
 }
-const rk = roads.reduce((m, r) => ((m[r.kind] = (m[r.kind] || 0) + 1), m), {});
+const rk = count(roads, (r) => r.kind);
 const bikeLaneWays = roads.filter((r) => r.kind === 'road' && r.bike).length;
-console.log('  ', rk, 'roads with on-street bike facilities:', bikeLaneWays);
+console.log('  streets', rk);
 
-// ---------------------------------------------------------------- landcover (parks, water, woods)
-console.log('Parks, open space, water');
+// ---------------------------------------------------------------- landcover (parks, piers, water)
 const gw = raw('osm_green_water.json');
 function lcKind(t) {
+  if (t.man_made === 'pier') return 'pier';
   if (t.natural === 'water' || t.landuse === 'reservoir' || t.landuse === 'basin' || t.water) return 'water';
   if (t.natural === 'wetland') return 'wetland';
   if (t.leisure === 'golf_course') return 'golf';
@@ -538,104 +380,31 @@ function lcKind(t) {
   return null;
 }
 const landcover = [];
-const waterways = [];
 for (const e of gw.elements) {
-  const t = e.tags || {};
-  if (e.type === 'way' && t.waterway) {
-    waterways.push({ id: `osm-way-${e.id}`, kind: t.waterway, name: t.name, c: flat(e.geometry.map((p) => project(p.lon, p.lat))) });
-    continue;
-  }
-  const kind = lcKind(t);
+  const t = e.tags || {}, kind = lcKind(t);
   if (!kind) continue;
-  let polys = [];
-  if (e.type === 'way') {
-    const g = e.geometry.map((p) => [p.lon, p.lat]);
-    if (g.length < 4) continue;
-    polys = [[stripClosing(projRing(g))]];
-  } else if (e.type === 'relation') {
-    const seg = (role) => e.members.filter((m) => m.type === 'way' && m.geometry && (m.role || 'outer') === role).map((m) => m.geometry.map((p) => [p.lon, p.lat]));
-    const outers = stitchRings(seg('outer')).map((r) => stripClosing(projRing(r)));
-    const inners = stitchRings(seg('inner')).map((r) => stripClosing(projRing(r)));
-    polys = outers.map((o) => [o, ...inners.filter((h) => pointInRing(h[0], o))]);
-  }
-  for (const poly of polys) {
-    const sp = poly.map((r) => simplify(r, 0.4)).filter((r) => r.length >= 3);
-    if (!sp.length) continue;
-    landcover.push({ id: `osm-${e.type}-${e.id}`, kind, name: t.name, operator: t.operator, access: t.access, area: Math.round(Math.abs(ringArea(sp[0]))), rings: sp.map(flat) });
+  // Water runs to the edge of the terrain so the river does not stop at the modelled area.
+  const rect = kind === 'water' ? EXTENT : AREA_RECT;
+  for (const poly of osmPolys(e)) {
+    const sp = poly.map((r) => clipRing(simplify(r, 0.4), rect)).filter((r) => r.length >= 3);
+    const area = sp.length ? Math.round(Math.abs(ringArea(sp[0]))) : 0;
+    if (!area) continue;
+    const named = AREA.names[osmKey(e)];
+    const twin = landcover.filter((l) => l.id.split('~')[0] === `osm-${e.type}-${e.id}`).length;
+    landcover.push({ id: `osm-${e.type}-${e.id}${twin ? `~${twin + 1}` : ''}`, kind, name: t.name ?? named, nameSource: t.name ? undefined : named && 'config/area.json', operator: t.operator, access: t.access, area, rings: sp.map(flat) });
   }
 }
-// draw order: big first
-landcover.sort((a, b) => b.area - a.area);
-const lk = landcover.reduce((m, r) => ((m[r.kind] = (m[r.kind] || 0) + 1), m), {});
-console.log('  ', lk, 'waterways', waterways.length);
-
-// ---------------------------------------------------------------- transit
-console.log('Transit');
-function decodePolyline(str) {
-  let i = 0, lat = 0, lon = 0;
-  const out = [];
-  while (i < str.length) {
-    for (const which of [0, 1]) {
-      let shift = 0, result = 0, b;
-      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
-      const d = result & 1 ? ~(result >> 1) : result >> 1;
-      if (which === 0) lat += d; else lon += d;
-    }
-    out.push([lon / 1e5, lat / 1e5]);
-  }
-  return out;
-}
-const inBBox = (lon, lat) => lon >= BBOX.west && lon <= BBOX.east && lat >= BBOX.south && lat <= BBOX.north;
-const transitLines = [];
-const stations = [];
-for (const route of ['Green-B', 'Green-C', 'Green-D', 'Green-E']) {
-  const shapes = raw(`mbta_shapes_${route}.json`).data;
-  const canon = shapes.find((s) => s.id.startsWith('canonical')) || shapes[0];
-  const ll = decodePolyline(canon.attributes.polyline);
-  // keep only the part inside the bbox (with a 1-vertex margin)
-  const keep = ll.map(([lon, lat]) => inBBox(lon, lat));
-  const pts = ll.filter((_, i) => keep[i] || keep[i - 1] || keep[i + 1]);
-  if (pts.length >= 2) transitLines.push({ id: `mbta-shape-${canon.id}`, route, kind: 'light_rail', name: `Green Line ${route.split('-')[1]} Branch`, source: 'MBTA V3 API shapes (GTFS)', c: flat(simplify(pts.map(([a, b]) => project(a, b)), 0.5)) });
-  for (const s of raw(`mbta_stops_${route}.json`).data) {
-    const a = s.attributes;
-    if (!inBBox(a.longitude, a.latitude)) continue;
-    const ex = stations.find((x) => x.mbtaId === s.id);
-    if (ex) { ex.routes.push(route); continue; }
-    const [x, y] = project(a.longitude, a.latitude);
-    stations.push({ id: `stop-${s.id}`, mbtaId: s.id, name: a.name, routes: [route], x: r1(x), y: r1(y), g: r1(ground(x, y)), wheelchair: a.wheelchair_boarding === 1, municipality: a.municipality, inTown: inTown(x, y) });
-  }
-}
-const tr = raw('osm_transit.json');
-const rails = tr.elements.filter((e) => e.type === 'way' && ['light_rail', 'tram', 'subway', 'rail'].includes(e.tags.railway)).map((e) => ({
-  id: `osm-way-${e.id}`, kind: e.tags.railway, name: e.tags.name, tunnel: e.tags.tunnel === 'yes' || undefined, bridge: e.tags.bridge === 'yes' || undefined,
-  c: flat(e.geometry.map((p) => project(p.lon, p.lat))),
-}));
-const platforms = tr.elements.filter((e) => e.type === 'way' && e.tags.railway === 'platform' && e.geometry?.length >= 3).map((e) => ({ id: `osm-way-${e.id}`, name: e.tags.name, c: flat(e.geometry.map((p) => project(p.lon, p.lat))) }));
-const busStopsRaw = raw('mbta_bus_stops.json').data;
-const busRoutesRaw = raw('osm_bus_routes.json').elements;
-const busRoutes = [];
-for (const rel of busRoutesRaw) {
-  const ref = rel.tags.ref;
-  if (busRoutes.some((b) => b.ref === ref)) continue; // one direction is enough for display
-  const segs = rel.members.filter((m) => m.type === 'way' && m.geometry && !m.role).map((m) => flat(simplify(m.geometry.map((p) => project(p.lon, p.lat)), 1)));
-  busRoutes.push({ id: `osm-relation-${rel.id}`, ref, name: rel.tags.name, operator: rel.tags.operator, network: rel.tags.network, segs });
-}
-const busStops = [];
-for (const s of busStopsRaw) {
-  const a = s.attributes;
-  const [x, y] = project(a.longitude, a.latitude);
-  if (!inTown(x, y)) continue;
-  busStops.push({ id: `stop-${s.id}`, mbtaId: s.id, name: a.name, onStreet: a.on_street, atStreet: a.at_street, wheelchair: a.wheelchair_boarding === 1, x: r1(x), y: r1(y), g: r1(ground(x, y)) });
-}
-console.log(`  ${transitLines.length} Green Line shapes, ${stations.length} light-rail stops in area (${stations.filter((s) => s.inTown).length} in town), ${rails.length} OSM track ways, ${busRoutes.length} bus routes, ${busStops.length} bus stops in town`);
+// draw order: water, then big to small, with piers over the water they stand in
+const rank = (l) => (l.kind === 'water' ? 0 : 1);
+landcover.sort((a, b) => rank(a) - rank(b) || b.area - a.area);
+const lk = count(landcover, (l) => l.kind);
+console.log('  land cover', lk);
 
 // ---------------------------------------------------------------- landmarks, neighbourhoods
-console.log('Landmarks & neighbourhoods');
-const placesRaw = raw('osm_places.json').elements;
-const neighborhoods = placesRaw
-  .filter((e) => ['neighbourhood', 'suburb', 'hamlet', 'village', 'locality', 'quarter'].includes(e.tags.place) && e.tags.name !== 'Brookline')
-  .map((e) => { const [x, y] = project(e.lon, e.lat); return { id: `osm-node-${e.id}`, name: e.tags.name, place: e.tags.place, x: r1(x), y: r1(y), g: r1(ground(x, y)) }; })
-  .filter((n, i, a) => a.findIndex((m) => m.name === n.name) === i);
+const placesDoc = raw('osm_places.json'), addrDoc = raw('osm_addresses.json');
+const neighborhoods = placesDoc.elements
+  .filter((e) => ['neighbourhood', 'suburb', 'quarter', 'locality'].includes(e.tags.place) && e.tags.name)
+  .map((e) => { const [x, y] = project(e.lon, e.lat); return { id: `osm-node-${e.id}`, name: e.tags.name, place: e.tags.place, x: r1(x), y: r1(y), g: r1(ground(x, y)) }; });
 const poiRaw = raw('osm_pois.json').elements;
 const LANDMARK_AMENITY = new Set(['townhall', 'library', 'school', 'place_of_worship', 'theatre', 'cinema', 'fire_station', 'police', 'hospital', 'community_centre', 'arts_centre', 'post_office', 'courthouse', 'university', 'college', 'museum']);
 const pois = [];
@@ -664,397 +433,151 @@ for (const e of poiRaw) {
     website: t.website, wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
   });
 }
-// NRHP / local-district MHC inventory items with names become historic landmarks
-const mhcLandmarks = mhc
-  .filter((m) => (m.historicName || m.commonName) && m.designation && /NR|LHD|PR|LL/.test(m.designation) && m.type !== 'Area')
-  .map((m) => ({ id: `mhc-${m.mhcId}`, name: m.historicName || m.commonName, cat: 'historic', x: r1(m.x), y: r1(m.y), g: r1(ground(m.x, m.y)), kind: m.use, mhcId: m.mhcId, built: m.built, style: m.style, maker: m.maker, designation: m.designation, addr: m.address }));
-console.log(`  ${neighborhoods.length} named places, ${pois.length} OSM points of interest, ${mhcLandmarks.length} named MHC-designated historic resources`);
-
 // ---------------------------------------------------------------- corrections
-console.log('Corrections');
-const layersForCorrections = { buildings, parcels, trees, roads, stations, busStops, pois, landcover };
-const corrections = loadCorrections(path.join(ROOT, 'corrections'));
-const corrReport = applyCorrections(corrections, layersForCorrections);
-console.log(`  ${corrReport.applied.length} applied, ${corrReport.errors.length} errors`);
+const layersForCorrections = { buildings, parcels, trees: [], roads, stations: [], busStops: [], pois, landcover };
+const corrReport = applyCorrections(loadCorrections(path.join(ROOT, 'corrections')), layersForCorrections);
 for (const e of corrReport.errors) console.log('   !', e);
 writeJSON(path.join(OUT, 'corrections_applied.json'), corrReport, true);
-
-// ---------------------------------------------------------------- facades & roofs (after corrections, so overrides apply)
-console.log('Facades & roofs');
-const orthoFile = path.join(RAW, 'ortho_roof_colours.json');
-const orthoDoc = fs.existsSync(orthoFile) ? readJSON(orthoFile) : null;
-if (!orthoDoc) console.log('  (no data/raw/ortho_roof_colours.json: run `npm run ortho` for aerial roof colours)');
-for (const b of buildings) describeBuilding(b, orthoDoc?.roofs);
-const facCounts = { material: {}, materialSrc: {}, roofShape: {}, roofShapeSrc: {}, roofColourSrc: {}, family: {}, shopfront: 0 };
-for (const b of buildings) {
-  const inc = (o, k) => (o[k] = (o[k] || 0) + 1);
-  inc(facCounts.material, b.fac.m); inc(facCounts.materialSrc, b.fac.mSrc); inc(facCounts.family, b.fac.fam);
-  inc(facCounts.roofShape, b.roof.s); inc(facCounts.roofShapeSrc, b.roof.sSrc); inc(facCounts.roofColourSrc, b.roof.cSrc);
-  if (b.fac.shop) facCounts.shopfront++;
-}
-console.log('  ', JSON.stringify(facCounts));
-
-// ---------------------------------------------------------------- traffic (MassDOT AADT matched to OSM roads)
-console.log('Traffic');
-const tiFile = path.join(RAW, 'massdot_traffic_inventory_brookline.geojson');
-let trafficDoc = null;
-if (fs.existsSync(tiFile)) {
-  const ti = readJSON(tiFile);
-  const md = ti.features.filter((f) => f.geometry?.type === 'LineString').map((f) => ({ props: f.properties, coords: f.geometry.coordinates.map(([lon, lat]) => project(lon, lat)) }));
-  const { segments, stats } = matchTraffic(roads, md);
-  const derivCounts = ti.features.reduce((m, f) => ((m[f.properties.AADT_Deriv] = (m[f.properties.AADT_Deriv] || 0) + 1), m), {});
-  trafficDoc = {
-    source: 'MassDOT Road Inventory, Traffic Inventory 2024 (year-end), City=46 (Brookline)',
-    sourceUrl: 'https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/TrafficInventoryYearEnd/FeatureServer/1',
-    snapshot: fetchedDate(ti),
-    massdotSegments: ti.features.length,
-    massdotDerivation: Object.fromEntries(Object.entries(derivCounts).map(([k, v]) => [k, { label: DERIV[k] || `code ${k}`, count: v }])),
-    deriv: DERIV,
-    fields: ['aadt (two-way vehicles/day)', 'deriv (MassDOT AADT_Deriv code; -1 = road-class default, estimated)', 'aadtYear', 'kFactor (% of AADT in design hour)', 'dFactor (% in peak direction)', 'dirShare (share of AADT carried by this way in its direction of travel)'],
-    classDefaults: CLASS_DEFAULT,
-    profiles: PROFILES,
-    stats,
-    segments,
-  };
-  writeJSON(path.join(OUT, 'traffic.json'), trafficDoc);
-  console.log('  ', JSON.stringify(stats));
-} else console.log('  (no MassDOT traffic inventory cached: run `npm run fetch -- traffic`)');
-
-// ---------------------------------------------------------------- construction & permit signs
-// Source: data/construction/construction_sites.json, a dated (2026-12-26) research snapshot of Town of
-// Brookline Accela Building records, the Town 40B tracker, Public Schools of Brookline updates and local
-// news, compiled by the Astra research run (see data/construction/SOURCES.md). No personal data is kept:
-// the snapshot has no applicant, contractor or unit fields, and we copy only the fields below.
-console.log('Construction & permit signs');
-const consFile = path.join(ROOT, 'data', 'construction', 'construction_sites.json');
-let constructionDoc = null;
-if (fs.existsSync(consFile)) {
-  const sites = readJSON(consFile);
-  const asOf = sites.reduce((m, s) => (s.snapshot_date > m ? s.snapshot_date : m), '');
-  const PLANNING = { 'waldo-durgin': true, '26-pleasant': false, '1299-beacon': false }; // value = shown by default
-  const HEADLINE = {
-    // Plain-English wording agreed with the research notes (data/construction/los_amigos.md): a cleared site with
-    // plans, NOT a construction start.
-    'waldo-durgin': {
-      title: 'Cleared site: former garages',
-      text: `Cleared site. Former garages. Plans: about 143 apartments, shops and a hotel (Waldo–Durgin / The Coolidge). Building construction not confirmed as of ${asOf}.`,
-      near: 'Behind Los Amigos Taqueria, 1294 Beacon Street',
-    },
-  };
-  const keep = (src) => ({ name: src.source_name, url: src.source_url, date: src.source_date, record: src.record_id ?? undefined, recordType: src.record_type ?? undefined, recordStatus: src.record_status ?? undefined, recordCreated: src.record_created ?? undefined });
-  const out = [];
-  const excluded = [];
-  for (const s of sites) {
-    let tier = null;
-    if (s.expiration_date && s.expiration_date < asOf) { excluded.push({ id: s.id, why: 'permit expired before the snapshot' }); continue; }
-    if (s.status === 'under construction' && s.display === 'primary') tier = 'sign';
-    else if (s.status === 'active permit' && s.display === 'primary') tier = 'sign';
-    else if (s.status === 'active permit' && s.display === 'secondary') tier = 'permit';
-    else if (s.id in PLANNING && (s.status === 'proposed' || s.status === 'approved not started')) tier = 'planning';
-    if (!tier) { excluded.push({ id: s.id, why: `status "${s.status}", display "${s.display}": not shown` }); continue; }
-    const label = s.status === 'under construction' ? 'Under construction' : s.status === 'active permit' ? 'Building permit issued' : s.status === 'approved not started' ? 'Approved, not started' : 'Proposed, not started';
-    const h = HEADLINE[s.id];
-    out.push({
-      id: `cons-${s.id}`, name: s.name, address: s.address, parcel: s.parcel_id, x: r1(s.x), y: r1(s.y), g: r1(ground(s.x, s.y)),
-      status: s.status, label, tier, defaultOn: tier === 'sign' || (tier === 'planning' && PLANNING[s.id] === true),
-      title: h?.title, headline: h?.text, near: h?.near,
-      description: s.description || 'Details not found in public data',
-      notes: s.notes || undefined, confidence: s.confidence, locatedBy: s.located_by,
-      checked: s.snapshot_date,
-      source: keep(s), more: (s.additional_sources || []).map(keep),
-    });
-  }
-  const tiers = out.reduce((m, s) => ((m[s.tier] = (m[s.tier] || 0) + 1), m), {});
-  constructionDoc = {
-    source: 'Open Brookline construction research snapshot (data/construction/construction_sites.json)', snapshot: asOf,
-    provenance: 'measured (public records, dated)', tiers, excluded,
-    caveat: '“Building permit issued” means the Town permit portal showed the record as Issued on the checked date with no later closeout found. It does not prove crews are on site. “Under construction” is used only where a dated public source reports work underway.',
-    sites: out,
-  };
-  writeJSON(path.join(OUT, 'construction.json'), constructionDoc);
-  console.log('  ', JSON.stringify(tiers), `${excluded.length} records not shown`);
-} else console.log('  (no data/construction/construction_sites.json)');
+// A corrected height replaces the measured steps, which described the old one.
+for (const b of buildings) if (b.corrections?.some((c) => c.fields.includes('height_m'))) b.tiers = undefined;
 
 // ---------------------------------------------------------------- search index
-console.log('Search index');
 const search = [];
 const addS = (label, kind, x, y, ref, extra) => search.push([label, kind, r1(x), r1(y), ref ?? null, extra ?? null]);
 for (const n of neighborhoods) addS(n.name, 'neighborhood', n.x, n.y, n.id);
 for (const p of pois) if (p.landmark || p.cat === 'business') addS(p.name, p.landmark ? 'landmark' : 'place', p.x, p.y, p.id, p.addr);
-for (const p of mhcLandmarks) addS(p.name, 'landmark', p.x, p.y, p.id, p.addr);
-for (const s of stations) addS(`${s.name} (Green Line ${s.routes.map((r) => r.split('-')[1]).join('/')})`, 'transit', s.x, s.y, s.id);
 const seenAddr = new Set();
+const addAddress = (label, x, y, ref) => {
+  const k = label?.toLowerCase();
+  if (!k || !/^\d/.test(k) || seenAddr.has(k)) return;
+  seenAddr.add(k);
+  addS(label, 'address', x, y, ref);
+};
 for (const b of buildings) {
   if (b.name) addS(b.name, 'building', b.c[0], b.c[1], b.id, b.address);
-  if (b.address && !seenAddr.has(b.address)) { seenAddr.add(b.address); addS(b.address, 'address', b.c[0], b.c[1], b.id); }
+  if (b.addressSource === 'OpenStreetMap') addAddress(b.address, b.c[0], b.c[1], b.id);
 }
-// address points (only those not already represented by a footprint address)
-const addrFC = raw('brookline_addresses.geojson');
-let addrPts = 0;
-for (const f of addrFC.features) {
-  const a = clean(f.properties.SiteAddress) || clean(f.properties.FullAddress);
-  if (!a || !f.geometry) continue;
-  const label = titleCase(a);
-  if (seenAddr.has(label)) continue;
-  seenAddr.add(label);
-  const [x, y] = project(...f.geometry.coordinates);
-  addS(label, 'address', x, y, null);
-  addrPts++;
+// Towers that OpenStreetMap maps as parts of one outline have names and addresses of their own.
+for (const e of bDoc.elements.filter((x) => !x.tags.building && (x.tags.name || x.tags['addr:housenumber']))) {
+  const poly = osmPolys(e)[0];
+  if (!poly) continue;
+  const [x, y] = ringCentroid(poly[0]);
+  const host = buildings.find((b) => pointInRing([x, y], b.rings[0].reduce((o, v, i, a) => (i % 2 ? o : [...o, [v, a[i + 1]]]), [])));
+  if (e.tags.name && e.tags.name !== host?.name) addS(e.tags.name, 'building', x, y, host?.id);
+  if (e.tags['addr:street']) addAddress(`${e.tags['addr:housenumber']} ${e.tags['addr:street']}`, x, y, host?.id);
 }
-const streetAgg = new Map();
+for (const e of addrDoc.elements) addAddress(`${e.tags['addr:housenumber']} ${e.tags['addr:street']}`, ...project(e.lon, e.lat));
+for (const b of buildings) if (b.addressSource === 'tax lot') addAddress(b.address, b.c[0], b.c[1], b.id);
+parcels.forEach((p, i) => { const [x, y] = ringCentroid(parcelPolys[i][0][0]); addAddress(p.address, x, y, p.id); });
+const streets = new Map();
 for (const r of roads) if (r.name && (r.kind === 'road' || r.kind === 'pedestrian')) {
-  const c = r.c, mid = Math.floor(c.length / 4) * 2;
-  if (!streetAgg.has(r.name)) streetAgg.set(r.name, { n: 0, x: 0, y: 0, ref: r.id });
-  const s = streetAgg.get(r.name); s.n++; s.x += c[mid]; s.y += c[mid + 1];
+  if (!streets.has(r.name)) streets.set(r.name, []);
+  for (let i = 0; i < r.c.length; i += 2) streets.get(r.name).push([r.c[i], r.c[i + 1], r.id]);
 }
-for (const [name, s] of streetAgg) {
-  // jump to the way vertex nearest the mean position so the camera lands on the street itself
-  let best = null, bd = Infinity;
-  for (const r of roads) if (r.name === name) for (let i = 0; i < r.c.length; i += 2) { const d = Math.hypot(r.c[i] - s.x / s.n, r.c[i + 1] - s.y / s.n); if (d < bd) { bd = d; best = [r.c[i], r.c[i + 1], r.id]; } }
-  addS(name, 'street', best[0], best[1], best[2]);
+for (const [name, v] of streets) {
+  // jump to the vertex nearest the mean position so the camera lands on the street itself
+  const mx = v.reduce((s, p) => s + p[0], 0) / v.length, my = v.reduce((s, p) => s + p[1], 0) / v.length;
+  const best = v.reduce((a, b) => (Math.hypot(a[0] - mx, a[1] - my) <= Math.hypot(b[0] - mx, b[1] - my) ? a : b));
+  addS(name, 'street', ...best);
 }
-console.log(`  ${search.length} entries (${seenAddr.size} unique addresses, ${addrPts} from address points, ${streetAgg.size} streets)`);
+console.log(`  search: ${search.length} entries, ${seenAddr.size} addresses, ${streets.size} streets`);
 
 // ---------------------------------------------------------------- tour
-const tourDef = readJSON(path.join(ROOT, 'layers', 'tour.source.json'));
-const findName = (re) => {
-  const rx = new RegExp(re, 'i');
-  return (
-    stations.find((s) => rx.test(s.name)) || pois.find((p) => rx.test(p.name)) || mhcLandmarks.find((p) => rx.test(p.name)) ||
-    buildings.find((b) => b.name && rx.test(b.name)) || neighborhoods.find((n) => rx.test(n.name)) || landcover.find((l) => l.name && rx.test(l.name))
-  );
-};
-const tour = tourDef.stops.map((s) => {
-  const hit = s.anchor ? findName(s.anchor) : null;
-  let x, y;
-  if (hit) {
-    if (hit.c && hit.rings) [x, y] = hit.c;
-    else if (hit.rings) [x, y] = ringCentroid(chunk2(hit.rings[0]));
-    else [x, y] = [hit.x, hit.y];
-  } else [x, y] = project(s.fallback[1], s.fallback[0]);
-  return { ...s, x: r1(x), y: r1(y), g: r1(ground(x, y)), anchoredTo: hit ? hit.id : 'fallback coordinate' };
+const tour = readJSON(path.join(ROOT, 'layers', 'tour.source.json')).stops.map((s) => {
+  const b = buildings.find((q) => q.osm.id === s.osm), l = landcover.find((q) => q.id === `osm-${s.osm.replace('/', '-')}`);
+  if (!b && !l) throw new Error(`tour stop ${s.key}: ${s.osm} is not in the baked data`);
+  const [x, y] = s.look ? project(s.look[1], s.look[0]) : b.c;
+  const blurb = s.blurb.replace('{h}', b ? Math.round(b.h) : '');
+  return { key: s.key, title: s.title, blurb, dist: s.dist, heading: s.heading, pitch: s.pitch, x: r1(x), y: r1(y), g: r1(ground(x, y)), anchoredTo: (b || l).id };
 });
-function chunk2(fl) { const o = []; for (let i = 0; i < fl.length; i += 2) o.push([fl[i], fl[i + 1]]); return o; }
-for (const t of tour) console.log(`  tour: ${t.title} -> ${t.anchoredTo}`);
 
 // ---------------------------------------------------------------- write layers
 const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
-const furniture = raw('osm_street_furniture.json');
-const objects = streetObjects(furniture, { Grid, rails, transitLines, roads, buildings, trees, stores, busStops, inTown, chunk2, bboxOf });
-counts.objects = objects.length;
-W('objects.json', { features: objects, models: 'illustrative' });
-catalog.push({
-  id: 'objects', title: 'Street furniture, parked bikes & people', group: 'Streets', file: 'public/data/objects.json',
-  source: '© OpenStreetMap contributors, Town of Brookline storefronts, buildings & trees, MBTA stops',
-  sourceUrl: 'https://www.openstreetmap.org/copyright', snapshot: fetchedDate(furniture),
-  license: 'ODbL-1.0, Town public GIS, MassDOT Developers License Agreement',
-  featureCount: objects.length, provenance: 'Measured OSM nodes or bounds centres. All designs, people, parked bikes and supplemental sidewalk lamps are illustrative.',
-  breakdown: Object.fromEntries(['measured','illustrative'].map(k => [k,objects.filter(o=>o.provenance===k).length])),
-  gaps: 'Incomplete mapping. Signal nodes locate junctions, not poles. People and bikes do not represent occupancy or demand. Lamp spacing follows simulated lighting.',
-});
 W('buildings.json', { count: buildings.length, features: buildings });
 W('parcels.json', { count: parcels.length, features: parcels });
-W('trees.json', { count: trees.length, features: trees, rows: treeRows });
 W('roads.json', { count: roads.length, features: roads });
-W('landcover.json', { count: landcover.length, features: landcover, waterways });
-W('transit.json', { lines: transitLines, rails, platforms, stations, busRoutes, busStops });
-W('places.json', { neighborhoods, pois, historic: mhcLandmarks });
+W('landcover.json', { count: landcover.length, features: landcover, waterways: [] });
+W('places.json', { neighborhoods, pois, historic: [] });
 W('search.json', search);
 W('tour.json', tour);
 
-counts.buildings = buildings.length;
-counts.buildingsMeasuredHeight = buildings.filter((b) => b.hProv === 'measured').length;
-counts.buildingsEstimatedHeight = buildings.filter((b) => b.hProv === 'estimated').length;
-counts.buildingsVerified = buildings.filter((b) => b.verified).length;
-counts.parcels = parcels.length;
-counts.addressPoints = addrFC.features.length;
-counts.uniqueSearchAddresses = seenAddr.size;
-counts.treesTownInventory = townTreeCount;
-counts.treesOsmOnly = osmTreeAdded;
-counts.treeRows = treeRows.length;
-counts.roads = roads.filter((r) => r.kind === 'road').length;
-counts.sidewalks = roads.filter((r) => r.kind === 'sidewalk').length;
-counts.crossings = roads.filter((r) => r.kind === 'crossing').length;
-counts.paths = roads.filter((r) => ['path', 'steps', 'pedestrian'].includes(r.kind)).length;
-counts.cycleways = roads.filter((r) => r.kind === 'cycleway').length;
-counts.roadsWithBikeFacility = bikeLaneWays;
-counts.namedStreets = streetAgg.size;
-counts.landcover = landcover.length;
-counts.parksAndOpenSpace = landcover.filter((l) => ['park', 'golf', 'cemetery', 'pitch', 'playground', 'wood', 'grass'].includes(l.kind)).length;
-counts.waterBodies = landcover.filter((l) => l.kind === 'water' || l.kind === 'wetland').length;
-counts.waterways = waterways.length;
-counts.greenLineStopsInArea = stations.length;
-counts.greenLineStopsInTown = stations.filter((s) => s.inTown).length;
-counts.busStopsInTown = busStops.length;
-counts.busRoutes = busRoutes.length;
-counts.railWays = rails.length;
-counts.neighborhoods = neighborhoods.length;
-counts.pois = pois.length;
-counts.historicResources = mhc.length;
-counts.historicLandmarks = mhcLandmarks.length;
-counts.storefronts = stores.length;
-counts.searchEntries = search.length;
-counts.corrections = corrReport.applied.length;
-counts.trafficWaysMatched = trafficDoc?.stats.matched ?? 0;
-counts.roofColoursFromAerial = facCounts.roofColourSrc.aerial || 0;
-counts.buildingsWithShopfront = facCounts.shopfront;
-counts.treesSuspectDbh = trees.filter((t) => t.dbhSuspect).length;
-counts.roadsSuspectWidthTag = roads.filter((r) => r.osmWidthSuspect).length;
-
-const today = new Date().toISOString().slice(0, 10);
+Object.assign(counts, {
+  buildings: buildings.length,
+  buildingsMeasuredHeight: buildings.filter((b) => b.hProv === 'measured').length,
+  buildingsEstimatedHeight: buildings.filter((b) => b.hProv === 'estimated').length,
+  buildingsVerified: buildings.filter((b) => b.verified).length,
+  buildingsStepped: buildings.filter((b) => b.tiers).length,
+  buildingsForReview: buildings.filter((b) => b.review).length,
+  parcels: parcels.length,
+  roads: rk.road || 0, sidewalks: rk.sidewalk || 0, crossings: rk.crossing || 0, cycleways: rk.cycleway || 0,
+  paths: (rk.path || 0) + (rk.steps || 0) + (rk.pedestrian || 0),
+  roadsWithBikeFacility: bikeLaneWays, namedStreets: streets.size,
+  landcover: landcover.length, waterBodies: lk.water || 0, piers: lk.pier || 0,
+  neighborhoods: neighborhoods.length, pois: pois.length, searchEntries: search.length, searchAddresses: seenAddr.size,
+  corrections: corrReport.applied.length,
+});
+const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
+const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
 const meta = {
-  name: 'Open Brookline',
-  built: new Date().toISOString(),
-  origin: ORIGIN,
-  bbox: BBOX,
-  crs: 'Local tangent plane (equirectangular about origin), metres; x east, y north. Source data WGS84 (EPSG:4326).',
-  terrain: terrainMeta,
-  townAreaKm2: r2(townAreaKm2),
-  heightCounts: hCounts,
-  metresPerStorey: M_PER_STORY,
-  counts,
-  snapshots: {
-    brooklineGis: fetchedDate(bFC),
-    massgis: fetchedDate(l3),
-    osm: (raw('osm_highways.json')._source?.fetched || today).slice(0, 10),
-    osmBase: raw('osm_highways.json').osm3s?.timestamp_osm_base,
-    mbta: fs.statSync(path.join(RAW, 'mbta_stops_Green-C.json')).mtime.toISOString().slice(0, 10),
-    terrain: tIndex.fetched.slice(0, 10),
-  },
+  name: AREA.project, place: AREA.place, municipality: AREA.municipality, state: AREA.state,
+  built: new Date().toISOString(), origin: ORIGIN, bbox: BBOX, home: { x: r1(hx), y: r1(hy), distance: AREA.home.distance, heading: AREA.home.heading, pitch: AREA.home.pitch }, crs, areaKm2: Math.round(areaKm2 * 100) / 100,
+  terrain: { file: 'terrain.bin', format: 'int16-le decimetres, row-major from south-west', cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH, min: tmin, max: tmax },
+  heightCounts: hCounts, metresPerStorey: M_PER_LEVEL, omitted, counts,
+  snapshots: { osm: osmSnap, osmBase: hw.osm3s?.timestamp_osm_base, parcels: fetchedDate(parcelsFC), lidar: lidar.flown },
 };
 W('meta.json', meta);
 
 // ---------------------------------------------------------------- catalog
-const osmSnap = meta.snapshots.osm;
-const BKL = 'https://services1.arcgis.com/Oknk0tvfHOElpgGU/arcgis/rest/services';
-const MG = 'https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services';
-catalog.push(
+const layers = [
   {
-    id: 'buildings', title: 'Building footprints & heights', file: 'public/data/buildings.json', group: 'Buildings',
-    source: 'Town of Brookline GIS — BuildingFootprint', sourceUrl: `${BKL}/BuildingFootprint/FeatureServer/0`, license: 'Town of Brookline public GIS data (no explicit licence published; attribute the Town of Brookline)',
-    snapshot: meta.snapshots.brooklineGis, featureCount: buildings.length, provenance: 'measured+estimated',
-    joins: [
-      'Parcel (centroid-in-polygon) → Town Parcels → MassGIS L3 assessor attributes via LOC_ID (year built, style, zoning, units)',
-      'MassGIS MHC Inventory points inside footprint (historic name, date, style, architect, designation)',
-      'OSM building tags with centre inside footprint (name, levels, roof shape, material)',
-      'Town Storefront Survey points inside footprint (business names)',
-    ],
-    heightMethod: {
-      measured: `Town GIS BLDGHEIGHT in feet (${hCounts.townHeight}) or OSM height tag (${hCounts.osmHeight})`,
-      estimated: `Town NUMSTORIES × ${M_PER_STORY} m (${hCounts.townStories}); OSM levels × ${M_PER_STORY} m (${hCounts.osmLevels}); MassGIS assessor stories × ${M_PER_STORY} m (${hCounts.assessorStories}); type default (${hCounts.typeDefault})`,
-      factor: `${M_PER_STORY} m/storey is the median BLDGHEIGHT/NUMSTORIES ratio over the Town footprints that have both.`,
-    },
-    crs: meta.crs,
-    gaps: `No town-wide roof-shape record: pitched or flat roof forms are estimated from building family (see the facades layer), except ${facCounts.roofShapeSrc.osm || 0} OSM roof:shape tags. Town height attribute is a single value per footprint; terraced or stepped buildings are simplified. Base elevation is sampled from the ~10 m terrain grid, not surveyed.`,
+    id: 'boundary', title: 'Modelled area', file: 'public/data/boundary.json', group: 'Context', source: 'config/area.json', sourceUrl: 'config/area.json', license: 'MIT',
+    snapshot: osmSnap, featureCount: 1, provenance: 'illustrative',
+    notes: `A ${meta.areaKm2} km² rectangle chosen for this phase. Buildings that cross its edge are drawn whole.`, gaps: 'A project limit, not a neighbourhood or city boundary.',
   },
   {
-    id: 'parcels', title: 'Assessor parcels', file: 'public/data/parcels.json', group: 'Parcels',
-    source: 'Town of Brookline GIS — Parcels; MassGIS Level 3 Property Tax Parcels (attributes, TOWN_ID=46)', sourceUrl: `${BKL}/Parcels/FeatureServer/0 ; ${MG}/Massachusetts_Property_Tax_Parcels/FeatureServer/0`,
-    license: 'Town of Brookline public GIS data; MassGIS data is free public data of the Commonwealth of Massachusetts',
-    snapshot: meta.snapshots.brooklineGis, featureCount: parcels.length, provenance: 'measured',
-    notes: `Owner names and mailing addresses are intentionally NOT downloaded or republished. ${parcels.filter((p) => p.yearBuilt).length} parcels joined to MassGIS year built (FY${meta.counts && l3.features.find((f) => f.properties.FY)?.properties.FY}).`,
-    gaps: 'Parcel lines are assessor maps, not legal surveys. Condominium parcels share one polygon; year built is the earliest among assessor records.',
-    crs: meta.crs,
+    id: 'terrain', title: 'Terrain elevation', file: 'public/data/terrain.bin', group: 'Context', source: `${dem.source} (U.S. Geological Survey)`, sourceUrl: dem.url, license: 'Public domain (U.S. Geological Survey)',
+    snapshot: lidar.flown, featureCount: GW * GH, provenance: 'measured',
+    notes: `Resampled from 1 m to a ${TCELL} m grid. ${tmin} to ${tmax} m, NAVD88.`,
+    gaps: 'Bare earth: steps, sea walls and kerbs are smoothed. Open water is the flat level recorded in the source, not a tide. Piers on piles are missing from it.',
   },
   {
-    id: 'addresses', title: 'Address points (search)', file: 'public/data/search.json', group: 'Search',
-    source: 'Town of Brookline GIS — AddressPoint', sourceUrl: `${BKL}/AddressPoint/FeatureServer/1`, license: 'Town of Brookline public GIS data',
-    snapshot: meta.snapshots.brooklineGis, featureCount: addrFC.features.length, provenance: 'measured',
-    notes: `${seenAddr.size} unique site addresses indexed for search (units collapsed).`, gaps: 'Unit-level addresses are collapsed to site address.', crs: meta.crs,
+    id: 'buildings', title: 'Building footprints & heights', file: 'public/data/buildings.json', group: 'Buildings', source: `OpenStreetMap footprints; heights from ${lidar.source}`, sourceUrl: lidar.url.replace('{tile}', lidar.tiles[0]),
+    license: 'ODbL-1.0 © OpenStreetMap contributors; lidar public domain (U.S. Geological Survey)', snapshot: lidar.flown, featureCount: buildings.length, provenance: 'measured+estimated', breakdown: hCounts,
+    heightMethod: '99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × ' + M_PER_LEVEL + ' m, then a one-storey default.',
+    estimated: `Heights from storey counts or the default are estimated. ${M_PER_LEVEL} m per level is the median of measured height over tagged levels here.`,
+    notes: `${counts.buildingsStepped} buildings are drawn in measured steps. ${counts.buildingsForReview} are flagged for review because the survey missed them, or shows no finished building there. ${omitted.length} outlines are not drawn; meta.json lists them with reasons.`,
+    gaps: 'Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).',
   },
   {
-    id: 'trees', title: 'Street & park trees', file: 'public/data/trees.json', group: 'Trees',
-    source: 'Town of Brookline Tree Inventory (Brookline Tree Viewer); OSM natural=tree for trees not in the inventory', sourceUrl: `${BKL}/Brookline_Tree_Viewer_Web_WFL1/FeatureServer/0`,
-    license: 'Town of Brookline public GIS data; OSM ODbL-1.0', snapshot: meta.snapshots.brooklineGis, featureCount: trees.length, provenance: 'measured',
-    notes: `${townTreeCount} inventory trees (stumps excluded) with species, DBH (inches), condition and planting year; ${osmTreeAdded} additional OSM trees more than 4 m from any inventory tree.`,
-    illustrative: 'Crown size and shape in 3D are ILLUSTRATIVE: drawn from DBH with a generic allometric rule, not measured canopy.',
-    gaps: 'Inventory covers public (street/park) trees only; private-yard trees and woodland canopy are represented only by OSM woods polygons.', crs: meta.crs,
+    id: 'parcels', title: 'Tax lots', file: 'public/data/parcels.json', group: 'Parcels', source: 'New Jersey Office of GIS, Parcels and MOD-IV Composite', sourceUrl: AREA.sources.parcels.url, license: 'Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Full terms not confirmed.',
+    snapshot: fetchedDate(parcelsFC), featureCount: parcels.length, provenance: 'measured',
+    notes: `${parcelsFC.features.length.toLocaleString('en-US')} tax records merged into ${parcels.length} lots. Owner names, mailing addresses, values and sale records are never downloaded.`,
+    gaps: 'Tax map lines are not surveys. Class 15F (other exempt) includes tax-abated towers as well as institutions. A lot can hold several buildings but has one year built.',
   },
   {
-    id: 'roads', title: 'Streets, sidewalks, crosswalks, paths & bike facilities', file: 'public/data/roads.json', group: 'Streets',
-    source: 'OpenStreetMap highway=* inside OSM relation 2306361', sourceUrl: 'https://overpass-api.de/api/interpreter', license: 'ODbL-1.0 © OpenStreetMap contributors',
-    snapshot: osmSnap, featureCount: roads.length, provenance: 'measured+estimated',
-    breakdown: rk, notes: `${bikeLaneWays} street ways carry cycleway=lane/shared_lane/track tags; ${rk.cycleway || 0} separate cycleways.`,
-    estimated: 'Carriageway widths are ESTIMATED from highway class and lane count unless OSM has width=*.', gaps: 'OSM sidewalk mapping coverage varies by neighbourhood; curb lines are not modelled.', crs: meta.crs,
+    id: 'roads', title: 'Streets, sidewalks, crosswalks, paths & bike facilities', file: 'public/data/roads.json', group: 'Streets', source: 'OpenStreetMap highway=*', ...OSM,
+    snapshot: osmSnap, featureCount: roads.length, provenance: 'measured+estimated', breakdown: rk,
+    estimated: 'Street widths are estimated from class and lane count unless OpenStreetMap has a width.', gaps: 'Clipped to the modelled area. Kerb lines are not mapped.',
   },
   {
-    id: 'landcover', title: 'Parks, open space, woods & water', file: 'public/data/landcover.json', group: 'Parks & Water',
-    source: 'OpenStreetMap leisure/landuse/natural/waterway', sourceUrl: 'https://overpass-api.de/api/interpreter', license: 'ODbL-1.0 © OpenStreetMap contributors',
-    snapshot: osmSnap, featureCount: landcover.length + waterways.length, provenance: 'measured', breakdown: { ...lk, waterways: waterways.length },
-    gaps: 'Includes features in the surrounding bounding box (Boston/Newton edges) for context. Not the Town’s official open space inventory.', crs: meta.crs,
+    id: 'landcover', title: 'Parks, piers & water', file: 'public/data/landcover.json', group: 'Parks & Water', source: 'OpenStreetMap leisure, landuse, natural and man_made=pier', ...OSM,
+    snapshot: osmSnap, featureCount: landcover.length, provenance: 'measured', breakdown: lk,
+    gaps: 'Piers are painted flat at the terrain level for now. Water has no depth or tide.',
   },
   {
-    id: 'transit', title: 'MBTA Green Line C & D, bus routes and stops', file: 'public/data/transit.json', group: 'Transit',
-    source: 'MBTA V3 API (stops, GTFS shapes); OpenStreetMap railway=* and route=bus relations', sourceUrl: 'https://api-v3.mbta.com', license: 'MBTA Developer data (MassDOT Developers License Agreement); OSM ODbL-1.0',
-    snapshot: meta.snapshots.mbta, featureCount: transitLines.length + stations.length + rails.length + busRoutes.length + busStops.length, provenance: 'measured',
-    breakdown: { greenLineShapes: transitLines.length, lightRailStops: stations.length, osmTrackWays: rails.length, busRoutes: busRoutes.length, busStopsInTown: busStops.length },
-    gaps: 'Bus route geometry is from OSM relations (may lag MBTA service changes). No signal, catenary, or platform-edge inventory yet.', crs: meta.crs,
+    id: 'places', title: 'Neighbourhood names & landmarks', file: 'public/data/places.json', group: 'Landmarks', source: 'OpenStreetMap place=* and named points of interest', ...OSM,
+    snapshot: fetchedDate(placesDoc), featureCount: neighborhoods.length + pois.length, provenance: 'measured', gaps: 'Names and businesses are as mapped by volunteers and can be out of date.',
   },
   {
-    id: 'places', title: 'Neighbourhoods, landmarks & historic resources', file: 'public/data/places.json', group: 'Landmarks',
-    source: 'OpenStreetMap place=* and named POIs; MassGIS / Massachusetts Historical Commission (MACRIS) Inventory', sourceUrl: `${MG}/MHC_Inventory_GDB/FeatureServer/0`, license: 'ODbL-1.0; MassGIS public data',
-    snapshot: osmSnap, featureCount: neighborhoods.length + pois.length + mhcLandmarks.length, provenance: 'measured',
-    notes: `${mhc.length} MHC inventory records joined to buildings; ${mhcLandmarks.length} named, designated records shown as landmarks.`,
-    gaps: 'Neighbourhoods are OSM label points, NOT official boundaries — Brookline has no official neighbourhood polygons.', crs: meta.crs,
+    id: 'addresses', title: 'Address search', file: 'public/data/search.json', group: 'Search', source: 'OpenStreetMap addresses; NJOGIS tax lot locations', sourceUrl: OSM.sourceUrl, license: 'ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data',
+    snapshot: fetchedDate(addrDoc), featureCount: seenAddr.size, provenance: 'measured', gaps: 'Unit numbers are not included. A tax lot address can stand for a whole block.',
   },
   {
-    id: 'storefronts', title: 'Storefront survey (joined to buildings)', file: 'public/data/buildings.json', group: 'Buildings',
-    source: 'Town of Brookline Storefront Survey View Layer', sourceUrl: `${BKL}/Storefront_Survey_View_Layer/FeatureServer/0`, license: 'Town of Brookline public GIS data',
-    snapshot: meta.snapshots.brooklineGis, featureCount: stores.length, provenance: 'measured', notes: 'Realtor contact fields are not downloaded.', gaps: 'Commercial areas only; survey date varies by record.', crs: meta.crs,
+    id: 'corrections', title: 'Community corrections', file: 'public/data/corrections_applied.json', group: 'Community', source: 'corrections/*.json in this repository', sourceUrl: 'corrections/README.md', license: 'CC0-1.0 or as stated by the contributor (see CONTRIBUTING.md)',
+    snapshot: osmSnap, featureCount: corrReport.applied.length, provenance: 'community-verified', gaps: corrReport.applied.length ? '' : 'None yet.',
   },
-  {
-    id: 'corrections', title: 'Community corrections', file: 'public/data/corrections_applied.json', group: 'Community',
-    source: 'corrections/*.json in this repository', sourceUrl: 'corrections/README.md', license: 'CC0-1.0 / contributor-provided (see CONTRIBUTING.md)',
-    snapshot: today, featureCount: corrReport.applied.length, provenance: 'community-verified',
-    notes: 'Applied on top of the baseline at bake time; affected features are flagged verified=true with the correction record attached.', gaps: '', crs: meta.crs,
-  }
-);
-catalog.push(
-  {
-    id: 'facades', title: 'Facades & roofs (data-informed illustration)', file: 'public/data/buildings.json (fac, roof)', group: 'Buildings',
-    source: 'Rules in scripts/lib/facades.mjs over MassGIS L3 assessor STYLE / YEAR_BUILT, Town GIS storeys and use, MHC inventory style, OSM building tags, Town Storefront Survey', sourceUrl: 'scripts/lib/facades.mjs',
-    license: 'Derived; inherits the source licences above', snapshot: today, featureCount: buildings.length, provenance: 'estimated',
-    counts: facCounts,
-    estimated: 'Wall material, wall colour, window layout, doors, trim and porches are ESTIMATED illustrations. No open public dataset records the actual wall appearance of Brookline buildings. Roof shape is estimated from style and size unless OSM roof:shape or a correction says otherwise.',
-    notes: 'Each building carries fac.mSrc / fac.cSrc / roof.sSrc / roof.cSrc so the inspector can say which values are estimated, from OSM, from aerial imagery or community-verified.',
-    gaps: 'Porch placement, window counts and exact colours are not measured. LiDAR roof form (USGS/MassGIS 2021 QL1) is not used yet: the raw point clouds are too large to fetch for this release.', crs: meta.crs,
-  },
-  {
-    id: 'roof-colour', title: 'Roof colour from 2025 aerial imagery', file: 'public/data/buildings.json (roof.c where roof.cSrc = aerial)', group: 'Buildings',
-    source: 'MassGIS Massachusetts Aerial Imagery 2025 (tile layer)', sourceUrl: 'https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer',
-    license: 'Public domain (MassGIS: "No restrictions apply to these data")', snapshot: orthoDoc ? String(orthoDoc.fetched).slice(0, 10) : today,
-    featureCount: facCounts.roofColourSrc.aerial || 0, provenance: 'derived (measured imagery)',
-    notes: orthoDoc ? `${orthoDoc.method} Tiles at z${orthoDoc.z} (~${orthoDoc.metresPerPixel} m/pixel). Imagery flown 18 Mar to 23 Apr 2025, leaf-off.` : 'Not generated in this bake.',
-    gaps: 'Straight-down imagery: building lean, overhanging trees and shadows can tint the sampled colour. Buildings with too few clean samples fall back to an estimated colour. Walls are never visible in it.', crs: meta.crs,
-  },
-  {
-    id: 'ground-imagery', title: 'Ground texture from 2025 aerial imagery', file: 'public/data/ground_ortho.jpg', group: 'Base',
-    source: 'MassGIS Massachusetts Aerial Imagery 2025 (tile layer)', sourceUrl: 'https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer',
-    license: 'Public domain (MassGIS: "No restrictions apply to these data")', snapshot: orthoDoc ? String(orthoDoc.fetched).slice(0, 10) : today,
-    featureCount: fs.existsSync(path.join(OUT, 'ground_ortho.jpg')) ? 1 : 0, provenance: 'measured (imagery)',
-    notes: '4096 x 4096 JPEG resampled from z17 tiles to the local terrain grid (about 1.7 m x 1.9 m per pixel). Leaf-off spring imagery, so lawns look brown and trees bare.', gaps: 'Roofs and tree crowns appear on the ground texture under the 3D model.', crs: meta.crs,
-  },
-  ...(constructionDoc ? [{
-    id: 'construction', title: 'Construction, permit and planning signs', file: 'public/data/construction.json', group: 'Construction',
-    source: 'Town of Brookline Accela Building records; Town Chapter 40B tracker and Planning updates; Public Schools of Brookline project updates; local news (Brookline.News, Boston.com), compiled in data/construction/ (see SOURCES.md)',
-    sourceUrl: 'https://aca-prod.accela.com/BROOKLINE/Cap/CapHome.aspx?module=Building&TabName=Building', license: 'Public records, facts summarised with links; no explicit open-data licence published (see data/construction/SOURCES.md)',
-    snapshot: constructionDoc.snapshot, featureCount: constructionDoc.sites.length, provenance: 'measured (dated public records)', breakdown: constructionDoc.tiers,
-    notes: `${constructionDoc.tiers.sign || 0} large signs (2 under construction with a dated source, the rest "Building permit issued"), ${constructionDoc.tiers.planning || 0} planning signs (cleared or proposed sites, clearly labelled not started), ${constructionDoc.tiers.permit || 0} small routine-permit markers (off by default). ${constructionDoc.excluded.length} research record${constructionDoc.excluded.length === 1 ? ' is' : 's are'} not shown.`,
-    gaps: 'A dated snapshot, not a live feed: permits can close or start after the checked date. An issued permit does not prove work is under way. Marker positions are address or parcel points, not excavation outlines. Applicant, contractor and unit details are deliberately omitted.', crs: meta.crs,
-  }] : []),
-  ...(trafficDoc ? [{
-    id: 'traffic', title: 'Traffic volumes (AADT) for simulated vehicles', file: 'public/data/traffic.json', group: 'Streets',
-    source: trafficDoc.source, sourceUrl: trafficDoc.sourceUrl, license: 'MassDOT public data (Commonwealth of Massachusetts)', snapshot: trafficDoc.snapshot,
-    featureCount: Object.keys(trafficDoc.segments).length, provenance: 'measured+modeled+estimated',
-    notes: `${trafficDoc.massdotSegments} MassDOT segments in Brookline; derivation: ${Object.values(trafficDoc.massdotDerivation).map((d) => `${d.count} ${d.label}`).join(', ')}. ${trafficDoc.stats.matched} OSM road ways matched by geometry, heading and name; ${trafficDoc.stats.defaulted} use a road-class default.`,
-    estimated: 'Hour-of-day, day-of-week and month profiles are ESTIMATED (typical urban pattern). Road-class defaults are ESTIMATED. Most MassDOT AADT values are themselves grown or modeled, not counted.',
-    gaps: 'MassDOT hourly count data and seasonal factor PDFs were not reachable (HTTP 403). Vehicles are a visual simulation of volume, not a traffic model: no signals, turning counts or congestion.', crs: meta.crs,
-  }] : []),
-);
-const catalogDoc = { generated: meta.built, project: 'Open Brookline', counts, layers: catalog };
+].map((l) => ({ ...l, crs }));
+const catalogDoc = { generated: meta.built, project: AREA.project, counts, layers };
 writeJSON(path.join(ROOT, 'layers', 'catalog.json'), catalogDoc, true);
-writeJSON(path.join(OUT, 'catalog.json'), catalogDoc);
-let total = 0;
-for (const f of fs.readdirSync(OUT)) total += fs.statSync(path.join(OUT, f)).size;
-console.log(`\nWrote public/data (${(total / 1e6).toFixed(1)} MB) and layers/catalog.json`);
+W('catalog.json', catalogDoc);
 console.log(counts);

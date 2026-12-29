@@ -4,7 +4,7 @@ Dated evidence that corrections cite. A correction says *what* changed. Evidence
 
 ## Photos
 
-- File name: `YYYY-MM-DD-short-place-description.jpg`, e.g. `2027-01-15-1842-beacon-st-facade.jpg`.
+- File name: `YYYY-MM-DD-short-place-description.jpg`, e.g. `2027-01-15-washington-st-facade.jpg`.
 - Use only photos you took yourself, or have permission to share. By adding one you license it under CC BY 4.0 unless you state otherwise in a sidecar record.
 - Keep each photo under ~1 MB (long edge ≈ 1600 px).
 - Avoid identifiable people and licence plates. Crop or blur if necessary.
@@ -30,5 +30,3 @@ For documents, permits, atlases, or to add context to a photo, add a small JSON 
 ```
 
 Then point to it from the correction with `"evidence": "evidence/<file>.json"` (or `"photo": "evidence/<file>.jpg"`). `npm run verify` checks that referenced evidence files exist.
-
-[`2026-12-26-jfk-birthplace-nps.json`](2026-12-26-jfk-birthplace-nps.json) is a documentary example supporting correction `c-20261226-jfk-birthplace-note`. It deliberately has no photo: Open Brookline never fabricates imagery.

@@ -1,6 +1,6 @@
-# Contributing to Open Brookline
+# Contributing
 
-Thank you for helping get Brookline right. You do not need to write code to make a real difference.
+Thank you for helping get Jersey City right. You do not need to write code to make a real difference.
 
 There are two paths:
 
@@ -9,7 +9,7 @@ There are two paths:
 
 Ground rules for everyone:
 
-1. **Every change needs a date and a source.** Valid sources include a photo you took, a site visit, a building permit, an assessor record, a historic atlas or a published article. "I live across the street" is valid local knowledge too; say so.
+1. **Every change needs a date and a source.** Valid sources include a photo you took, a site visit, a building permit, a tax record, a historic atlas or a published article. "I live across the street" is valid local knowledge too; say so.
 2. **Never invent measurements.** If you estimated something (for example, counting storeys from the sidewalk), say it is an estimate.
 3. **Respect privacy.** Do not add people's names to homes, and do not add photos showing identifiable people or licence plates.
 
@@ -18,7 +18,7 @@ Ground rules for everyone:
 ## For everyone: point out a mistake
 
 1. Run the viewer (see the README), or use a published copy when one exists.
-2. Find the place: search the address or street, or click the building, tree, street, parcel or MBTA stop.
+2. Find the place: search the address or street, or click the building, tree, street or tax lot.
 3. Press **Suggest a correction** in the inspector. You get two things:
    - **Issue text**: a short form pre-filled with the feature's id, coordinates and current values.
    - **Correction JSON**: the same information, in the format the project merges.
@@ -30,8 +30,6 @@ Ground rules for everyone:
 Good first contributions:
 
 - Buildings marked **Estimated height** (amber in *Colour by → Source*). Count the storeys, or find the height in a permit.
-- Storefronts: is the business still there?
-- Trees with an **unusually large DBH** flag (listed in `BASELINE.md`). Measure the trunk at 4.5 ft and report the diameter in inches.
 - Bike lanes and crosswalks that exist on the street but not in the model, or the other way round.
 
 ## For developers
@@ -53,13 +51,13 @@ Correction files live in `corrections/*.json` and are applied on top of the publ
 {
   "corrections": [
     {
-      "id": "c-20270115-1842-beacon-height",
-      "target": "bldg-a2871fc7",
+      "id": "c-20270115-washington-st-height",
+      "target": "bldg-w404716698",
       "set": { "height_m": 16.8, "stories": 4 },
       "method": "measurement",
       "source": "Laser rangefinder from the opposite curb, three readings averaged",
       "date": "2027-01-15",
-      "photo": "evidence/2027-01-15-1842-beacon.jpg",
+      "photo": "evidence/2027-01-15-washington-st.jpg",
       "contributor": "your-handle",
       "note": "Parapet included."
     }
@@ -71,7 +69,7 @@ Steps:
 
 1. Click the feature in the viewer and copy its JSON from **Suggest a correction**. The `target` id is filled in for you.
 2. Keep only the fields you are correcting in `set`. Delete the `_context` block.
-3. Save it in a new file such as `corrections/2027-01-15-beacon-st.json`. One file per contribution keeps reviews simple.
+3. Save it in a new file such as `corrections/2027-01-15-washington-st.json`. One file per contribution keeps reviews simple.
 4. If you have a photo or document, add an evidence record or image in `evidence/`, following [`evidence/README.md`](evidence/README.md).
 5. Run `npm run bake && npm run verify`. The verifier checks that:
    - the target exists;
@@ -92,6 +90,7 @@ When a correction is applied:
 
 ```bash
 npm run fetch -- --refresh   # re-download every source into data/raw/
+npm run elevation            # re-measure heights and terrain (needs Python, see README)
 npm run bake                 # rebuild public/data/ and layers/catalog.json
 npm run verify
 ```
@@ -108,7 +107,7 @@ If a source's record count changes a lot, check why before committing. Then upda
    - record provenance for every derived value;
    - write `public/data/<layer>.json`;
    - add a complete `catalog.push({...})` entry (source, sourceUrl, license, snapshot, featureCount, provenance, gaps).
-4. **Verify it**: add checks to `scripts/check_project.mjs`, covering minimum count, schema, and features inside Brookline.
+4. **Verify it**: add checks to `scripts/check_project.mjs`, covering minimum count, schema, and features inside the area.
 5. **Render it**: add a module in `src/`, a toggle in the layer list, and an inspector renderer in `src/inspector.ts` with provenance badges.
 6. **Make it correctable** (optional): add its editable fields to `EDITABLE` in `scripts/lib/corrections.mjs`, and an id prefix to `layerForId`.
 7. **Document it** in `DATA_SOURCES.md` and `BASELINE.md`.
@@ -126,4 +125,4 @@ If a source's record count changes a lot, check why before committing. Then upda
 npm run build && npm run screenshots
 ```
 
-This serves `dist/` and opens it in headless Chromium, which lives in `node_modules`. If it is missing, install it with `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium`. The run fails on any console error, page error or WebGL warning. It writes `screenshots/*.png` and `screenshots/verification.json`.
+This serves `dist/` and opens it in headless Chromium, which lives in `node_modules`. If it is missing, install it with `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium`. The run fails on any console error, page error or WebGL warning. It writes `screenshots/*.png`. `npm run test:loading` checks a slow phone and failed downloads.

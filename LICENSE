@@ -28,33 +28,19 @@ The MIT licence above covers the original source code in this repository
 data. Files in public/data/ and data/raw/ are derived from the sources below
 and remain subject to their terms:
 
-* OpenStreetMap data (streets, sidewalks, cycleways, parks, water, trees not in
-  the Town inventory, transit tracks, bus routes, points of interest,
-  neighbourhood labels, town boundary):
+* OpenStreetMap data (building footprints, streets, sidewalks, cycleways, parks,
+  piers, water, addresses, points of interest, neighbourhood labels):
   © OpenStreetMap contributors, available under the Open Database License
   (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
   Derived databases that include OSM data must be shared under ODbL and must
   attribute OpenStreetMap. See https://www.openstreetmap.org/copyright.
 
-* Town of Brookline GIS (building footprints and heights, parcels, address
-  points, tree inventory, storefront survey, commercial areas): public records
-  published by the Town of Brookline, Massachusetts, through its ArcGIS Online
-  organisation. No explicit open licence is attached to these layers; they are
-  public records under Massachusetts law. Attribute "Town of Brookline GIS".
-  Parcel owner names and mailing addresses are intentionally excluded.
+* U.S. Geological Survey 3DEP lidar and elevation (building heights, terrain):
+  public domain.
 
-* MassGIS (Level 3 Assessors' Parcels attributes; Massachusetts Historical
-  Commission Inventory layer): Commonwealth of Massachusetts, MassGIS (Bureau of
-  Geographic Information). MassGIS data is free public data. Attribute
-  "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS".
-
-* MBTA (Green Line stops and GTFS route shapes, bus stops): Massachusetts Bay
-  Transportation Authority V3 API, used under the MassDOT Developers License
-  Agreement, https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf.
-
-* Terrain elevation: AWS Open Data "Terrain Tiles" (Mapzen/Tilezen terrarium
-  encoding). Within the United States the source is USGS 3DEP / NED, which is in
-  the public domain. See https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+* New Jersey Office of GIS, Parcels and MOD-IV Composite (tax lots): public data
+  of the State of New Jersey. Credit NJOGIS. The full terms were not confirmed.
+  Owner names and mailing addresses are intentionally excluded.
 
 * Community corrections in corrections/ and evidence records in evidence/ are
   contributed under CC0 1.0 unless a file states otherwise. Photos referenced by

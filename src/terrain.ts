@@ -12,6 +12,7 @@ export const LANDCOVER_COLORS: Record<string, string> = {
   pitch: '#bfd39a',
   playground: '#d7d9ae',
   wetland: '#b7cdb9',
+  pier: '#cdbfa6',
   water: '#9fc3d3',
 };
 
@@ -33,14 +34,14 @@ export function buildCoarseTerrain(world: World, ground: (x: number, y: number) 
 export interface TerrainLayer {
   loadOrtho: () => void;
   mesh: THREE.Mesh;
-  /** switch between the painted map (v0.1) and MassGIS 2025 aerial imagery */
+  /** switch between the painted map (v0.1) and aerial imagery */
   setGround: (aerial: boolean) => void;
   aerialReady: () => boolean;
   repaint: (opts: { parks: boolean; water: boolean }) => void;
   extent: { x0: number; y0: number; x1: number; y1: number };
 }
 
-/** Terrain mesh (10 m grid) textured with a painted land-cover + hillshade canvas. */
+/** Terrain mesh textured with a painted land-cover + hillshade canvas. */
 export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, mobile: boolean, parks: boolean): Promise<TerrainLayer> {
   const { cell, x0, y0, w, h } = world.meta.terrain;
   const t = world.terrain;
@@ -105,11 +106,11 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   hctx.putImageData(img, 0, 0);
   await nextFrame();
 
-  const townPath = new Path2D();
+  const areaPath = new Path2D();
   for (const ring of world.boundary) {
     const pts = pairs(ring);
-    pts.forEach(([x, y], k) => (k ? townPath.lineTo(...P(x, y)) : townPath.moveTo(...P(x, y))));
-    townPath.closePath();
+    pts.forEach(([x, y], k) => (k ? areaPath.lineTo(...P(x, y)) : areaPath.moveTo(...P(x, y))));
+    areaPath.closePath();
   }
 
   function polyPath(rings: number[][]) {
@@ -128,8 +129,8 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
 
-  // Overlay for the realistic (aerial) ground: a light park / water tint and the dashed town line, so the
-  // "Parks & water" toggle and the town boundary work in both looks.
+  // Overlay for the realistic (aerial) ground: a light park / water tint and the dashed area edge, so the
+  // "Parks & water" toggle and the area edge work in both looks.
   const OW = CW / 2, OH = OW;
   const ov = document.createElement('canvas');
   ov.width = OW; ov.height = OH;
@@ -156,7 +157,7 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     octx.strokeStyle = 'rgba(200, 70, 40, 0.9)';
     octx.lineWidth = 5;
     octx.setLineDash([22, 14]);
-    octx.stroke(townPath);
+    octx.stroke(areaPath);
     octx.setLineDash([]);
     overlayTex.needsUpdate = true;
   }
@@ -167,14 +168,20 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     ctx.fillStyle = '#e4ded2';
     ctx.fillRect(0, 0, CW, CH);
     ctx.fillStyle = '#efe9dc';
-    ctx.fill(townPath, 'evenodd');
+    ctx.fill(areaPath, 'evenodd');
+    // Shorelines go under the fills, so touching water polygons show no seam between them.
+    if (opts.water) for (const f of world.landcover) if (f.kind === 'water') {
+      ctx.strokeStyle = '#86b0c2';
+      ctx.lineWidth = 2.4;
+      ctx.stroke(polyPath(f.rings));
+    }
     for (const f of world.landcover) {
       if (f.kind === 'water' || f.kind === 'wetland' ? !opts.water : !opts.parks) continue;
       ctx.fillStyle = LANDCOVER_COLORS[f.kind] || '#d3dcb2';
       ctx.fill(polyPath(f.rings), 'evenodd');
       if (f.kind === 'water') {
-        ctx.strokeStyle = '#86b0c2';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = 0.8;
         ctx.stroke(polyPath(f.rings));
       }
     }
@@ -189,13 +196,13 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
         ctx.stroke(p);
       }
     }
-    // outside town: soften
+    // outside the modelled area: soften, but keep the river
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(228, 222, 210, 0.45)';
     const outside = new Path2D();
     outside.rect(0, 0, CW, CH);
-    outside.addPath(townPath);
+    outside.addPath(areaPath);
     ctx.fill(outside, 'evenodd');
     ctx.restore();
     // hillshade
@@ -203,11 +210,11 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(hs, 0, 0, CW, CH);
     ctx.globalCompositeOperation = 'source-over';
-    // town line
+    // area edge
     ctx.strokeStyle = 'rgba(168, 68, 42, 0.85)';
     ctx.lineWidth = 3;
     ctx.setLineDash([16, 10]);
-    ctx.stroke(townPath);
+    ctx.stroke(areaPath);
     ctx.setLineDash([]);
     texture.needsUpdate = true;
   }
@@ -218,7 +225,7 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
 
-  // aerial ground: public-domain MassGIS 2025 orthophoto, resampled to this grid by scripts/bake_ortho.mjs
+  // aerial ground: orthophoto resampled to this grid at bake time
   let aerialTex: THREE.Texture | null = null;
   let aerialMat: THREE.MeshStandardMaterial | null = null;
   let wantAerial = false;
@@ -250,7 +257,7 @@ diffuseColor.rgb *= mix(1.,.55+.72*mottling+.47*fine,grass*(1.-uSnow));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(1.0, 0.55, uWet);');
     };
     if (wantAerial) mesh.material = aerialMat;
-  }, undefined, () => console.warn('ground_ortho.jpg not found: run npm run ortho'));
+  }, undefined, () => console.warn('ground_ortho.jpg not found'));
   const setGround = (aerial: boolean) => {
     wantAerial = aerial;
     mesh.material = aerial && aerialMat ? aerialMat : mat;

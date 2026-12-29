@@ -12,7 +12,7 @@ function nearest(s,x,y) {
   return Math.hypot(x-s.x-t*s.u,y-s.y-t*s.v);
 }
 
-export function streetObjects(raw, {Grid, rails, transitLines, roads, buildings, trees, stores, busStops, inTown, chunk2, bboxOf}) {
+export function streetObjects(raw, {Grid, rails, transitLines, roads, buildings, trees, stores, busStops, inArea, chunk2, bboxOf}) {
   const lines = new Grid(32), walls = new Grid(32), occupied = new Grid(16), busy = new Grid(40);
   const features = [];
   const add = f => { features.push(f); occupied.insertPoint(f,f.x,f.y); };
@@ -23,7 +23,7 @@ export function streetObjects(raw, {Grid, rails, transitLines, roads, buildings,
     walls.insertBBox(ring,...bboxOf(ring));
   }
   const walks = [];
-  const tracks = [...rails.filter(r=>!r.tunnel),...transitLines.filter(l=>['Green-C','Green-D'].includes(l.route))]
+  const tracks = [...rails.filter(r=>!r.tunnel),...transitLines]
     .map(r=>({kind:'rail',w:r.route?4.2:3.2,c:r.c}));
   for (const r of [...roads,...tracks]) {
     if (r.bridge || r.tunnel) continue;
@@ -46,7 +46,7 @@ export function streetObjects(raw, {Grid, rails, transitLines, roads, buildings,
     if (!kind) continue;
     const p = e.center ?? e;
     const [x,y] = project(p.lon ?? (e.bounds.minlon+e.bounds.maxlon)/2,p.lat ?? (e.bounds.minlat+e.bounds.maxlat)/2).map(round);
-    if (!inTown(x,y)) continue;
+    if (!inArea(x,y)) continue;
     const id = 'osm-'+e.type+'-'+e.id;
     const near = lines.query(x,y,30).filter(s=>s.r.kind==='road'||(kind==='bench'&&['sidewalk','path'].includes(s.r.kind)))
       .sort((a,b)=>nearest(a,x,y)-nearest(b,x,y))[0];
@@ -92,7 +92,7 @@ export function streetObjects(raw, {Grid, rails, transitLines, roads, buildings,
       const x=round(s.x+(a-s.along)*s.u-offset*s.v), y=round(s.y+(a-s.along)*s.v+offset*s.u);
       const commercial = busy.query(x,y,45).some(p=>distance(p,{x,y})<45);
       if (!commercial && (lamp || hash%8!==0)) continue;
-      if (!inTown(x,y)||blocked(x,y)) continue;
+      if (!inArea(x,y)||blocked(x,y)) continue;
       if (lines.query(x,y,15).some(l=>['road','cycleway','crossing','rail'].includes(l.r.kind)&&nearest(l,x,y)<l.r.w/2+.6)) continue;
       if (occupied.query(x,y,lamp?20:2).some(p=>distance(p,{x,y})<(lamp&&p.kind==='lamp'?20:p.kind==='shelter'?2:1.25))) continue;
       const angle = Math.atan2(s.v,s.u)+(lamp?0:(hash&256?1:-1)*Math.PI/2+(hash%91-45)/100);

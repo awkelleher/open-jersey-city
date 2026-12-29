@@ -1,5 +1,5 @@
 // Solar position (NOAA General Solar Position algorithm, accuracy ~0.1°)
-// for Brookline. Used by the sunlight & shadow study and the time-of-day lighting.
+// for the modelled area. Used by the sunlight & shadow study and the time-of-day lighting.
 
 export type Season = 'summer' | 'equinox' | 'winter';
 

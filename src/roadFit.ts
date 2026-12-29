@@ -2,7 +2,7 @@ import type { RoadNet } from './roadnet';
 import { nextFrame } from './data';
 
 /**
- * Many OSM width tags in Brookline are right-of-way widths (40, 50 or 80 ft): drawn literally, asphalt
+ * Some OSM width tags are right-of-way widths, and class defaults can be too wide: drawn literally, asphalt
  * runs under the sidewalks to the shopfronts and lane paint lands on the pavement. Where parallel
  * sidewalks are mapped, narrow the drawn street to the gap between them. ESTIMATED: see BASELINE.md.
  * The tag itself is kept in wTag for the inspector and for corrections. Nothing is ever widened.

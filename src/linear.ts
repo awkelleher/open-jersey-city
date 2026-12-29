@@ -1,4 +1,3 @@
-import {coolidgeTransit} from './coolidgeTransit';
 import type { RoadNet } from './roadnet';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
@@ -34,7 +33,7 @@ export class RibbonBuilder {
   /**
    * real: colour in the realistic look; info: [surface code, half width, flags, lanes]
    * surface codes: 0 road, 1 sidewalk, 2 crossing, 3 path, 4 cycleway, 5 on-street bike lane, 6 steps, 7 rail,
-   * 8 curb face, 9 gutter, 10 tactile warning pad, 11 storefront paving, 12 asphalt shoulder
+   * 8 curb face, 9 gutter
    * flags: 1 two-way arterial (centre line), 2 one-way multi-lane (lane dashes), 4 edge lines
    */
   add(flat: number[], width: number, lift: number, color: THREE.Color, owner: number, offset = 0, fixedY?: (x: number, y: number) => number, real?: THREE.Color, info?: number[], step = 8) {
@@ -214,12 +213,6 @@ if (code < 0.5) {
   sc*=clamp(1.+1.68*relief,.52,1.58);
   heightField+=relief*.85;
   float patchWear = obFbm(axis*.49);
-  // At the Harvard / Beacon junction the two draped carriageways overlap.
-  // Use continuous world-space aggregate through the intersection instead
-  // of drawing each approach's gutter, wheel tracks and drains across it.
-  vec2 delta=vRW.xz-vec2(1571.,-1966.);
-  float approach=smoothstep(12.,19.,length(vec2(dot(delta,vec2(.93,-.37)),dot(delta,vec2(.37,.93))*.76)));
-  vec3 junction=sc*(1.+.24*(patchWear-.5));
   // Tar-edged utility trenches run with the lane. Feather distant cuts.
   vec2 repair = vec2(mod(ruv.x+5.,33.)-12.,ruv.y+.32*hw);
   float cut=max(abs(repair.x)-3.1,abs(repair.y)-.51)+.055*(breakup-.5);
@@ -249,10 +242,6 @@ if (code < 0.5) {
   if (mod(floor(flg / 2.0), 2.0) >= 1.0 && lanes > 1.5) {
     for (float i = 1.0; i < 6.0; i++) { if (i >= lanes) break; float c = -hw + i * 2.0 * hw / lanes; paint = max(paint, obLine(ruv.y, c, 0.12, pix) * step(fract(ruv.x / 12.0), 0.3)); }
   }
-  sc=mix(junction,sc,approach);
-  paint*=approach;
-  iron*=approach;
-  sheen*=approach;
 } else if (code < 1.5) {
   // concrete sidewalk slabs
   float slab = floor(ruv.x/1.52);
@@ -309,24 +298,6 @@ if(code==9.) {
     heightField-=slot;
   }
 }
-if(code==11.) {
-  vec2 paving=mat2(.93,.37,-.37,.93)*vRW.xz;
-  vec2 joint=abs(mod(paving+.76,1.52)-.76);
-  float cut=obLine(min(joint.x,joint.y),0.,.018,pixelWidth);
-  float occlusion=.44+.56*smoothstep(0.,1.05,ruv.y);
-  sc*=occlusion*(.89+.18*obH21(floor(paving/1.52))+.32*grit)*(1.-.54*cut*kd);
-  heightField-=cut;
-}
-if(code==10.) {
-  // cast tactile warning pad: staggered truncated domes on a yellow tile
-  vec2 cell=ruv/.0605;
-  cell.x+=.5*mod(floor(cell.y),2.);
-  float dome=1.-smoothstep(.2,.36,length(fract(cell)-.5));
-  float near=1.-smoothstep(.006,.03,pix);
-  sc=vec3(.72,.43,.055)*(.72+.3*grain+.34*grit)*mix(1.,.8+.34*dome,near);
-  sc*=.6+.4*smoothstep(0.,.03,edge);
-  heightField=mix(grit*.2,dome*1.2,near);
-}
 if(code==8.) {
   float speckle=obNoise(vec2(ruv.x,ruv.y)*86.);
   sc=vec3(.165,.157,.143)*(.58+.82*speckle)*(.6+.4*smoothstep(.0,.06,.45-edge));
@@ -370,27 +341,6 @@ function topOf(pos: number[], from: number, to: number): Top {
   return riderSurface([new THREE.Mesh(g)], () => -Infinity);
 }
 
-/** Where a crossing leaves the sidewalk: the pad sits on the last 0.6 m of concrete before the curb. */
-function tactilePad(c: number[], walk: Top, road: Top): number[] | null {
-  const pts = pairs(c);
-  let on = -1, d = 0;
-  for (let i = 1; i < pts.length && d < 9; i++) {
-    const [ax, ay] = pts[i - 1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, len = Math.hypot(dx, dy);
-    for (let t = 0; t < len; t += .1) {
-      const x = ax + dx * t / len, y = ay + dy * t / len;
-      if (walk(x, y) > -Infinity) on = d + t;
-      else if (on > .7 && road(x, y) > -Infinity) {
-        const ux = dx / len, uy = dy / len;
-        return [x - ux * .78, y - uy * .78, x - ux * .17, y - uy * .17];
-      }
-    }
-    d += len;
-  }
-  return null;
-}
-/** Tactile pads are illustrative and drawn only at the modelled corner (data metres). */
-const PADS = { x: 1571, y: 1972, r: 230 };
-
 export interface StreetLayers { streets: THREE.Mesh; bike: THREE.Mesh; roadTop: Top; setRealistic: (on: boolean) => void }
 
 export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, rails: World['transit']['rails']): Promise<StreetLayers> {
@@ -405,12 +355,11 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
   const tracks = new RibbonBuilder(ground);
   for (const t of rails) if (t.kind === 'light_rail' && !t.tunnel) tracks.add(t.c, 2.65, .33 + (t.bridge ? .6 : 0), c, 0);
   const trackTop = topOf(tracks.pos, 0, tracks.pos.length);
-  let roadTop: Top = () => -Infinity, walkTop: Top = roadTop;
-  let paved = 0, stage = 0;
+  let roadTop: Top = () => -Infinity;
+  let laidRoads = false;
   const laid = (lift: number, over: number): Ground => (x, y) => Math.max(roadTop(x, y), trackTop(x, y), ground(x, y) + lift) + over;
   for (const i of idx) {
-    if (stage === 0 && roads[i].kind !== 'road') { stage = 1; paved = sb.pos.length; roadTop = topOf(sb.pos, 0, paved); }
-    if (stage === 1 && order(roads[i]) === 2) { stage = 2; walkTop = topOf(sb.pos, paved, sb.pos.length); }
+    if (!laidRoads && roads[i].kind !== 'road') { laidRoads = true; roadTop = topOf(sb.pos, 0, sb.pos.length); }
     if (performance.now() - start > 12) {
       await nextFrame();
       start = performance.now();
@@ -424,10 +373,6 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
     }
     if (r.kind === 'crossing') {
       sb.add(r.c, r.w, 0, c.set(ROAD_COLOURS.crossing), i, 0, laid(.3 + bridgeLift, .012), rc.set(REAL_COLOURS.crossing), [2, r.w / 2, 0, 0], 1);
-      if (Math.hypot(r.c[0] - PADS.x, r.c[1] - PADS.y) < PADS.r) for (const way of [r.c, pairs(r.c).reverse().flat()]) {
-        const pad = tactilePad(way, walkTop, roadTop);
-        if (pad) sb.add(pad, 1.5, .009, c.set(ROAD_COLOURS.sidewalk), i, 0, (x, y) => Math.max(walkTop(x, y), ground(x, y) + .4), rc.set('#c9942c'), [10, .75, 0, 0]);
-      }
       continue;
     }
     let key: string;
@@ -453,31 +398,6 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
           rc.set('#505052'),[9,width/2,side,0]);
       }
     }
-  }
-  // Illustrative infill inside the mapped Pierce curb. Its inner edge
-  // follows the building, with a shallow fall to the public sidewalk.
-  const corner = roads.findIndex(r=>r.id==='osm-way-952081348');
-  if (corner>=0) {
-    const walk = c.set(ROAD_COLOURS.sidewalk);
-    // Follow the centreline to keep the infill underneath the curb ribbon.
-    const rim = [[1534.91,1965.51],[1545.47,1968.63],[1553.8,1972.3],
-      [1555.4,1974.8],[1555.7,1977.7],[1555.3,1979.7],[1553.4,1983]];
-    const wall = [[1533.6,1968.7],[1543.8,1973.1],[1547.4,1974.5],
-      [1549.4,1976.1],[1549.7,1977.4],[1549.9,1979.6],[1548.6,1981.4]];
-    for(let i=1;i<rim.length;i++){
-      for(const [j,inner] of [[i-1,0],[i,1],[i-1,1],[i-1,0],[i,0],[i,1]]){
-        const [x,y]=(inner?wall:rim)[j];
-        sb.pos.push(x,ground(x,y)+.386,-y);
-        sb.col.push(walk.r,walk.g,walk.b);
-        sb.real.push(.30,.28,.25);
-        sb.ruv.push(x*.93+y*.37,Math.hypot(x-wall[j][0],y-wall[j][1]));
-        sb.rinfo.push(11,6,0,0);
-      }
-      sb.faceOwner.push(corner,corner);
-    }
-    // Recess the asphalt shoulder under the meeting of the two road meshes.
-    sb.add([1550,1971,1561,1975],7,.255,c.set(ROAD_COLOURS.major),corner,0,
-      undefined,rc.set(REAL_COLOURS.major),[12,3,0,0]);
   }
   // on-street facilities: one ribbon per side that has one, placed by the shared lane rule (bikelane.ts)
   for (const i of idx) {
@@ -529,9 +449,9 @@ export function buildParcelLines(world: World, ground: Ground): THREE.LineSegmen
   return m;
 }
 
-export const GREEN = '#00843d';
+export const RAIL_COLOUR = '#2f6fa8';
 
-export function buildTransitLines(world: World, ground: Ground, roadTop: Top): THREE.Group {
+export function buildTransitLines(world: World, ground: Ground): THREE.Group {
   const grp = new THREE.Group();
   grp.name = 'transit';
   const rb = new RibbonBuilder(ground);
@@ -544,14 +464,13 @@ export function buildTransitLines(world: World, ground: Ground, roadTop: Top): T
   const rails = rb.build(ribbonMaterial(-8), 'rails');
   const thematicRails=rails.material, track=roadMaterial(-8);
   grp.add(rails);
-  // Green Line C & D service shapes (MBTA GTFS) as a thicker green band
+  // service lines as a thicker band
   const gl = new RibbonBuilder(ground);
   world.transit.lines.forEach((l, i) => {
-    if (l.route !== 'Green-C' && l.route !== 'Green-D') return;
-    gl.add(l.c, 4.2, 0.6, c.set(GREEN), i);
+    gl.add(l.c, 4.2, 0.6, c.set(RAIL_COLOUR), i);
   });
-  const glMesh = gl.build(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 }), 'greenline');
-  glMesh.userData.layer = 'greenline';
+  const glMesh = gl.build(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 }), 'railline');
+  glMesh.userData.layer = 'railline';
   grp.add(glMesh);
   // bus routes as thin draped lines
   const bus: number[] = [];
@@ -568,18 +487,14 @@ export function buildTransitLines(world: World, ground: Ground, roadTop: Top): T
   const busLines = new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: '#c0782a', transparent: true, opacity: 0.8 }));
   busLines.name = 'busroutes';
   grp.add(busLines);
-  const corner=coolidgeTransit(world,ground,roadTop);
-  corner.visible=false;
-  grp.add(corner);
   grp.userData.streetView=(on:boolean)=>{
-    corner.visible=on;
     glMesh.visible=busLines.visible=!on;
     rails.material=on?track:thematicRails;
   };
   return grp;
 }
 
-/** MBTA stop points often fall in the carriageway. Stand the (illustrative) post at the curb beside it. */
+/** Bus stop points often fall in the carriageway. Stand the (illustrative) post at the curb beside it. */
 function curbside(net: RoadNet, x: number, y: number): [number, number] {
   const n = net.nearest(x, y, 14, s => s.drive && net.roads[s.ri].hw !== 'service');
   if (!n || n.dist > n.seg.halfW + .3) return [x, y];
@@ -594,13 +509,12 @@ export function buildStops(world: World, heights: Map<object, number>, net: Road
   /** oversized map symbols: they belong to the Atlas, not to the street */
   const markers = new THREE.Group();
   group.add(markers);
-  const stMat = new THREE.MeshLambertMaterial({ color: GREEN });
+  const stMat = new THREE.MeshLambertMaterial({ color: RAIL_COLOUR });
   const capMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
   const poleGeo = new THREE.CylinderGeometry(0.35, 0.35, 9, 8);
   const discGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.7, 24);
   const capGeo = new THREE.CylinderGeometry(1.6, 1.6, 0.75, 24);
   world.transit.stations.forEach((s, i) => {
-    if (!s.routes?.some((r) => r === 'Green-C' || r === 'Green-D')) return;
     const g = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, stMat);
     pole.position.y = 4.5;
@@ -618,7 +532,7 @@ export function buildStops(world: World, heights: Map<object, number>, net: Road
   });
   // bus stops: instanced posts
   const n = world.transit.busStops.length;
-  // Preserve the MBTA instance index used for picking.
+  // Preserve the stop index used for picking.
   const panel = (w:number,h:number,d:number,y:number,hex:number) => {
     const g = new THREE.BoxGeometry(w,h,d).translate(0,y,0);
     const c = new THREE.Color(hex);

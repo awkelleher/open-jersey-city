@@ -1,9 +1,13 @@
-// Project-level configuration for the viewer.
-export const CONFIG = {
+import type { Mode } from './main';
+
+// Project-level configuration for the viewer. The modelled area and its data
+// sources are in config/area.json.
+export const CONFIG: { repoUrl: string; modes: Mode[] } = {
   /**
-   * Public repository URL (e.g. "https://github.com/<org>/open-brookline").
-   * When set, "Suggest a correction"
-   * offers a pre-filled "Open GitHub issue" link.
+   * Public repository URL. When set, "Suggest a correction" offers a
+   * pre-filled "Open GitHub issue" link.
    */
-  repoUrl: 'https://github.com/citizenlee/openbrookline',
+  repoUrl: '',
+  /** Travel modes offered. Walk, bike and jet pack join once they are checked against this area. */
+  modes: ['atlas', 'xray'],
 };

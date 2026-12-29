@@ -1,4 +1,3 @@
-import type { Preview, Proposal } from './buildingPreview';
 import './notes.css';
 import { CONFIG } from './config';
 
@@ -6,10 +5,10 @@ export interface Pin {
   place:string; mode:string; target?:string;
   lat?:number; lon?:number; heading?:number; height?:number;
 }
-interface Note { id:string; pin:Pin; date:string; text:string; photo?:string; proposal?:Proposal }
+interface Note { id:string; pin:Pin; date:string; text:string; photo?:string }
 async function storeNote(action:'list'|'put'|'delete',note?:Note):Promise<Note[]> {
   return new Promise((resolve,reject)=>{
-    const request=indexedDB.open('brookline-field-notes',1);
+    const request=indexedDB.open('open-jersey-city-notes',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('notes',{keyPath:'id'});
     request.onerror=()=>reject(request.error);
     request.onsuccess=()=>{
@@ -38,7 +37,7 @@ async function cleanPhoto(file:File){
     return url;
   }finally{image.close();}
 }
-export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,preview:(id:string)=>Preview|undefined){
+export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean){
   const dock=document.createElement('div');
   dock.id='field-tools';
   dock.innerHTML='<button id="inspect-place" title="Inspect the center of the view (I)">Inspect</button><button id="add-note" title="Leave a note (N)">＋ Leave a note</button>';
@@ -48,28 +47,14 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
   dialog.innerHTML=`
     <header><h2 id="note-heading">Leave a note</h2><button id="finish-note" aria-label="Close">×</button></header>
     <strong id="note-place"></strong><div id="note-pin"></div>
-    <details id="proposal"><summary>Explore or edit this building</summary>
-      <canvas width="720" height="460" aria-label="Isolated model"></canvas>
-      <label>Rotate <input id="orbit" type="range" min="-180" max="180" value="30"></label>
-      <label>Height (m) <input id="metres" type="number" min="1" max="150" step=".1"></label>
-      <label>Sign sample <input id="shop-name" maxlength="68" placeholder="Storefront name"></label>
-      <label>Sign colour <input id="finish" type="color" value="#184538"></label>
-      <button id="compare">Show current</button><button id="undo-edit">Reset edits</button>
-      <p>Height scales the model. A single modeled sign updates in place. For other buildings, describe where the sample belongs.</p>
-    </details>
     <label for="note-text">What did you notice?</label>
     <textarea autofocus id="note-text" maxlength="800" placeholder="The doorway is one bay farther left."></textarea>
     <label class="note-drop" for="note-file">＋ Add or drop a photo<input type="file" id="note-file" accept="image/jpeg,image/png,image/webp"></label>
-    <div id="note-image" hidden><img alt="Review your photo"><button id="remove-photo">Remove</button><a download="brookline-photo.jpg">Save clean copy</a></div>
+    <div id="note-image" hidden><img alt="Review your photo"><button id="remove-photo">Remove</button><a download="note-photo.jpg">Save clean copy</a></div>
     <p id="photo-advice" hidden>File metadata removed. Check faces, plates, reflections and private interiors yourself. Only share photos you own and want made public.</p>
     <p id="note-status" role="status"></p>
     <footer><button id="save-note">Save on device</button><button id="review-note">Share…</button></footer>
     <details id="share-options"><summary>Export for review</summary>
-      <div id="inbox-note" hidden>
-        <p>Send this note, map pin and optional photo to the site operator for private review. This does not grant publication rights.</p>
-        <label><input id="agree-note" type="checkbox"> I can share this material and have removed personal details.</label>
-        <button id="send-note">Send for review</button>
-      </div>
       <p>Download the note and photo together. Nothing is sent automatically.</p>
       <button id="export-note">Download note file</button>
       <div id="github-note"><p>GitHub issues are public. Review the note and pin first. Attach the clean copy yourself on GitHub if you want it included.</p>
@@ -82,30 +67,6 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
   const status=el('#note-status'),pic=el<HTMLImageElement>('img'),image=el('#note-image');
   const options=el<HTMLDetailsElement>('#share-options'),saved=el<HTMLDetailsElement>('#my-notes');
   let note:Note,dirty=false,token=0,busy=false;
-  const edit=el<HTMLDetailsElement>('#proposal'),orbit=el<HTMLInputElement>('#orbit'),height=el<HTMLInputElement>('#metres');
-  const title=el<HTMLInputElement>('#shop-name'),finish=el<HTMLInputElement>('#finish');
-  let model:Preview|undefined,original=false;
-  function refresh(){
-    model?.draw(el<HTMLCanvasElement>('canvas'),+orbit.value*Math.PI/180,original?undefined:note.proposal);
-    el('#compare').textContent=original?'Show proposal':'Show current';
-  }
-  function reset(){
-    height.value=String(note.proposal?.height??model?.height??0);
-    title.value=note.proposal?.sign??'';finish.value=note.proposal?.colour??'#184538';original=false;refresh();
-  }
-  edit.ontoggle=()=>{
-    if(edit.open&&note.pin.target){model??=preview(note.pin.target);if(!model){edit.hidden=true;return}reset()}
-  };
-  orbit.oninput=refresh;
-  el('#compare').onclick=()=>{original=!original;refresh()};
-  el('#undo-edit').onclick=()=>{delete note.proposal;dirty=true;el<HTMLInputElement>('#agree-note').checked=false;reset()};
-  height.onchange=title.oninput=finish.onchange=()=>{
-    if(!model)return;
-    if(!height.value||!height.validity.valid)height.value=String(model.height);
-    note.proposal={height:+height.value,sign:title.value.trim(),colour:finish.value};
-    dirty=true;original=false;el<HTMLInputElement>('#agree-note').checked=false;refresh();
-  };
-  dialog.onclose=()=>{model?.dispose();model=undefined};
   const showPhoto=()=>{
     image.hidden=el('#photo-advice').hidden=!note.photo;
     if(note.photo){pic.src=note.photo;el<HTMLAnchorElement>('a').href=note.photo;}
@@ -116,8 +77,6 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
     dialog.querySelectorAll<HTMLButtonElement>('button:not(#finish-note)').forEach(b=>b.disabled=on);
   }
   function show(n:Note){
-    el<HTMLInputElement>('#agree-note').checked=false;
-    model?.dispose();model=undefined;edit.open=false;edit.hidden=!n.pin.target?.startsWith('bldg-');
     note=n;dirty=false;token++;loading(false);
     text.value=note.text;options.open=saved.open=false;status.textContent='';
     el('#note-place').textContent=note.pin.place;
@@ -151,13 +110,13 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
   function close(){if(discard()){token++;dialog.close();}}
   dialog.oncancel=e=>{e.preventDefault();close();};
   el('#finish-note').onclick=close;
-  text.oninput=()=>{el<HTMLInputElement>('#agree-note').checked=false;dirty=true;note.text=text.value;status.textContent='';};
+  text.oninput=()=>{dirty=true;note.text=text.value;status.textContent='';};
   async function attach(f:File){
     const epoch=++token;
     loading(true);status.textContent='Preparing photo…';
     try{
       const photo=await cleanPhoto(f);if(epoch!==token)return;
-      el<HTMLInputElement>('#agree-note').checked=false;note.photo=photo;dirty=true;showPhoto();status.textContent='Photo ready for review.';
+      note.photo=photo;dirty=true;showPhoto();status.textContent='Photo ready for review.';
     }catch{if(epoch===token)status.textContent='Choose a readable JPEG, PNG or WebP up to 24 MB.';}
     finally{if(epoch===token)loading(false);}
   }
@@ -168,14 +127,14 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
   el('#remove-photo').onclick=()=>{delete note.photo;dirty=true;showPhoto();status.textContent='';};
   function valid(){
     if(busy)return false;
-    if(note.text.trim()||note.photo||note.proposal)return true;
+    if(note.text.trim()||note.photo)return true;
     status.textContent='Add a note or photo first.';text.focus();return false;
   }
   el('#save-note').onclick=async()=>{
     if(!valid())return;
     const snapshot={...note};
     try{list(await storeNote('put',snapshot));
-      if(snapshot.id===note.id&&snapshot.text===note.text&&snapshot.photo===note.photo&&snapshot.proposal===note.proposal){
+      if(snapshot.id===note.id&&snapshot.text===note.text&&snapshot.photo===note.photo){
         dirty=false;status.textContent='Saved on this device. It has not been sent.';
       }
     }catch{status.textContent='Storage unavailable or full. Download the note file instead.';options.open=true;}
@@ -184,28 +143,12 @@ export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean,pr
   el('#export-note').onclick=()=>{
     if(!valid())return;
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(note)],{type:'application/json'}));
-    a.download='brookline-'+note.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  };
-  el('#inbox-note').hidden=!import.meta.env.VITE_FIELD_INBOX;
-  el('#send-note').onclick=async()=>{
-    if(!valid())return;
-    if(!el<HTMLInputElement>('#agree-note').checked){status.textContent='Confirm the privacy check before sending.';status.scrollIntoView({block:'nearest'});return;}
-    const snapshot={...note},epoch=token;
-    loading(true);status.textContent='Sending…';
-    try{
-      const r=await fetch(import.meta.env.BASE_URL+'field-note',{method:'POST',headers:{'Content-Type':'application/json','X-Field-Note':'1'},
-        body:JSON.stringify({...snapshot,consent:true}),signal:AbortSignal.timeout(20000)});
-      if(r.status!==201)throw Error();
-      if(epoch!==token)return;
-      if(snapshot.text===note.text&&snapshot.photo===note.photo&&snapshot.proposal===note.proposal)dirty=false;
-      options.open=false;status.textContent='Received for private review. Nothing was published.';
-    }catch{if(epoch===token)status.textContent='Could not confirm delivery. Save on this device or download the note.';}
-    finally{if(epoch===token){loading(false);status.scrollIntoView({block:'nearest'});}}
+    a.download='note-'+note.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   el('#github-note').hidden=!CONFIG.repoUrl;
   el('#open-issue').onclick=()=>{
     if(!valid())return;
-    const body=[note.text,'','Recorded '+note.date,JSON.stringify(note.pin),note.proposal?JSON.stringify(note.proposal):"",note.photo?'Attach the reviewed photo separately and specify its license.':''].join('\n');
+    const body=[note.text,'','Recorded '+note.date,JSON.stringify(note.pin),note.photo?'Attach the reviewed photo separately and specify its license.':''].join('\n');
     window.open(CONFIG.repoUrl+'/issues/new?'+new URLSearchParams({title:'Field note · '+note.pin.place,body}),'_blank','noopener,noreferrer');
   };
   dock.querySelector<HTMLButtonElement>('#add-note')!.onclick=()=>open();

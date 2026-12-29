@@ -7,7 +7,7 @@ Community corrections are applied on top of the public baseline at bake time (`n
 | Field | Meaning |
 |---|---|
 | `id` | Unique id, `c-YYYYMMDD-short-slug` |
-| `target` | Feature id from the viewer inspector, e.g. `bldg-2eb31757`, `parcel-082-0900`, `tree-8838`, `stop-place-cool`, `osm-way-123` |
+| `target` | Feature id from the viewer inspector, e.g. `bldg-w259686624`, `parcel-14502-12`, `osm-way-123` |
 | `set` | The corrected fields (see below). Include only what you are changing. |
 | `source` | How you know: site visit, photo, permit, assessor card, atlas, article… |
 | `date` | `YYYY-MM-DD`: when you observed it or consulted the source |
@@ -46,7 +46,7 @@ Community corrections are applied on top of the public baseline at bake time (`n
 | Stops (`stop-`) | `name`, `note` | text | |
 | | `wheelchair` | boolean | |
 
-Street corrections are also worth contributing upstream to OpenStreetMap, which is where Open Brookline's street data comes from.
+Street corrections are also worth contributing upstream to OpenStreetMap, which is where the street data comes from.
 
 ## What happens on bake
 
@@ -58,8 +58,8 @@ Street corrections are also worth contributing upstream to OpenStreetMap, which 
 
 Everything applied is listed in `public/data/corrections_applied.json`. `npm run verify` fails if a correction is malformed, targets a feature that doesn't exist, or references a missing evidence file.
 
-`2026-12-26-worked-examples.json` holds two documentary examples. They are drawn from public records (NPS, MACRIS, the theatre's published address) and change no measured values.
+There are no corrections yet.
 
 ### Facade and roof corrections
 
-Facades in the realistic look are drawn from rules (see `DATA_SOURCES.md`, section 8), so every wall material and colour starts as *estimated*. A correction with `facade_material`, `facade_colour`, `roof_shape` or `roof_colour` replaces the rule for that building. The inspector then shows "Facade: verified" and quotes your value. A photo you took from the street is the best evidence for these fields.
+Facades are not drawn yet. A correction with `facade_material`, `facade_colour`, `roof_shape` or `roof_colour` replaces the rule for that building. The inspector then shows "Facade: verified" and quotes your value. A photo you took from the street is the best evidence for these fields.

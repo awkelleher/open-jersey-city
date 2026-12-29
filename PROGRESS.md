@@ -71,5 +71,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] 306 sailboats and motorboats at the mapped docks, and five under way.
 - [x] Five ferries on mapped routes that dock, wait, back out and give way to each other.
 - [x] Upper New York Bay is water. Its corner of the model was drawn as land.
-- [x] Still 60 fps in every test view on Intel UHD 770 graphics.
-- [ ] The first switch to the jet pack freezes for about 2.5 s on that chip. It did before this stage too.
+- [x] 60 fps in every test view on an NVIDIA RTX A2000 at the high setting, and in five new views on Intel UHD 770 graphics at the low setting and 70% resolution, which the viewer picks there by itself.
+
+## 2026-12-29: first flight
+
+- [x] The first flight above 26 m froze for 2.5 s at the high setting, because the view then switched to a second version of every shader. It now uses one version at every height: 0.2 s. The low setting never had this freeze.

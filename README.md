@@ -96,7 +96,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
 - **Not every restaurant has a link.** Of 96 places to eat and drink, 61 link to a menu and 13 more to a website only. 3 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 15 nothing was found, and 7 are reported closed or moved, with the source shown. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
 - **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
-- **Speed was tested on one desktop computer**, not on a real laptop or phone. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
+- **Speed was tested on one desktop computer**, not on a real laptop or phone. Its NVIDIA RTX A2000 card holds 60 fps at the high setting. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.
 - **A tax lot has one year built**, even when it holds several buildings.
 - **No Jersey City source was found** for the original project's parking regulations, permit signs or transit rides, so those features were removed.

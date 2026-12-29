@@ -294,6 +294,22 @@ try {
   for (const w of ['rain', 'snow', 'fog', 'clear']) { await page.evaluate((w) => window.ob.setWeather(w), w); await page.waitForTimeout(150); }
 
   await phoneCheck;
+
+  // Climbing must not need a second set of shaders: building them froze the first flight for 2.5 seconds.
+  // Needs a fresh page, because shaders are kept once made.
+  step = 'first flight';
+  const flight = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  flight.on('pageerror', (e) => problems.push(`first flight: ${e.message}`));
+  await flight.goto('http://127.0.0.1:4179/');
+  await flight.waitForFunction(() => window.ob?.ready, null, { timeout: 60_000 });
+  const shaders = () => flight.evaluate(() => window.ob._three.renderer.info.programs.length);
+  await flight.evaluate(() => { const { ob } = window; ob.setQuality('high'); ob.rideAt('jet', 150, 5, 97); ob.ride.z = ob.groundAt(150, 5) + 8; });
+  await flight.waitForTimeout(800);
+  const low = await shaders();
+  await flight.evaluate(() => { window.ob.ride.z += 70; });
+  await flight.waitForTimeout(1000);
+  const added = await shaders() - low;
+  assert(added <= 5, `flying above the roofs needs no new set of shaders (${added} added)`);
 } finally {
   await browser.close();
   await server.close();

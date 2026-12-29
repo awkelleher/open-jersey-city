@@ -430,7 +430,9 @@ export class Atmosphere {
   }
 
   render() {
-    if (this.realistic && this.composer && this.bloom && (this.nearGround || this.sunEl < 12)) {
+    // Used at every height: drawing straight to the screen needs a second version of every shader,
+    // and building those on the way up froze the view for 2.5 seconds.
+    if (this.realistic && this.composer && this.bloom) {
       this.streetLight.pass.enabled=this.nearGround;
       this.bloom.enabled=this.sunEl<12;
       if(this.nearGround) this.streetLight.prepare(this.camera,this.composer.readBuffer);

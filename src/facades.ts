@@ -164,7 +164,7 @@ export class FacadeLayer {
           const below = !onGround && within([this.outlines(bi)], w.ax + w.dx * w.len / 2 + nx * .4, w.ay + w.dy * w.len / 2 + ny * .4);
           const street = facing(angle), rear = !!f.faces && turned(f.faces[0] + 180, angle) < 38;
           const touching = [.2, .5, .8].filter((t) => this.footprints.at(w.ax + w.dx * w.len * t + nx * .6, w.ay + w.dy * w.len * t + ny * .6, bi) >= 0).length >= 2;
-          const blank = plant || (low || f.kind === 'tenement') && (touching || !!f.faces && !street && !rear) || touching && !street && b.h < 35;
+          const blank = b.open || plant || (low || f.kind === 'tenement') && (touching || !!f.faces && !street && !rear) || touching && !street && b.h < 35;
           const bays = Math.max(1, Math.round(w.run / p.bay)), bw = w.run / bays;
           const ww = Math.min(bw * p.wide, p.max);
           const cornice = street && CORNICED.has(f.kind) && !plant && last && eave > 5;

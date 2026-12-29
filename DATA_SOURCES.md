@@ -4,7 +4,7 @@ What each layer is built from, how it is requested and under what terms. `layers
 
 ## OpenStreetMap
 
-Requested through the Overpass API by `scripts/fetch_all.mjs` on 2026-12-29: buildings and building parts, highways, parks, water, piers, addresses, named places and points of interest.
+Requested through the Overpass API by `scripts/fetch_all.mjs` on 2026-12-29: buildings and building parts, highways, parks, water, piers, addresses, named places, points of interest, transit, trees and street furniture.
 
 Terms: © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Databases derived from it must be shared under the same license.
 
@@ -34,7 +34,21 @@ Terms: the portal states no license. Only facts were copied. The Paulus Hook ext
 
 ## New Jersey 2025 aerial imagery
 
-NJ Office of Information Technology, Office of GIS. Used by eye only so far: to confirm the two Vantage towers and trace the outline of one. No imagery is included in the repository.
+State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS ([page](https://nj.gov/njgin/edata/imagery/)). `scripts/python/fetch_imagery.py` reads only the blocks it needs from 12 public tiles. The result is stored as `public/data/ground_ortho.jpg` and a smaller copy for phones.
+
+Terms: public, including redistribution, with credit to NJOGIS. Altered copies must say so. This one is altered: resampled, shadows softened, colours balanced.
+
+It was also used by eye to confirm the two Vantage towers and trace the outline of one.
+
+## Jersey City tree inventory
+
+Jersey City Office of Sustainability, surveyed from 2020-11 to 2021-08. 1,322 records in the area: 1,288 trees and 34 stumps. Only tree facts are requested. The records also hold surveyors' names and free-text notes, which are never requested, and `npm run verify` checks for them.
+
+Terms: **no license is stated.** The source is credited. Ask the city before relying on it for anything beyond this project.
+
+## Transit
+
+OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bus stops and routes, ferry terminals and routes. Requested on the same day as the other OpenStreetMap layers. The published PATH schedule feed expired on 2026-06-01, so no timetable is used.
 
 ## Published heights
 
@@ -42,8 +56,6 @@ NJ Office of Information Technology, Office of GIS. Used by eye only so far: to 
 
 ## Planned, not used yet
 
-- **Jersey City 2021 tree inventory**, Office of Sustainability, collected from 2020-11-23 to 2021-08-05. 1,322 records in the area. No license is stated.
-- **Transit**: OpenStreetMap tracks and stops for PATH, Hudson-Bergen Light Rail, buses and ferries. The published PATH schedule feed expired on 2026-06-01.
 - **Traffic**: federal HPMS 2023 volumes. Terms not confirmed.
 
 ## Not used

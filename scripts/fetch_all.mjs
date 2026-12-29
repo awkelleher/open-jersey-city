@@ -5,10 +5,10 @@
 //   node scripts/fetch_all.mjs --refresh  # re-download everything
 //   node scripts/fetch_all.mjs osm        # only some groups
 //
-// Groups: parcels, osm. Lidar and terrain are large binary files and are
-// fetched by scripts/python/fetch_elevation.py (npm run elevation).
+// Groups: parcels, osm, transit, trees. Lidar, terrain and aerial imagery are
+// large binary files, fetched by the scripts in scripts/python/.
 
-import { arcgisLayer, overpass } from './lib/fetchers.mjs';
+import { arcgisLayer, cachedJSON, overpass } from './lib/fetchers.mjs';
 import { AREA } from './lib/area.mjs';
 import { BBOX, project, unproject } from './lib/geo.mjs';
 
@@ -66,7 +66,41 @@ async function osm() {
     );out center tags;`);
 }
 
-const groups = { parcels, osm };
+async function transit() {
+  console.log('Transit and street furniture (OpenStreetMap)');
+  const bb = `(${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east})`, head = '[out:json][timeout:180];';
+  await overpass('osm_transit.json', `${head}(
+      way[railway~"^(light_rail|tram|subway|rail)$"]${bb};
+      way[railway=platform]${bb};
+      node[railway~"^(station|halt|stop|subway_entrance)$"]${bb};
+      nwr[amenity=ferry_terminal]${bb};
+      way[route=ferry]${bb};
+      node[highway=bus_stop]${bb};
+    );out geom;`);
+  await overpass('osm_bus_routes.json', `${head}rel[route=bus]${bb};out geom${bb};`);
+  await overpass('osm_furniture.json', `${head}(
+      nwr[amenity~"^(bench|post_box|waste_basket|bicycle_parking|bicycle_rental|drinking_water)$"]${bb};
+      nwr[amenity=shelter][shelter_type=public_transport]${bb};
+      nwr[leisure=picnic_table]${bb};
+      node[emergency=fire_hydrant]${bb};
+      node[highway~"^(street_lamp|traffic_signals)$"]${bb};
+    );out center tags;`);
+}
+
+// The city's records also name the surveyor who last edited each tree, in two
+// fields. Like parcel owners, those are never requested.
+const TREE_FIELDS = ['id', 'geo_point_2d', 'active', 'spp_com', 'spp_bot', 'dbh', 'cond', 'spacetype', 'ohutility', 'length', 'width', 'address', 'street', 'onstr', 'inspect_dt'];
+
+async function trees() {
+  const { url } = AREA.sources.trees;
+  console.log('Trees (Jersey City inventory, OpenStreetMap)');
+  const q = new URLSearchParams({ select: TREE_FIELDS.join(','), where: `in_bbox(geo_point_2d,${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east})` });
+  await cachedJSON('city_trees.json', `${url}/exports/json?${q}`);
+  const bb = `(${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east})`;
+  await overpass('osm_trees.json', `[out:json][timeout:120];(node[natural=tree]${bb};way[natural=tree_row]${bb};);out geom;`);
+}
+
+const groups = { parcels, osm, transit, trees };
 for (const [name, fn] of Object.entries(groups)) {
   if (!run(name)) continue;
   try {

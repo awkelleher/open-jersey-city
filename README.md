@@ -4,7 +4,7 @@ A 3D model of Paulus Hook and Exchange Place in Jersey City, New Jersey, that ru
 
 ![Paulus Hook and Exchange Place from the Hudson](screenshots/01-overview.png)
 
-This is stage 3: buildings now have fronts. Rowhouses, apartments, towers and shops follow recorded materials, storeys and business names where they exist. Colours, windows, doors and trim are illustrative. Trees, piers, stations and ground imagery come next.
+This is stage 4. Buildings have fronts, and the waterfront, piers, PATH and Light Rail, trees and an aerial photo of the ground are in place. Positions, heights, names and species come from records. Finishes, tree crowns, station designs and the moving trams are illustrative.
 
 ## Run it
 
@@ -20,6 +20,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
+- **Layers** turns trees, transit, street objects, parks and more on and off.
 
 | | Move | Also |
 |---|---|---|
@@ -32,6 +33,8 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 ![Rowhouses on Grand Street](screenshots/20-rowhouses.png)
 
 ![Biking on York Street](screenshots/14-bike.png)
+
+![Exchange Place Light Rail station](screenshots/30-light-rail.png)
 
 ## What the labels mean
 
@@ -51,13 +54,12 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Terrain | USGS 3DEP 1 m elevation model from the same survey | Public domain |
 | Tax lots, class, year built, building code | New Jersey Office of GIS, Parcels and MOD-IV | Public data, credit NJOGIS. Full terms not confirmed |
 | Rowhouse types, facings and storeys | National Register surveys of [Paulus Hook](https://data.jerseycitynj.gov/explore/dataset/paulus-hook-historic-district-designation-report-1980/) and [Van Vorst Park](https://data.jerseycitynj.gov/explore/dataset/van-vorst-park-historic-district-designation-report-1977/), 1977 to 1984 | Facts only. The city's pages state no license |
+| Pier decks, sea walls | Same USGS lidar, matched to OpenStreetMap outlines | Public domain |
+| Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
+| Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
+| Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
-Planned for stage 4:
-
-- **Jersey City 2021 tree inventory** (Office of Sustainability). **The city's data page states no license.** It will be credited. Ask the city before relying on it for anything beyond this project.
-- **New Jersey 2025 aerial imagery** (NJ Office of Information Technology, Office of GIS).
-
-Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded.
+Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded, and neither are the surveyors' names in the tree records.
 
 ## How accurate are the heights?
 
@@ -75,9 +77,16 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Historic surveys are about 45 years old**, and fronts may have been altered or restored since.
 - **Bay windows, balconies, fire escapes and rooftop equipment are not drawn.** You can walk through stoops.
 - **Roofs are flat steps.** Thin crowns and masts are left out, which is why Exchange Place Centre reads low.
-- **Piers are painted flat** at the level of the ground or water below, so walking on the ferry pier puts you at water level. Narrow finger piers are not drawn yet.
+- **Each pier is one flat level**, measured by lidar. Two docks had no returns and use the height of similar ones. Floating docks sit at the tide of the survey day.
+- **The water has no depth or tide.** It is drawn at the −0.7 m level in the elevation model.
+- **Docks mapped as lines have estimated widths**, and you cannot walk on them. Railings are not mapped, so none are drawn.
+- **PATH is underground.** Its tunnels show as a line on the map. Three street entrances are drawn; five more are inside buildings.
+- **The trams run to no timetable.** Shelters, wires, poles and signs are illustrative.
+- **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
+- **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
+- **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
 - **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
-- **The PATH and Light Rail stations are not in search yet.** They come with stage 4.
+- **Speed was tested on one desktop computer**, not on a real laptop or phone. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.
 - **A tax lot has one year built**, even when it holds several buildings.
 - **No Jersey City source was found** for the original project's parking regulations, permit signs or transit rides, so those features were removed.
@@ -87,8 +96,8 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 The area and its sources are in [`config/area.json`](config/area.json).
 
 1. Change `bbox`, `origin`, `home` and `place`.
-2. List the lidar tiles and elevation file that cover the new box under `sources`. The [USGS National Map downloader](https://apps.nationalmap.gov/downloader/) shows tile names. Keep the `crs` in step with the survey.
-3. Update `checks` with streets and water that must be present and sensible minimum counts.
+2. List the lidar tiles, elevation file and aerial imagery tiles that cover the new box under `sources`. Point `trees` at a local inventory, or leave its records empty to use OpenStreetMap trees only. The [USGS National Map downloader](https://apps.nationalmap.gov/downloader/) shows tile names. Keep the `crs` in step with the survey.
+3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
 5. Rewrite the stops in `layers/tour.source.json`.
 6. Rebuild and check:
@@ -98,7 +107,8 @@ python -m venv .venv
 .venv/Scripts/activate                          # macOS and Linux: source .venv/bin/activate
 pip install -r scripts/python/requirements.txt
 npm run fetch -- --refresh                      # OpenStreetMap and tax lots
-npm run elevation                               # lidar and terrain, a large download
+npm run elevation                               # lidar, terrain and pier decks, a large download
+npm run imagery                                 # aerial photo of the ground
 npm run bake
 npm run verify
 npm run build && npm run screenshots && npm run test:loading && npm run test:movement

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { World, StreetObject } from './data';
+import { pierDecks, type World, type StreetObject } from './data';
 
 import { assignLocals } from './localPlacement';
 
@@ -15,7 +15,7 @@ export class ObjectHeights extends Map<object, number> {
 
 // Sample the same triangles the viewer draws, including raised sidewalk ribbons.
 // Index only cells containing anchors, and discard the index after placement.
-export function objectGround(world: World, ribbons: THREE.Mesh[]) {
+export function objectGround(world: World, ground: (x:number,y:number)=>number, ribbons: THREE.Mesh[]) {
   const key = (x:number,y:number) => Math.floor(x/12)*100000+Math.floor(y/12);
   const cells = new Map<number, {x:number;y:number}[]>();
   const anchors = [...world.objects,...world.transit.busStops];
@@ -38,13 +38,14 @@ export function objectGround(world: World, ribbons: THREE.Mesh[]) {
     return [];
   });
 
-  const {cell,x0,y0,w,h} = world.meta.terrain;
+  const {cell,x0,y0,w,h} = world.meta.terrain, onPier = pierDecks(world);
   for (const p of [...anchors,...probes]) {
     const x=(p.x-x0)/cell,y=(p.y-y0)/cell;
     const i=Math.max(0,Math.min(w-2,Math.floor(x))),j=Math.max(0,Math.min(h-2,Math.floor(y)));
     const u=x-i,v=y-j,k=j*w+i,t=world.terrain;
     heights.set(p,(u+v<=1?t[k]*(1-u-v)+t[k+1]*u+t[k+w]*v:
       t[k+1]*(1-v)+t[k+w]*(1-u)+t[k+w+1]*(u+v-1))/10);
+    if (onPier(p.x,p.y)!==undefined) heights.set(p,ground(p.x,p.y));
     const id=key(p.x,p.y);
     if (!cells.has(id)) cells.set(id,[]);
     cells.get(id)!.push(p);

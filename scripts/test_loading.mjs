@@ -38,8 +38,10 @@ async function slowPhone() {
   const firstFiles = [...new Set(requests.filter((f) => /\.(json|bin)$/.test(f)))];
   await wait(() => window.ob.fullReady && window.ob.ready && window.timings.full);
   const timings = await page.evaluate(() => window.timings);
-  assert.deepEqual(Object.keys(timings), ['coarse', 'streets', 'buildings', 'full']);
+  assert.deepEqual(Object.keys(timings), ['coarse', 'streets', 'buildings', 'trees', 'objects', 'full']);
   assert(!requests.includes('parcels.json'), 'tax lots wait until they are asked for');
+  await wait(() => window.ob.aerial());
+  assert(requests.includes('ground_ortho_2k.jpg') && !requests.includes('ground_ortho.jpg'), 'a phone loads the small ground image');
   assert(firstFiles.includes('buildings_coarse.json'));
   assert.equal(await page.evaluate(() => window.ob.world.buildings.length), counts.buildings);
   assert(await page.evaluate(() => !window.ob._three.scene.getObjectByName('coarse-buildings')), 'the first sketch is removed');

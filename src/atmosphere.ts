@@ -135,7 +135,7 @@ export class Atmosphere {
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), this.skyMat);
     this.sky.frustumCulled = false;
-    this.sky.renderOrder = -10;
+    this.sky.renderOrder = 10; // after everything solid, so clouds are only worked out where the sky shows
     this.sky.name = 'sky';
     scene.add(this.sky);
     this.envSky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.skyMat);
@@ -156,11 +156,12 @@ export class Atmosphere {
 
   setWeather(w: Weather) { this.weather = w; this.apply(); }
   setRealistic(on: boolean) { if (this.realistic === on) return; this.realistic = on; this.apply(); }
-  setQuality(q: Quality) {
+  /** 1 draws every pixel; less draws fewer and stretches them. */
+  setQuality(q: Quality, scale = 1) {
     const changed = this.quality !== q;
     this.quality = q;
     const Q = QUALITY[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio) * scale);
     if (this.sun.shadow.mapSize.x !== Q.shadowMap) {
       this.sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
       this.sun.shadow.map?.dispose();
@@ -368,9 +369,14 @@ export class Atmosphere {
     }
   }
 
-  /** Prepares the street view's shaders while the map is showing, so entering it does not freeze. */
-  async prewarm() {
+  /**
+   * Prepares the street view's shaders while the map is showing, so entering it does not freeze.
+   * `stand` moves the camera to the street and returns a function that puts it back.
+   * With the finishing passes on, returns how long the graphics chip needs for one such frame, in ms.
+   */
+  async prewarm(stand: () => () => void): Promise<number | undefined> {
     if (this.realistic) return;
+    let leave = stand();
     this.realistic = true;
     this.apply();
     this.renderer.setRenderTarget(this.composer?.readBuffer ?? null);
@@ -378,18 +384,48 @@ export class Atmosphere {
     this.renderer.setRenderTarget(null);
     this.realistic = false;
     this.apply();
+    leave();
     await ready;
-    if (this.realistic || !this.composer) return;
+    if (this.realistic) return;
+    leave = stand();
+    if (!this.composer) {
+      // Drivers finish a shader when it is first drawn with: draw one frame into a corner of 2 pixels.
+      const r = this.renderer, size = r.getSize(new THREE.Vector2()), near = this.nearGround;
+      this.realistic = this.nearGround = true;
+      this.apply();
+      r.setScissorTest(true);
+      r.setScissor(0, 0, 2, 2);
+      r.setViewport(0, 0, 2, 2);
+      this.render();
+      r.setScissorTest(false);
+      r.setScissor(0, 0, size.x, size.y);
+      r.setViewport(0, 0, size.x, size.y);
+      this.nearGround = near;
+      this.realistic = false;
+      this.apply();
+      leave();
+      return;
+    }
     // the finishing passes only compile when used: draw one frame that is never shown
     const near = this.nearGround;
     this.realistic = this.nearGround = true;
     this.apply();
     this.composer.renderToScreen = false;
+    // the first frame compiles, the rest are timed; reading a pixel back waits for the chip to finish
+    const gl = this.renderer.getContext(), px = new Uint8Array(4), frames = 4;
+    const wait = () => { this.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     this.render();
+    wait();
+    const from = performance.now();
+    for (let i = 0; i < frames; i++) this.render();
+    wait();
+    const took = (performance.now() - from) / frames;
     this.composer.renderToScreen = true;
     this.nearGround = near;
     this.realistic = false;
     this.apply();
+    leave();
+    return took;
   }
 
   render() {

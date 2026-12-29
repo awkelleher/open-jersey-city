@@ -2,6 +2,7 @@
 import type { Building, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
 import { toLonLat, KIND_LABELS, WALL_LABELS } from './data';
 import { treeForm } from './trees';
+import { stopTitle } from './transit';
 import { useCategory, USE_COLOURS } from './buildings';
 import { CONFIG } from './config';
 
@@ -75,7 +76,7 @@ export function renderInspector(sel: Selection, world: World): string {
       const f = b.facade, recorded = { measured: 'recorded', estimated: 'estimated', verified: 'community-verified' };
       const steps = [...new Set(b.tiers?.filter((t) => t.h > t.z0).map((t) => Math.round(t.h)))].sort((p, q) => p - q);
       return `
-        <div class="insp-kind">Building</div>
+        <div class="insp-kind">${b.open ? (b.footprintM2 < 20 ? 'Shelter' : 'Station canopy') : 'Building'}</div>
         <h2 class="insp-title">${esc(title)}</h2>
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
         <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
@@ -89,7 +90,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Footprint', `${num(b.footprintM2)} m² <small>(${num(b.footprintM2 * 10.7639)} sq ft)</small>`],
           ['Ground elev.', `${num(b.gnd, 1)} m`, b.survey ? 'lidar, NAVD88' : 'terrain model, NAVD88'],
         ]), `Footprint © OpenStreetMap contributors, ${esc(snap.osm)}. Lidar: U.S. Geological Survey, flown ${esc(snap.lidar)}. Roof shape is not measured: steps are drawn flat.`)}
-        ${section('Front', kv([
+        ${b.open ? section('Drawn as', '<p>An open roof on posts, because it is mapped as a shelter or lies on a Light Rail platform. The posts are illustrative.</p>') : section('Front', kv([
           ['Drawn as', KIND_LABELS[f.kind], `${recorded[f.kindSrc]}: ${f.kindWhy}`],
           ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
           ['Storeys', f.floors, `${recorded[f.floorsSrc]}: ${f.floorsWhy}`],
@@ -139,12 +140,12 @@ export function renderInspector(sel: Selection, world: World): string {
         ${section('Inventory record', kv([
           ['Trunk diameter', t.dbh ? `${esc(t.dbh)} in DBH <small>(${num(t.dbh * 2.54)} cm)</small>${t.dbhSuspect ? ' <span class="badge estimated">unusually large: please verify</span>' : ''}` : undefined],
           ['Condition', esc(t.condition)],
-          ['Planted', t.planted ? esc(t.planted) : undefined],
+          ['Surveyed', esc(t.surveyed)],
           ['Site', esc(t.site)],
           ['Near', esc(t.address)],
           ['Under wires', t.wires ? 'Yes' : undefined],
           ['Genus', esc(t.genus)],
-        ]), t.src === 'city' ? `Jersey City Office of Sustainability tree inventory (${esc(snap.trees)}).` : `OpenStreetMap natural=tree (snapshot ${esc(snap.osm)}).`)}
+        ]), t.src === 'city' ? `Jersey City Office of Sustainability tree inventory, ${esc(snap.trees)}. The city states no license for it.` : `OpenStreetMap natural=tree (snapshot ${esc(snap.osm)}).`)}
         ${section('As drawn', kv([
           ['Drawn height', `${num(form.height, 1)} m`],
           ['Drawn crown', `${num(form.crownR * 2, 1)} m wide`],
@@ -183,14 +184,19 @@ export function renderInspector(sel: Selection, world: World): string {
     case 'busstop': {
       const s = sel.f;
       return `
-        <div class="insp-kind">${sel.kind === 'station' ? 'Station' : 'Bus stop'}</div>
+        <div class="insp-kind">${sel.kind === 'station' ? stopTitle(s) : 'Bus stop'}</div>
         <h2 class="insp-title">${esc(s.name)}</h2>
         <p class="insp-sub">${esc([s.operator, ...(s.routes || [])].filter(Boolean).join(' · '))}</p>
         <div class="badges">${badge('measured', 'OpenStreetMap')}${s.verified ? badge('verified', 'Community-verified') : ''}</div>
         ${section('Stop', kv([
-          ['Accessible', s.wheelchair ? 'Wheelchair accessible' : 'Not marked accessible'],
+          ['Accessible', s.wheelchair ? 'Wheelchair accessible' : 'Not recorded as accessible'],
+          ['Platforms', s.underground ? 'Underground, not drawn' : undefined],
+          ['Entrances', s.entrances ? `${s.entrances} mapped at street level` : undefined],
+          ['Opened', esc(s.opened)],
+          ['Stop number', esc(s.stopNumber)],
+          ['Shelter', s.shelter ? 'Yes' : undefined],
           ['Ground elev.', `${num(s.g, 1)} m`],
-        ]), `© OpenStreetMap contributors, ${esc(snap.osm)}.`)}
+        ]), `© OpenStreetMap contributors, ${esc(snap.osm)}.${sel.kind === 'busstop' ? ' Routes are those mapped within 14 m of the stop.' : s.mode === 'light_rail' ? ' Shelters, signs, poles and trams are illustrative; the trams run to no timetable.' : s.mode === 'path' ? ' The design of the street entrances is illustrative.' : ''}`)}
         ${correctionsBlock(s.corrections)}
         ${actions}
         <p class="src-note id-chip">${esc(s.id)}</p>`;
@@ -222,8 +228,10 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Operator', esc(l.operator)],
           ['Access', esc(l.access)],
           ['Area drawn', l.kind === 'water' ? undefined : `${num(l.area)} m²`],
+          ['Deck height', l.deck === undefined ? undefined : `${num(l.deck, 1)} m`, l.deckSrc === 'measured' ? `NAVD88, lidar ${esc(snap.lidar)}${l.floating ? ', at that day\'s tide' : ''}` : 'estimated from similar docks'],
+          ['Type', l.kind === 'pier' ? (l.floating ? 'Floating' : 'Fixed') : undefined],
           ['Record', type ? `<a href="https://www.openstreetmap.org/${type}/${id}" target="_blank" rel="noopener">${type}/${id}</a>` : undefined],
-        ]), `© OpenStreetMap contributors, ${esc(snap.osm)}.${l.nameSource ? ` Name from ${esc(l.nameSource)}.` : ''}${l.kind === 'pier' ? ' Pier decks are drawn flat at the level of the terrain below them, not at their real height.' : ''}`)}
+        ]), `© OpenStreetMap contributors, ${esc(snap.osm)}.${l.nameSource ? ` Name from ${esc(l.nameSource)}.` : ''}${l.kind === 'pier' ? ' Edges, piles and finishes are illustrative.' : l.kind === 'water' ? ' Drawn at the level in the elevation model, −0.7 m. Ripples and colour are illustrative.' : ''}`)}
         <div class="actions">${l.kind !== 'water' && CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>
         <p class="src-note id-chip">${esc(l.id)}</p>`;
     }

@@ -16,6 +16,7 @@ export class Footprints {
     buildings.forEach((b, i) => {
       const r = pairs(b.rings[0]);
       this.rings[i] = r;
+      if (b.open) return; // people walk under a canopy
       let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
       for (const [x, y] of r) { minx = Math.min(minx, x); miny = Math.min(miny, y); maxx = Math.max(maxx, x); maxy = Math.max(maxy, y); }
       for (let gx = Math.floor(minx / CELL); gx <= Math.floor(maxx / CELL); gx++)

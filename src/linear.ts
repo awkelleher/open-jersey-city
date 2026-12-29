@@ -6,6 +6,7 @@ import { nextFrame, pairs } from './data';
 import { ENV, GLSL_COMMON, surfaceWear } from './env';
 import { bikeLanes } from './bikelane';
 import { riderSurface } from './rider/surface';
+import { buildPlatforms, buildRouteLines, MODE_COLOUR } from './transit';
 
 type Ground = (x: number, y: number) => number;
 
@@ -93,6 +94,13 @@ export class RibbonBuilder {
   }
 
   build(material: THREE.Material, name: string): THREE.Mesh {
+    // On a tight bend the inner edge folds back on itself. Turn those triangles face up, or they draw dark.
+    const { pos: p, ruv } = this, swap = (list: number[], i: number, j: number, size: number) => { for (let k = 0; k < size; k++) [list[i * size + k], list[j * size + k]] = [list[j * size + k], list[i * size + k]]; };
+    for (let v = 0; v < p.length / 3; v += 3) {
+      if (this.rinfo[v * 4] === 8) continue; // curb faces stand upright
+      const i = v * 3, up = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+      if (up < 0) { swap(p, v + 1, v + 2, 3); swap(ruv, v + 1, v + 2, 2); }
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     const thematic = new THREE.Float32BufferAttribute(this.col, 3);
@@ -464,14 +472,8 @@ export function buildTransitLines(world: World, ground: Ground): THREE.Group {
   const rails = rb.build(ribbonMaterial(-8), 'rails');
   const thematicRails=rails.material, track=roadMaterial(-8);
   grp.add(rails);
-  // service lines as a thicker band
-  const gl = new RibbonBuilder(ground);
-  world.transit.lines.forEach((l, i) => {
-    gl.add(l.c, 4.2, 0.6, c.set(RAIL_COLOUR), i);
-  });
-  const glMesh = gl.build(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 }), 'railline');
-  glMesh.userData.layer = 'railline';
-  grp.add(glMesh);
+  const routes = buildRouteLines(world, ground);
+  grp.add(routes, buildPlatforms(world, ground));
   // bus routes as thin draped lines
   const bus: number[] = [];
   for (const br of world.transit.busRoutes)
@@ -488,7 +490,7 @@ export function buildTransitLines(world: World, ground: Ground): THREE.Group {
   busLines.name = 'busroutes';
   grp.add(busLines);
   grp.userData.streetView=(on:boolean)=>{
-    glMesh.visible=busLines.visible=!on;
+    routes.visible=busLines.visible=!on;
     rails.material=on?track:thematicRails;
   };
   return grp;
@@ -509,13 +511,14 @@ export function buildStops(world: World, heights: Map<object, number>, net: Road
   /** oversized map symbols: they belong to the Atlas, not to the street */
   const markers = new THREE.Group();
   group.add(markers);
-  const stMat = new THREE.MeshLambertMaterial({ color: RAIL_COLOUR });
+  const mats = Object.fromEntries(Object.entries(MODE_COLOUR).map(([k, color]) => [k, new THREE.MeshLambertMaterial({ color })]));
   const capMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
   const poleGeo = new THREE.CylinderGeometry(0.35, 0.35, 9, 8);
   const discGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.7, 24);
   const capGeo = new THREE.CylinderGeometry(1.6, 1.6, 0.75, 24);
   world.transit.stations.forEach((s, i) => {
     const g = new THREE.Group();
+    const stMat = mats[s.mode ?? 'light_rail'];
     const pole = new THREE.Mesh(poleGeo, stMat);
     pole.position.y = 4.5;
     const disc = new THREE.Mesh(discGeo, stMat);

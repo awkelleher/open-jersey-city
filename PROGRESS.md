@@ -30,11 +30,21 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Street shaders are prepared while loading: the first step into walk mode stalls 0.1 s, down from 1.2 s.
 - [x] The inspector separates what is recorded, estimated and illustrative.
 - [x] New checks for fronts in `verify` and `screenshots`.
-- [x] 60 fps at 1440 × 900 on Intel UHD 770 integrated graphics. Not yet tried on a real laptop or phone.
+- [x] ~~60 fps on Intel UHD 770 integrated graphics.~~ Wrong: that run was too short. Street view really took about 37 ms a frame there (27 fps) with freezes. Fixed in stage 4.
+
+## 2026-12-29: stage 4, waterfront, transit, trees, ground
+
+- [x] Water, sea walls, piers and docks. 97 of 99 deck heights measured from lidar.
+- [x] PATH and Light Rail stations, platforms, tracks, wires, entrances, buses and ferries, all in search. Two illustrative trams.
+- [x] 1,475 trees: 1,288 from the city inventory, 187 from OpenStreetMap.
+- [x] Mapped street furniture only. The lamps, people and parked bikes the original project invents are left out.
+- [x] New Jersey 2025 aerial photo as the ground, with a smaller copy for phones.
+- [x] Station canopies and shelters are open roofs instead of solid blocks.
+- [x] The viewer times a street scene while loading and picks a quality the graphics chip can hold. Integrated Intel UHD 770 graphics now hold 60 fps over 25 seconds at 1440 × 900, at low quality and 70% resolution.
+- [x] No freeze on first entering street view, on either graphics chip tested.
+- [x] New checks for decks, transit, trees, furniture and imagery.
+- [ ] Not tried on a real laptop or phone.
 
 ## Next
 
-4. Waterfront, piers, PATH and Light Rail, trees, ground imagery.
 5. Lower Manhattan skyline as a backdrop, if performance allows.
-
-`scripts/lib/street_objects.mjs` is kept for stage 4 and is not run yet.

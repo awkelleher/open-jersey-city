@@ -19,6 +19,7 @@ import {
 } from './lib/geo.mjs';
 import { loadCorrections, applyCorrections } from './lib/corrections.mjs';
 import { readInventory, describeFacade } from './lib/facades.mjs';
+import { streetObjects } from './lib/street_objects.mjs';
 
 const OUT = path.join(ROOT, 'public', 'data');
 fs.mkdirSync(OUT, { recursive: true });
@@ -108,6 +109,9 @@ const dem = derived('terrain.json');
 const { cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH } = dem;
 const terr = Int16Array.from(dem.decimetres);
 if (terr.length !== GW * GH) throw new Error('data/derived/terrain.json has the wrong size');
+// Decks on piles, sea walls and the strip beside them, from the lidar (scripts/python/measure_waterfront.py).
+const shore = derived('waterfront.json');
+for (const list of Object.values(shore.grid)) for (const [i, dm] of list) terr[i] = dm;
 const EXTENT = [gx0, gy0, gx0 + (GW - 1) * TCELL, gy0 + (GH - 1) * TCELL];
 fs.writeFileSync(path.join(OUT, 'terrain.bin'), Buffer.from(terr.buffer));
 const tmin = terr.reduce((a, b) => Math.min(a, b)) / 10, tmax = terr.reduce((a, b) => Math.max(a, b)) / 10;
@@ -221,7 +225,7 @@ function useOf(t, parcel) {
 const gaps = new Map(AREA.lidarGaps.map((g) => [g.osm, g]));
 const towerParts = bDoc.elements.filter((e) => e.tags['building:part'] && (metres(e.tags.height) || +e.tags['building:levels'] > 0))
   .map((e) => ({ id: osmKey(e), ring: osmPolys(e)[0]?.[0], h: metres(e.tags.height) ?? +e.tags['building:levels'] * 3 })).filter((p) => p.ring);
-const buildings = [];
+const buildings = [], SHELTER_H = 2.6;
 const hCounts = { lidar: 0, lidarGap: 0, osmHeight: 0, osmLevels: 0, default: 0 };
 for (const { e, poly, area, pts, skip } of shapes) {
   if (skip) { omitted.push({ osm: osmKey(e), why: skip }); continue; }
@@ -241,6 +245,7 @@ for (const { e, poly, area, pts, skip } of shapes) {
       : `The ${lidar.flown} lidar has too few roof returns here to measure a height.`;
     if (tagged) { h = tagged; hProv = 'measured'; hSource = 'OpenStreetMap height tag'; hCounts.osmHeight++; }
     else if (levels) { h = levels * M_PER_LEVEL; hProv = 'estimated'; hSource = `OpenStreetMap building:levels (${levels}) × ${M_PER_LEVEL} m`; hCounts.osmLevels++; }
+    else if (t.amenity === 'shelter') { h = SHELTER_H; hProv = 'estimated'; hSource = `Default for a shelter (${SHELTER_H} m): no height on record`; hCounts.default++; }
     else { h = M_PER_LEVEL; hProv = 'estimated'; hSource = `Default of one storey (${M_PER_LEVEL} m): no height on record`; hCounts.default++; }
   }
   const gap = gaps.get(osmKey(e));
@@ -263,7 +268,7 @@ for (const { e, poly, area, pts, skip } of shapes) {
     rings: poly.map(flat), h: r1(h), hProv, hSource,
     base: r1(Math.min(...gs)), gnd: r1(m.ground ?? median(gs)),
     tiers,
-    type: t.building, use, useSource,
+    type: t.building, use, useSource, open: t.amenity === 'shelter' || undefined,
     name: t.name, nameSource: t.name ? 'osm' : undefined,
     address: osmAddress ?? parcel?.address, addressSource: osmAddress ? 'OpenStreetMap' : parcel?.address ? 'tax lot' : undefined,
     footprintM2: r1(area), parcel: parcel?.id, parcelClass: parcel?.classDesc,
@@ -380,10 +385,26 @@ function lcKind(t) {
   if (t.landuse === 'grass' || t.landuse === 'meadow' || t.natural === 'grassland' || t.natural === 'scrub') return 'grass';
   return null;
 }
-const landcover = [];
+// A dock with too few lidar returns stands as high as the others of its kind.
+const deckOf = (e) => shore.piers[osmKey(e)]?.deck;
+const middle = (floating) => median(gw.elements.filter((e) => e.tags?.man_made === 'pier' && deckOf(e) !== undefined && (e.tags.floating === 'yes') === floating).map(deckOf));
+const DECK = { true: middle(true), false: middle(false) };
+const deckFacts = (e) => {
+  const deck = deckOf(e), floating = e.tags.floating === 'yes';
+  return { deck: deck ?? DECK[floating], deckSrc: deck === undefined ? 'estimated' : 'measured', floating: floating || (deck !== undefined && deck < 1) || undefined };
+};
+const landcover = [], docks = [];
 for (const e of gw.elements) {
   const t = e.tags || {}, kind = lcKind(t);
   if (!kind) continue;
+  if (kind === 'pier' && e.type === 'way' && !osmPolys(e).length) {
+    // Docks mapped as lines. Their width is an estimate: long ones are walkways, short ones fingers.
+    clipLine(e.geometry.map((p) => project(p.lon, p.lat)), AREA_RECT).forEach((pts, i) => {
+      const len = pts.slice(1).reduce((s, p, k) => s + Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]), 0);
+      if (len > 1) docks.push({ id: `osm-way-${e.id}${i ? `~${i + 1}` : ''}`, w: +t.width || (len > 45 ? 2.4 : 1.2), wSrc: +t.width ? 'osm' : 'estimated', ...deckFacts(e), c: flat(pts) });
+    });
+    continue;
+  }
   // Water runs to the edge of the terrain so the river does not stop at the modelled area.
   const rect = kind === 'water' ? EXTENT : AREA_RECT;
   for (const poly of osmPolys(e)) {
@@ -392,14 +413,14 @@ for (const e of gw.elements) {
     if (!area) continue;
     const named = AREA.names[osmKey(e)];
     const twin = landcover.filter((l) => l.id.split('~')[0] === `osm-${e.type}-${e.id}`).length;
-    landcover.push({ id: `osm-${e.type}-${e.id}${twin ? `~${twin + 1}` : ''}`, kind, name: t.name ?? named, nameSource: t.name ? undefined : named && 'config/area.json', operator: t.operator, access: t.access, area, rings: sp.map(flat) });
+    landcover.push({ id: `osm-${e.type}-${e.id}${twin ? `~${twin + 1}` : ''}`, kind, name: t.name ?? named, nameSource: t.name ? undefined : named && 'config/area.json', operator: t.operator, access: t.access, area, ...(kind === 'pier' ? deckFacts(e) : {}), rings: sp.map(flat) });
   }
 }
 // draw order: water, then big to small, with piers over the water they stand in
 const rank = (l) => (l.kind === 'water' ? 0 : 1);
 landcover.sort((a, b) => rank(a) - rank(b) || b.area - a.area);
 const lk = count(landcover, (l) => l.kind);
-console.log('  land cover', lk);
+console.log('  land cover', lk, `${docks.length} docks mapped as lines`);
 
 // ---------------------------------------------------------------- landmarks, neighbourhoods
 const placesDoc = raw('osm_places.json'), addrDoc = raw('osm_addresses.json');
@@ -435,8 +456,115 @@ for (const e of poiRaw) {
     website: t.website, wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
   });
 }
+// Anything standing on a pier is placed on its deck.
+const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
+const deckAt = (x, y) => r1(stages.find((s) => pointInPolygon([x, y], s.rings))?.deck ?? ground(x, y));
+const inArea = (x, y) => x > AREA_RECT[0] && x < AREA_RECT[2] && y > AREA_RECT[1] && y < AREA_RECT[3];
+
+// ---------------------------------------------------------------- transit
+const tr = raw('osm_transit.json'), busDoc = raw('osm_bus_routes.json');
+const segGapTo = ([x, y], ring) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l)); return Math.hypot(x - a[0] - t * (b[0] - a[0]), y - a[1] - t * (b[1] - a[1])); }));
+const lineOf = (e) => e.geometry.map((p) => project(p.lon, p.lat));
+const NJT = 'NJ Transit', PATH = 'PATH (Port Authority of New York and New Jersey)';
+const rails = [], platforms = [], stations = [], entrances = [], ferries = [];
+for (const e of tr.elements) {
+  const t = e.tags, id = `osm-${e.type}-${e.id}`;
+  if (e.type === 'way' && ['light_rail', 'subway'].includes(t.railway)) {
+    clipLine(simplify(lineOf(e), 0.1), AREA_RECT).forEach((pts, i) => rails.push({ id: `${id}${i ? `~${i + 1}` : ''}`, kind: t.railway, name: t.name, tunnel: t.tunnel === 'yes' || undefined, bridge: t.bridge === 'yes' || undefined, wire: t.electrified === 'contact_line' || undefined, c: flat(pts) }));
+  } else if (e.type === 'way' && t.railway === 'platform' && t.location !== 'underground') {
+    const ring = stripClosing(lineOf(e)), [x, y] = ringCentroid(ring);
+    if (e.nodes[0] === e.nodes.at(-1) && inArea(x, y)) platforms.push({ id, shelter: t.shelter === 'yes' || undefined, c: flat(ring) });
+  } else if (e.type === 'node' && t.railway === 'station') {
+    const [x, y] = project(e.lon, e.lat), path_ = t.station === 'subway';
+    stations.push({ id, name: t.name, mode: path_ ? 'path' : 'light_rail', operator: path_ ? PATH : NJT, routes: [path_ ? 'PATH' : 'Hudson-Bergen Light Rail'], x: r1(x), y: r1(y), g: deckAt(x, y), wheelchair: t.wheelchair === 'yes', underground: path_ || undefined, opened: path_ ? +t.start_date || undefined : undefined });
+  } else if (e.type === 'node' && t.railway === 'subway_entrance') {
+    const [x, y] = project(e.lon, e.lat);
+    entrances.push({ id, x: r1(x), y: r1(y), g: deckAt(x, y), wheelchair: t.wheelchair === 'yes' || undefined, lift: t.highway === 'elevator' || undefined });
+  } else if (e.type === 'way' && t.route === 'ferry') {
+    clipLine(simplify(lineOf(e), 1), AREA_RECT).forEach((pts, i) => ferries.push({ id: `${id}${i ? `~${i + 1}` : ''}`, name: t.name ?? (t.from && t.to ? `${t.from} - ${t.to}` : 'Ferry'), c: flat(pts) }));
+  }
+}
+// Ferry terminals: the landing point, or the building where that is all there is.
+for (const e of tr.elements.filter((q) => q.tags.amenity === 'ferry_terminal' && q.type === 'node')) {
+  const [x, y] = project(e.lon, e.lat);
+  if (!inArea(x, y)) continue;
+  const routes = tr.elements.filter((q) => q.tags.route === 'ferry' && [q.geometry[0], q.geometry.at(-1)].some((p) => Math.hypot(...project(p.lon, p.lat).map((v, i) => v - [x, y][i])) < 40)).map((q) => q.tags.name?.replace(/\uFFFD/g, '-') ?? (q.tags.to && `To ${q.tags.to === e.tags.name.replace(/ Ferry Terminal$/, '') ? q.tags.from : q.tags.to}`)).filter(Boolean);
+  stations.push({ id: `osm-node-${e.id}`, name: e.tags.name, mode: 'ferry', operator: e.tags.operator, routes: routes.length ? [...new Set(routes)] : undefined, x: r1(x), y: r1(y), g: Math.max(deckAt(x, y), shore.waterLevel), wheelchair: e.tags.wheelchair === 'yes' });
+}
+// OpenStreetMap maps station canopies as buildings. One lying on a surface platform is a roof on posts, not a block.
+for (const p of platforms) {
+  const ring = p.c.flatMap((v, i) => (i % 2 ? [] : [[v, p.c[i + 1]]]));
+  for (const b of buildings) {
+    const r = b.rings[0].flatMap((v, i) => (i % 2 ? [] : [[v, b.rings[0][i + 1]]]));
+    if (pointInPolygon(ringCentroid(r), [ring]) && r.filter((q) => segGapTo(q, ring) < 2.5 || pointInPolygon(q, [ring])).length >= r.length * .8) { b.open = true; p.canopy = b.id; }
+  }
+}
+// PATH stations are underground: give each the entrances within 200 m.
+for (const s of stations.filter((q) => q.mode === 'path')) s.entrances = entrances.filter((q) => Math.hypot(q.x - s.x, q.y - s.y) < 200).length;
+const busRoutes = [];
+for (const rel of busDoc.elements) {
+  const ref = rel.tags.ref;
+  let r = busRoutes.find((b) => b.ref === ref);
+  if (!r) busRoutes.push(r = { id: `osm-relation-${rel.id}`, ref, operator: NJT, segs: [], ways: new Set() });
+  for (const m of rel.members) {
+    if (m.type !== 'way' || !m.geometry || r.ways.has(m.ref) || /platform|stop/.test(m.role)) continue;
+    r.ways.add(m.ref);
+    // Overpass leaves gaps (null) where a way runs outside the box.
+    let run = [];
+    for (const p of [...m.geometry, null]) {
+      if (p) { run.push(project(p.lon, p.lat)); continue; }
+      if (run.length > 1) for (const pts of clipLine(simplify(run, .5), AREA_RECT)) r.segs.push(flat(pts));
+      run = [];
+    }
+  }
+}
+for (const r of busRoutes) delete r.ways;
+busRoutes.splice(0, busRoutes.length, ...busRoutes.filter((r) => r.segs.length).sort((a, b) => a.ref - b.ref));
+const segGap = (x, y, c) => { let d = Infinity; for (let i = 0; i + 3 < c.length; i += 2) d = Math.min(d, segDist(x, y, { ax: c[i], ay: c[i + 1], bx: c[i + 2], by: c[i + 3], len: Math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) || 1e-6 })); return d; };
+const busStops = tr.elements.filter((e) => e.tags.highway === 'bus_stop').map((e) => {
+  const t = e.tags, [x, y] = project(e.lon, e.lat);
+  const routes = busRoutes.filter((r) => r.segs.some((s) => segGap(x, y, s) < 14)).map((r) => r.ref);
+  return { id: `osm-node-${e.id}`, name: t.name.replace(/\bMont(omery|romery)\b/, 'Montgomery'), operator: NJT, stopNumber: t.ref, routes: routes.length ? routes : undefined, shelter: t.shelter === 'yes' || undefined, x: r1(x), y: r1(y), g: deckAt(x, y) };
+});
+console.log(`  transit: ${stations.length} stations and landings, ${entrances.length} PATH entrances, ${rails.length} track pieces, ${platforms.length} platforms, ${busRoutes.length} bus routes, ${busStops.length} bus stops, ${ferries.length} ferry routes`);
+
+// ---------------------------------------------------------------- trees
+const cityTrees = raw('city_trees.json'), osmTrees = raw('osm_trees.json');
+const GONE = /^(stump|vacant)/i, trees = [], treeGrid = new Grid(20);
+const addTree = (t) => { treeGrid.insertPoint(trees.length, t.x, t.y); trees.push(t); };
+let stumps = 0;
+for (const t of cityTrees) {
+  if (GONE.test(t.spp_com) || t.active !== 1) { stumps++; continue; }
+  const [x, y] = project(t.geo_point_2d.lon, t.geo_point_2d.lat);
+  const known = !/unknown/i.test(t.spp_bot || 'unknown');
+  addTree({
+    id: `tree-${t.id}`, x: r1(x), y: r1(y), g: deckAt(x, y), dbh: t.dbh || undefined,
+    common: known ? t.spp_com.replace(/^([^,]+), (.+)$/, '$2 $1') : undefined, sci: known ? t.spp_bot : undefined, genus: known ? t.spp_bot.split(' ')[0] : undefined,
+    condition: ['Good', 'Fair', 'Poor', 'Dead'].includes(t.cond) ? t.cond : undefined, site: t.spacetype?.replace(/ - .*/, ''), wires: t.ohutility === 'Yes' || undefined,
+    address: t.address && t.street ? tidyAddress(`${t.address} ${t.street}`) : undefined, surveyed: t.inspect_dt?.slice(0, 7), src: 'city',
+  });
+}
+const cityCount = trees.length;
+const nearTree = (x, y, r) => treeGrid.query(x, y, r).some((i) => Math.hypot(trees[i].x - x, trees[i].y - y) < r);
+// OpenStreetMap adds park and waterfront trees the street survey leaves out.
+for (const e of osmTrees.elements.filter((q) => q.type === 'node' && q.tags?.natural === 'tree')) {
+  const [x, y] = project(e.lon, e.lat);
+  if (!nearTree(x, y, 4)) addTree({ id: `tree-osm-${e.id}`, x: r1(x), y: r1(y), g: deckAt(x, y), leafType: e.tags.leaf_type, src: 'osm' });
+}
+const treeRows = osmTrees.elements.filter((q) => q.type === 'way').map((e) => ({ id: `osm-way-${e.id}`, c: flat(lineOf(e)) }));
+console.log(`  trees: ${cityCount} city, ${trees.length - cityCount} more from OpenStreetMap, ${stumps} stumps left out`);
+
+// ---------------------------------------------------------------- mapped street furniture
+const furniture = raw('osm_furniture.json');
+// The placement code can also invent lamps, people and parked bikes. Only what is mapped is kept.
+const objects = streetObjects(furniture, {
+  Grid, rails, transitLines: [], roads, buildings, trees, stores: pois.filter((p) => p.cat === 'business'), busStops, inArea, bboxOf,
+  chunk2: (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]])),
+}).filter((o) => o.provenance === 'measured' && !(o.kind === 'shelter' && buildings.some((b) => b.open && b.osm.id === o.id.replace(/^osm-(\w+)-/, '$1/')))); // those are drawn from their outlines
+console.log('  street furniture', count(objects, (o) => o.kind));
+
 // ---------------------------------------------------------------- corrections
-const layersForCorrections = { buildings, parcels, trees: [], roads, stations: [], busStops: [], pois, landcover };
+const layersForCorrections = { buildings, parcels, trees, roads, stations, busStops, pois, landcover };
 const corrReport = applyCorrections(loadCorrections(path.join(ROOT, 'corrections')), layersForCorrections);
 for (const e of corrReport.errors) console.log('   !', e);
 writeJSON(path.join(OUT, 'corrections_applied.json'), corrReport, true);
@@ -528,6 +656,7 @@ const search = [];
 const addS = (label, kind, x, y, ref, extra, alt) => search.push([label, kind, r1(x), r1(y), ref ?? null, extra ?? null, ...(alt ? [alt] : [])]);
 function altName(t, name) { return [...new Set([t.alt_name, t.old_name, t.official_name, t.short_name].filter((n) => n && n !== name))].join(' / ') || undefined; }
 for (const n of neighborhoods) addS(n.name, 'neighborhood', n.x, n.y, n.id);
+for (const s of stations) addS(s.name.replace(/ Terminal$/, '') + { path: ' PATH station', light_rail: ' Light Rail station', ferry: / Ferry/.test(s.name) ? '' : ' ferry landing' }[s.mode], 'transit', s.x, s.y, s.id, undefined, s.mode === 'light_rail' ? 'HBLR Hudson-Bergen Light Rail' : undefined);
 for (const p of pois) if (p.landmark || p.cat === 'business') addS(p.name, p.landmark ? 'landmark' : 'place', p.x, p.y, p.id, p.addr, poiAlt.get(p.id));
 const seenAddr = new Set();
 const inside = (x, y, rings) => pointInRing([x, y], rings[0].reduce((o, v, i, a) => (i % 2 ? o : [...o, [v, a[i + 1]]]), []));
@@ -597,7 +726,10 @@ const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
 W('buildings.json', { count: buildings.length, features: buildings });
 W('parcels.json', { count: parcels.length, features: parcels });
 W('roads.json', { count: roads.length, features: roads });
-W('landcover.json', { count: landcover.length, features: landcover, waterways: [] });
+W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, waterLevel: shore.waterLevel });
+W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
+W('trees.json', { count: trees.length, features: trees, rows: treeRows });
+W('objects.json', { count: objects.length, features: objects });
 W('places.json', { neighborhoods, pois, historic: [] });
 W('search.json', search);
 W('tour.json', tour);
@@ -618,6 +750,10 @@ Object.assign(counts, {
   paths: (rk.path || 0) + (rk.steps || 0) + (rk.pedestrian || 0),
   roadsWithBikeFacility: bikeLaneWays, namedStreets: streets.size,
   landcover: landcover.length, waterBodies: lk.water || 0, piers: lk.pier || 0,
+  docks: docks.length, decksMeasured: [...landcover, ...docks].filter((l) => l.deckSrc === 'measured').length, shorePoints: Object.values(shore.grid).reduce((n, l) => n + l.length, 0),
+  stops: stations.length + busStops.length, stations: stations.length, busStops: busStops.length, busRoutes: busRoutes.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, ferryRoutes: ferries.length, canopies: platforms.filter((p) => p.canopy).length,
+  trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
+  groundImagery: 1,
   neighborhoods: neighborhoods.length, pois: pois.length, searchEntries: search.length, searchAddresses: seenAddr.size,
   corrections: corrReport.applied.length,
 });
@@ -628,7 +764,7 @@ const meta = {
   built: new Date().toISOString(), origin: ORIGIN, bbox: BBOX, home: { x: r1(hx), y: r1(hy), distance: AREA.home.distance, heading: AREA.home.heading, pitch: AREA.home.pitch }, crs, areaKm2: Math.round(areaKm2 * 100) / 100,
   terrain: { file: 'terrain.bin', format: 'int16-le decimetres, row-major from south-west', cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH, min: tmin, max: tmax },
   heightCounts: hCounts, metresPerStorey: M_PER_LEVEL, omitted, counts,
-  snapshots: { osm: osmSnap, osmBase: hw.osm3s?.timestamp_osm_base, parcels: fetchedDate(parcelsFC), lidar: lidar.flown },
+  snapshots: { osm: osmSnap, osmBase: hw.osm3s?.timestamp_osm_base, parcels: fetchedDate(parcelsFC), lidar: lidar.flown, trees: AREA.sources.trees.surveyed, imagery: `${AREA.sources.imagery.year}` },
 };
 W('meta.json', meta);
 
@@ -643,7 +779,7 @@ const layers = [
     id: 'terrain', title: 'Terrain elevation', file: 'public/data/terrain.bin', group: 'Context', source: `${dem.source} (U.S. Geological Survey)`, sourceUrl: dem.url, license: 'Public domain (U.S. Geological Survey)',
     snapshot: lidar.flown, featureCount: GW * GH, provenance: 'measured',
     notes: `Resampled from 1 m to a ${TCELL} m grid. ${tmin} to ${tmax} m, NAVD88.`,
-    gaps: 'Bare earth: steps, sea walls and kerbs are smoothed. Open water is the flat level recorded in the source, not a tide. Piers on piles are missing from it.',
+    gaps: 'Bare earth: steps, sea walls and kerbs are smoothed. Open water is the flat level recorded in the source, not a tide. Sea walls, decks on piles and the ground just behind them were missing or smeared, and are replaced from the lidar at ' + counts.shorePoints + ' grid points.',
   },
   {
     id: 'buildings', title: 'Building footprints & heights', file: 'public/data/buildings.json', group: 'Buildings', source: `OpenStreetMap footprints; heights from ${lidar.source}`, sourceUrl: lidar.url.replace('{tile}', lidar.tiles[0]),
@@ -674,8 +810,35 @@ const layers = [
   },
   {
     id: 'landcover', title: 'Parks, piers & water', file: 'public/data/landcover.json', group: 'Parks & Water', source: 'OpenStreetMap leisure, landuse, natural and man_made=pier', ...OSM,
-    snapshot: osmSnap, featureCount: landcover.length, provenance: 'measured', breakdown: lk,
-    gaps: 'Piers are painted flat at the terrain level for now. Water has no depth or tide.',
+    snapshot: osmSnap, featureCount: landcover.length + docks.length, provenance: 'measured+estimated+illustrative', breakdown: { ...lk, docksMappedAsLines: docks.length },
+    estimated: `Deck heights are the median lidar return on each pier (${counts.decksMeasured} of ${lk.pier + docks.length}); the rest stand as high as similar docks. Docks mapped as lines have no recorded width: 2.4 m if longer than 45 m, otherwise 1.2 m.`,
+    notes: 'Piles, sea wall and deck finishes, ripples and the colour of the water are illustrative.',
+    gaps: 'Each pier is one flat level. Floating docks are drawn at the tide of the survey day. Railings are not mapped. The water has no depth or tide.',
+  },
+  {
+    id: 'imagery', title: 'Ground imagery', file: 'public/data/ground_ortho.jpg', group: 'Context', source: 'State of New Jersey 2025 orthoimagery (NJ Office of Information Technology, Office of GIS)', sourceUrl: AREA.sources.imagery.page, license: 'Public, redistribution allowed with credit to NJOGIS; altered copies must say so',
+    snapshot: String(AREA.sources.imagery.year), featureCount: 1, provenance: 'measured+illustrative',
+    notes: 'Altered from the original: resampled to about 0.5 m, shadows softened and colours balanced. Parks are tinted green because the photo was taken before leaf-out.',
+    gaps: 'Parked cars, shadows and construction sites are those of the day it was flown. It looks soft from close up.',
+  },
+  {
+    id: 'transit', title: 'PATH, Light Rail, buses & ferries', file: 'public/data/transit.json', group: 'Transit', source: 'OpenStreetMap railway, public_transport and route relations', ...OSM,
+    snapshot: osmSnap, featureCount: stations.length + busStops.length + entrances.length + rails.length + platforms.length, provenance: 'measured+estimated+illustrative',
+    breakdown: { stationsAndLandings: stations.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, busStops: busStops.length, busRoutes: busRoutes.length, ferryRoutes: ferries.length },
+    estimated: 'A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams.',
+    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams are illustrative. The trams run to no timetable.',
+    gaps: 'PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.',
+  },
+  {
+    id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',
+    snapshot: AREA.sources.trees.surveyed, featureCount: trees.length, provenance: 'measured+illustrative', breakdown: { city: cityCount, openStreetMap: trees.length - cityCount, stumpsSkipped: stumps },
+    notes: 'Position, species, trunk width and condition are as surveyed. Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.',
+    gaps: 'The city surveyed street trees in 2020 and 2021. Later planting and removal are not shown, and many park and private trees are missing.',
+  },
+  {
+    id: 'objects', title: 'Street furniture', file: 'public/data/objects.json', group: 'Streets', source: 'OpenStreetMap highway, amenity and emergency tags', ...OSM,
+    snapshot: osmSnap, featureCount: objects.length, provenance: 'measured+illustrative', breakdown: count(objects, (o) => o.kind),
+    notes: 'Only mapped items are drawn. Their designs are illustrative.', gaps: 'Mapping is uneven: some blocks have every bench and others none. Street lights are mostly unmapped.',
   },
   {
     id: 'places', title: 'Neighbourhood names & landmarks', file: 'public/data/places.json', group: 'Landmarks', source: 'OpenStreetMap place=* and named points of interest', ...OSM,

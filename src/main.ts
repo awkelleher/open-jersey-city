@@ -15,6 +15,9 @@ import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from '
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
 import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
+import { Pace } from './pace';
+import { Waterfront } from './waterfront';
+import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
 import { Land } from './land';
@@ -57,7 +60,7 @@ async function main() {
   const { world, blocks, roads } = await loadLayout(f => { meter('loading', Math.round(f * 85)); });
   $('#loading-text').textContent = 'Drawing the area…';
   await nextFrame();
-  const ground = makeGround(world.meta, world.terrain);
+  const ground = makeGround(world);
 
   // ------------------------------------------------------------ renderer & scene
   const canvas = $('#scene') as HTMLCanvasElement;
@@ -92,7 +95,7 @@ async function main() {
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -148,7 +151,7 @@ async function main() {
     const specs: LabelSpec[] = [];
     for (const n of world.places.neighborhoods) specs.push({ text: n.name, cls: 'nbhd', x: n.x, y: n.g + 40, z: -n.y, priority: 100, maxDist: 9000, layer: 'landmarks' });
     world.transit.stations.forEach((s, i) => {
-      specs.push({ text: s.name, cls: 'stn', x: s.x, y: s.g + 13, z: -s.y, priority: 80, maxDist: 2600, layer: 'transit', onClick: () => select({ kind: 'station', index: i, f: s }, true) });
+      specs.push({ text: `${s.name}${{ path: ' PATH', light_rail: ' Light Rail', ferry: /Ferry/.test(s.name) ? '' : ' ferry' }[s.mode ?? 'light_rail']}`, cls: 'stn', x: s.x, y: s.g + 13, z: -s.y, priority: 80, maxDist: 2600, layer: 'transit', fill: MODE_COLOUR[s.mode ?? 'light_rail'], onClick: () => select({ kind: 'station', index: i, f: s }, true) });
     });
     const CAT_STYLE: Record<string, [number, number, string]> = {
       civic: [62, 2600, '#a8442a'], library: [62, 2600, '#a8442a'], museum: [64, 3200, '#7a4a8a'], culture: [58, 2200, '#7a4a8a'], historic: [50, 1800, '#8a6d2a'],
@@ -190,6 +193,8 @@ async function main() {
     if (streets) streets.bike.visible = layerState.bike;
     if (trees) trees.group.visible = layerState.trees;
     if (transit) transit.visible = layerState.transit;
+    if (stations) stations.group.visible = layerState.transit;
+    if (trams) trams.group.visible = layerState.transit;
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
       labels.hiddenLayers.clear();
@@ -243,9 +248,10 @@ async function main() {
   }
   function applyLook() {
     const real = !!buildings?.realistic;
-    // The painted ground ends 350 m past the area, so the map view keeps its plain sky.
+    // The ground ends 350 m past the area, so the map view keeps its plain sky.
     atmosphere.setRealistic(real && isStreet(mode));
-    terrain?.setGround(real && terrain.aerialReady()); // no ground imagery is baked yet
+    terrain?.setGround(real && terrain.aerialReady());
+    if (terrain) waterfront?.setLook(real, terrain.mesh.material as THREE.Material);
     streets?.setRealistic(real);
     infill?.setRealistic(real);
     trees?.setRealistic(real);
@@ -312,15 +318,40 @@ async function main() {
     $('#weather-sum').textContent = P.label;
     updateHash();
   }
-  function setQuality(q: Quality) {
-    atmosphere.setQuality(q);
+  /** Moves the camera to the street nearest the home view, with what is only drawn up close; returns the way back. */
+  function standOnStreet() {
+    const near = roadNet.nearest(HOME.x, HOME.y, 300, (s) => s.drive), at = camera.position.clone(), turn = camera.quaternion.clone();
+    if (near) {
+      const { px: x, py: y, seg } = near;
+      camera.position.set(x, ground(x, y) + 1.7, -y);
+      camera.lookAt(x + seg.hx * 30, ground(x, y) + 3, -(y + seg.hy * 30));
+      trees?.updateLod(camera.position, true);
+      objects?.update(camera.position, true, 1.7);
+      camera.updateMatrixWorld();
+    }
+    return () => { camera.position.copy(at); camera.quaternion.copy(turn); camera.updateMatrixWorld(); };
+  }
+  // Quality follows the device until someone picks a level or opens a link that names one.
+  let picked = Object.hasOwn(QUALITY, requested), scale = 1, loaded = false, rehearsal = 0;
+  const pace = new Pace(renderer.getContext(), () => {
+    if (picked) return false;
+    const q = atmosphere.quality;
+    if (q === 'low') { if (scale < .72) return false; scale -= .15; }
+    if (q === 'high') toast('Drawing at a lower quality to keep up with this device. Change it under Weather.');
+    setQuality(q === 'high' ? 'medium' : 'low', scale);
+    if (q === 'high' && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); // its shaders were made for the higher level
+    return true;
+  });
+  function setQuality(q: Quality, size = 1) {
+    scale = size;
+    atmosphere.setQuality(q, size);
     if (traffic) traffic.cap = QUALITY[q].traffic;
     objects?.setPeopleCap(PEOPLE_CAP[q]);
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
   document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.addEventListener('click', () => setWeather(b.dataset.weather as Weather)));
-  document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => setQuality(b.dataset.quality as Quality)));
+  document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => { picked = true; setQuality(b.dataset.quality as Quality); pace.settle(); }));
   $('#shadow-clear').addEventListener('click', (e) => { e.preventDefault(); setWeather('clear'); });
 
   // ------------------------------------------------------------ traffic readout
@@ -448,6 +479,7 @@ async function main() {
   let pendingMode = hash.get('mode') as Mode | null;
   function setMode(m: Mode, start?: Start) {
     if (!CONFIG.modes.includes(m)) return;
+    pace.settle();
     if (m === 'xray') void ensureParcels();
     if (!buildings && m !== 'atlas') {
       pendingStart = start;
@@ -555,7 +587,7 @@ async function main() {
     else { h.set('month', String(month)); h.set('day', String(day)); }
     if (dow !== 2) h.set('dow', String(dow));
     if (colour !== 'real') h.set('look', colour);
-    if (atmosphere.quality !== defaultQuality) h.set('quality', atmosphere.quality);
+    if (picked && atmosphere.quality !== defaultQuality) h.set('quality', atmosphere.quality);
     const str = h.toString();
     history.replaceState(null, '', str ? `#${str}` : location.pathname + location.search);
   }
@@ -801,7 +833,7 @@ async function main() {
     const c = world.meta.counts;
     $('#modal-body').innerHTML = `<div class="about">
       <h2>About ${esc(world.meta.name)}</h2>
-      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather is a simulation.</p>
+      <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather and the trams are simulations, and the trams run to no timetable.</p>
       <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height, ${c.buildingsForReview} flagged for review) · ${c.parcels.toLocaleString()} tax lots · ${c.namedStreets} named streets. Lidar flown ${esc(world.meta.snapshots.lidar)}. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
       <h3>Credits</h3>
       <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
@@ -811,7 +843,7 @@ async function main() {
       </table>
       <h3>Known gaps</h3>
       <ul>${(catalog?.layers || []).filter((l) => l.gaps).map((l) => `<li><b>${esc(l.title)}:</b> ${esc(l.gaps)}</li>`).join('')}</ul>
-      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL). Tax lots: New Jersey Office of GIS. Lidar and terrain: U.S. Geological Survey 3DEP.</p>
+      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL). Tax lots: New Jersey Office of GIS. Aerial imagery: State of New Jersey 2025, NJ Office of Information Technology, Office of GIS; tones altered. Trees: Jersey City Office of Sustainability, no license stated, and OpenStreetMap. Lidar and terrain: U.S. Geological Survey 3DEP.</p>
     </div>`;
     modal.hidden = false;
   });
@@ -1009,13 +1041,14 @@ async function main() {
     const tfx = isStreet(mode) ? camera.position.x : controls.target.x, tfy = isStreet(mode) ? -camera.position.z : -controls.target.z;
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     objects?.tick(dt);
+    trams?.tick(dt);
     if (traffic) {
       traffic.player = mode === 'walk' ? { x: camera.position.x, y: -camera.position.z } : isRide(mode) && ride.kind !== 'jet' ? { x: ride.x, y: ride.y, car: ride.kind === 'drive' } : null;
       traffic.update(dt, tfx, tfy, layerState.streets && (isStreet(mode) || dist < 2600));
     }
     atmosphere.update(dt, gCam, !!terrain);
     const real = !!buildings?.realistic;
-    // close realistic views show the track itself; the green route band is for the wider map
+    // close realistic views show the track itself; route lines are for the wider map
     // oversized map symbols and curb-zone tints give way too (zones stay clickable).
     const close = real && (isStreet(mode) || mode === 'atlas' && dist < 320);
     transit?.userData.streetView(close);
@@ -1025,6 +1058,7 @@ async function main() {
     camera.updateMatrixWorld();
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
     atmosphere.render();
+    if (loaded) pace.frame(now);
     touch.draw(now);
     if (isRide(mode) && ride.hud && now - hudAt > 100) { hudAt = now; renderHud(); }
     if (labels) {
@@ -1109,7 +1143,8 @@ async function main() {
     sunState: () => ({ season, month, day, minutes, elevation: Math.asin(sunDir.y) * 180 / Math.PI }),
     toast,
     setWeather,
-    setQuality,
+    setQuality: (q: Quality) => { picked = true; setQuality(q); },
+    quality: () => ({ level: atmosphere.quality, scale, picked, rehearsal }),
     rideAt,
     get ride() { return ride; },
     get walk() { return walk; },
@@ -1118,6 +1153,11 @@ async function main() {
     selected: () => current?.f.id ?? null,
     get traffic() { return traffic; },
     get objects() { return objects; },
+    get waterfront() { return waterfront; },
+    get trees() { return trees; },
+    get stations() { return stations; },
+    get trams() { return trams; },
+    aerial: () => !!terrain?.aerialReady(),
     atmosphere,
     get buildings() { return buildings; },
     get footprints() { return footprints; },
@@ -1165,7 +1205,9 @@ async function main() {
       terrainSketch.removeFromParent();
       terrainSketch.geometry.dispose();
       terrainSketch.material.dispose();
-      if (world.meta.counts.groundImagery) terrain.loadOrtho();
+      waterfront = new Waterfront(world, ground, terrain.extent);
+      scene.add(waterfront.group);
+      if (world.meta.counts.groundImagery) terrain.loadOrtho(applyLook);
     }
     applyLook();
     await nextFrame();
@@ -1235,7 +1277,7 @@ async function main() {
       scene.add(buildings.group);
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
-    const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh] : [])], ground);
+    const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
     land ??= new Land(world.landcover, world.boundary, roadNet);
     walk ??= new WalkControls(camera, canvas, surface, footprints, land);
     ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface, land, world.boundary);
@@ -1271,12 +1313,13 @@ async function main() {
   }
 
   async function refineObjects() {
-    const heights = objectGround(world, [streets.streets, streets.bike]);
+    const heights = objectGround(world, ground, [streets.streets, streets.bike]);
     await nextFrame();
     objects ??= new StreetObjects(world.objects, heights, streetSurface, world.roads);
     objects.setPeopleCap(PEOPLE_CAP[atmosphere.quality]);
     stops ??= buildStops(world, heights, roadNet, streetSurface);
-    scene.add(objects.group, stops.group);
+    if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); }
+    scene.add(objects.group, stops.group, stations.group, trams!.group);
     applyLayers();
     await nextFrame();
   }
@@ -1342,12 +1385,20 @@ async function main() {
     stage = 'full';
     advance(100);
     showStage('Preparing street view');
-    if (!isStreet(mode)) await atmosphere.prewarm();
+    // the ground photo is part of street view, but a missing one must not hold things up
+    if (world.meta.counts.groundImagery) for (let i = 0; i < 40 && !terrain.aerialReady(); i++) await new Promise((next) => setTimeout(next, 100));
+    if (!isStreet(mode)) {
+      const took = await atmosphere.prewarm(standOnStreet);
+      if (took) rehearsal = Math.round(took);
+      // 16.7 ms is one refresh of a 60 Hz screen
+      if (took && took > 18 && !picked) { setQuality(took > 26 ? 'low' : 'medium', took > 32 ? .7 : took > 29 ? .85 : 1); await atmosphere.prewarm(standOnStreet); }
+    }
     showStage('Ready ·');
     await new Promise(resolve => setTimeout(resolve, 1400));
     status.hidden = true;
     api.stage = 'full';
-    api.fullReady = api.ready = true;
+    api.fullReady = api.ready = loaded = true;
+    pace.settle();
   }
 
   function retryRefinement() {

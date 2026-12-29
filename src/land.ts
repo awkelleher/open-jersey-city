@@ -21,6 +21,9 @@ const box = (rings: number[][]): Area => {
 const within = (a: Area, x: number, y: number) =>
   x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && inRing(a.rings[0], x, y) && !a.rings.slice(1).some((h) => inRing(h, x, y));
 
+/** Rings are outer first, then holes. */
+export const inPolygon = (rings: number[][], x: number, y: number) => inRing(rings[0], x, y) && !rings.slice(1).some((h) => inRing(h, x, y));
+
 export class Land {
   private water: Area[];
   private piers: Area[];

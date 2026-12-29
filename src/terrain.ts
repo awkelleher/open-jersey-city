@@ -32,7 +32,7 @@ export function buildCoarseTerrain(world: World, ground: (x: number, y: number) 
 }
 
 export interface TerrainLayer {
-  loadOrtho: () => void;
+  loadOrtho: (onReady?: () => void) => void;
   mesh: THREE.Mesh;
   /** switch between the painted map (v0.1) and aerial imagery */
   setGround: (aerial: boolean) => void;
@@ -68,6 +68,7 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv1', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -83,6 +84,11 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   const P = (x: number, y: number): [number, number] => [(x - x0) * sx, CH - (y - y0) * sy];
 
   // hillshade at grid resolution, drawn once into an offscreen canvas
+  // Cuts the ground off at the shoreline and around piers, so the water, sea walls and decks show.
+  // It has its own texture coordinates, so pier decks can share these materials without the cut.
+  const cut = document.createElement('canvas');
+  cut.width = cut.height = CW;
+  const cctx = cut.getContext('2d')!;
   const hs = document.createElement('canvas');
   hs.width = w;
   hs.height = h;
@@ -123,6 +129,15 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     return p;
   }
 
+  cctx.fillStyle = '#fff';
+  cctx.fillRect(0, 0, CW, CH);
+  cctx.fillStyle = '#000';
+  for (const f of world.landcover) if (f.kind === 'water' || f.kind === 'pier') cctx.fill(polyPath(f.rings), 'evenodd');
+  cctx.fillStyle = '#fff';
+  cctx.fillRect(0, CH - 8, 8, 8); // the corner the decks sample
+  const land = new THREE.CanvasTexture(cut);
+  land.channel = 1;
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -145,14 +160,12 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     octx.setTransform(osx, 0, 0, osy, 0, 0);
     for (const f of world.landcover) {
       const water = f.kind === 'water' || f.kind === 'wetland';
-      if (water ? !opts.water : !opts.parks) continue;
-      if (!['park', 'water', 'wetland', 'golf', 'cemetery', 'pitch', 'playground', 'wood'].includes(f.kind)) continue;
+      if (water || !opts.parks) continue;
+      if (!['park', 'grass', 'golf', 'cemetery', 'pitch', 'wood'].includes(f.kind)) continue;
       const path = polyPath(f.rings);
-      octx.fillStyle = water ? 'rgba(60, 125, 170, 0.5)' : 'rgba(110, 175, 60, 0.4)';
+      // The aerial was flown in March, before the grass greened up.
+      octx.fillStyle = 'rgba(96, 128, 62, 0.3)';
       octx.fill(path, 'evenodd');
-      octx.strokeStyle = water ? 'rgba(40, 100, 150, 0.85)' : 'rgba(70, 140, 40, 0.85)';
-      octx.lineWidth = 2.5;
-      octx.stroke(path);
     }
     octx.strokeStyle = 'rgba(200, 70, 40, 0.9)';
     octx.lineWidth = 5;
@@ -220,7 +233,7 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   }
   repaint({ parks, water: parks });
 
-  const mat = new THREE.MeshLambertMaterial({ map: texture });
+  const mat = new THREE.MeshLambertMaterial({ map: texture, alphaMap: land, alphaTest: .5 });
   const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
@@ -228,12 +241,11 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
   // aerial ground: orthophoto resampled to this grid at bake time
   let aerialTex: THREE.Texture | null = null;
   let aerialMat: THREE.MeshStandardMaterial | null = null;
-  let wantAerial = false;
-  const loadOrtho = () => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}data/ground_ortho.jpg`, (t) => {
+  const loadOrtho = (onReady?: () => void) => new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}data/${mobile ? 'ground_ortho_2k' : 'ground_ortho'}.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     aerialTex = t;
-    aerialMat = new THREE.MeshStandardMaterial({ map: t, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
+    aerialMat = new THREE.MeshStandardMaterial({ map: t, alphaMap: land, alphaTest: .5, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
     aerialMat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uWet: ENV.uWet, uSnow: ENV.uSnow, uOverlay: { value: overlayTex }, uWear:{ value:surfaceWear() } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * vec4(position, 1.0)).xyz;');
@@ -256,10 +268,11 @@ float mottling = obFbm(mod(vTW.xz,512.)*2.8);
 diffuseColor.rgb *= mix(1.,.55+.72*mottling+.47*fine,grass*(1.-uSnow));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(1.0, 0.55, uWet);');
     };
-    if (wantAerial) mesh.material = aerialMat;
-  }, undefined, () => console.warn('ground_ortho.jpg not found'));
+    renderer.initTexture(t); // hand it to the graphics chip now, not when street view opens
+    aerialMat.name = 'aerial';
+    onReady?.();
+  }, undefined, () => console.warn('ground imagery did not load'));
   const setGround = (aerial: boolean) => {
-    wantAerial = aerial;
     mesh.material = aerial && aerialMat ? aerialMat : mat;
   };
   return { mesh, loadOrtho, repaint, extent: { x0, y0, x1, y1 }, setGround, aerialReady: () => !!aerialTex };

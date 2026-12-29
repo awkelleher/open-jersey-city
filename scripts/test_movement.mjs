@@ -157,6 +157,33 @@ async function routes() {
   assert.deepEqual(here.bad, [], '"Walk here" always reaches open ground');
   console.log(`"Walk here" passed for every building, park, pier and place; ${(here.share * 100).toFixed(0)}% of buildings in clear view`);
 
+  // decks, platforms and canopies: people stand on the measured deck, step up onto platforms and pass under roofs
+  const decks = await page.evaluate(() => {
+    const { world } = ob, eye = (x, y) => { ob.walkAt(x, y, 0); return ob._three.camera.position.y; };
+    const hit = (r, x, y) => { let q = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) q = !q; return q; };
+    // the point farthest inside an outline, from a 1 m grid
+    const inside = (r) => {
+      const xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2), step = Math.max(1, (Math.max(...xs) - Math.min(...xs)) / 60);
+      let best = [0, 0, -1];
+      for (let x = Math.min(...xs); x < Math.max(...xs); x += step) for (let y = Math.min(...ys); y < Math.max(...ys); y += step) {
+        if (!hit(r, x, y) || ob.footprints.inside(x, y)) continue;
+        let d = 1; while (d < 6 && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => hit(r, x + d * Math.cos(k * Math.PI / 4), y + d * Math.sin(k * Math.PI / 4)))) d += .5;
+        if (d > best[2]) best = [x, y, d];
+      }
+      return best;
+    };
+    const out = { sunk: [], low: [], roofed: [] }, piers = world.landcover.filter((l) => l.kind === 'pier').map((l) => [l, ...inside(l.rings[0])]).filter((q) => q[3] > 0);
+    // a mapped gangway slopes down onto a floating stage, so it may stand above the deck there
+    for (const [l, x, y] of piers) { const h = eye(x, y) - l.deck; if (ob.land.wet(x, y) || Math.abs(ob.groundAt(x, y) - l.deck) > .01 || h < 1.4 || h > (l.floating ? 3 : 2.4)) out.sunk.push([l.id, ob.groundAt(x, y), l.deck, h]); }
+    for (const p of world.transit.platforms) { const [x, y] = inside(p.c), h = eye(x, y) - ob.groundAt(x, y); if (h < 2.1 || h > 3) out.low.push([p.id, h]); if (ob.footprints.inside(x, y)) out.roofed.push(p.id); }
+    out.tried = piers.length;
+    ob.setMode('atlas');
+    return out;
+  });
+  assert.deepEqual([decks.sunk, decks.low, decks.roofed], [[], [], []], 'decks and platforms carry people');
+  assert(decks.tried >= 4, `${decks.tried} piers tried`);
+  console.log(`decks passed: ${decks.tried} piers and every Light Rail platform`);
+
   // search: every entry leads to its own record
   const lost = await page.evaluate(async () => {
     const bad = [];
@@ -169,6 +196,9 @@ async function routes() {
   });
   assert.deepEqual(lost, [], 'every search entry opens a record');
   const cases = [
+    ['path exchange place', 'Exchange Place PATH station'],
+    ['hblr essex', 'Essex Street Light Rail station'],
+    ['paulus hook ferry', 'Paulus Hook Ferry'],
     ['30 Hudson St, Jersey City, NJ 07302', '30 Hudson Street', 'bldg-w259686624'],
     ['goldman sachs', '30 Hudson Street', 'bldg-w259686624'],
     ['Luis Munoz Marin Blvd', 'Marin Boulevard'],

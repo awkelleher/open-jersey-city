@@ -43,6 +43,32 @@
     "dem": {
       "crs": 26918,
       "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NJ_NE6County_B23/TIFF/USGS_1M_18_x58y451_NJ_NE6County_B23.tif"
+    },
+    "trees": {
+      "url": "https://data.jerseycitynj.gov/api/explore/v2.1/catalog/datasets/2021-tree-inventory",
+      "page": "https://data.jerseycitynj.gov/explore/dataset/2021-tree-inventory/",
+      "surveyed": "2020-11 to 2021-08"
+    },
+    "imagery": {
+      "year": 2025,
+      "page": "https://nj.gov/njgin/edata/imagery/",
+      "crs": 6527,
+      "url": "https://njogis-imagery.s3-us-west-2.amazonaws.com/2025/cog/{tile}.tif",
+      "scale": 45000,
+      "tiles": [
+        "K6D14_NW",
+        "K6D14_NE",
+        "K6D15_NW",
+        "K6D15_NE",
+        "K6D14_SW",
+        "K6D14_SE",
+        "K6D15_SW",
+        "K6D15_SE",
+        "K7B2_NW",
+        "K7B2_NE",
+        "K7B3_NW",
+        "K7B3_NE"
+      ]
     }
   },
   "review": [
@@ -70,7 +96,19 @@
     "measuredShareMin": 0.95,
     "parcelsMin": 300,
     "roadsMin": 150,
-    "sidewalksMin": 100
+    "sidewalksMin": 100,
+    "piersMin": 80,
+    "afloatMax": 6,
+    "treesMin": 1200,
+    "stations": [
+      "Exchange Place PATH station",
+      "Grove Street PATH station",
+      "Exchange Place Light Rail station",
+      "Essex Street Light Rail station",
+      "Marin Boulevard Light Rail station",
+      "Harborside Financial Center Light Rail station",
+      "Paulus Hook Ferry"
+    ]
   },
   "names": {
     "relation/2389611": "Hudson River"

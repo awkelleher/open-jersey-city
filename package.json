@@ -12,10 +12,11 @@
     "fetch": "node scripts/fetch_all.mjs",
     "bake": "node scripts/build_layers.mjs && npm run coarse",
     "coarse": "node scripts/build_coarse.mjs",
-    "data": "npm run fetch && npm run elevation && npm run bake",
+    "data": "npm run fetch && npm run elevation && npm run imagery && npm run bake",
     "verify": "node scripts/check_project.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py",
+    "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py && python scripts/python/measure_waterfront.py",
+    "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py",
     "test:loading": "node scripts/test_loading.mjs",
     "test:movement": "node scripts/test_movement.mjs"
   },

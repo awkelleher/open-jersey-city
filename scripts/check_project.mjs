@@ -33,7 +33,7 @@ const few = (arr) => (arr.length ? `: ${arr.slice(0, 5).map((f) => f.id ?? f).jo
 const EXPECT = AREA.checks;
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'landcover.json', 'meta.json', 'parcels.json', 'places.json', 'roads.json', 'roads_coarse.json', 'search.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -46,6 +46,9 @@ const parcels = read('parcels.json').features;
 const roads = read('roads.json').features;
 const lc = read('landcover.json');
 const places = read('places.json');
+const transit = read('transit.json');
+const trees = read('trees.json');
+const objects = read('objects.json').features;
 const tour = read('tour.json');
 const search = read('search.json');
 const corr = read('corrections_applied.json');
@@ -87,7 +90,7 @@ for (const [k, n] of Object.entries({ buildings: buildings.length, parcels: parc
 
 // ---------------------------------------------------------------- ids
 const ids = new Map(), dup = [];
-for (const [layer, arr] of [['buildings', buildings], ['parcels', parcels], ['roads', roads], ['landcover', lc.features.filter((f) => f.id)], ['pois', places.pois]])
+for (const [layer, arr] of [['buildings', buildings], ['parcels', parcels], ['roads', roads], ['landcover', lc.features.filter((f) => f.id)], ['pois', places.pois], ['stations', transit.stations], ['bus stops', transit.busStops], ['trees', trees.features], ['docks', lc.docks]])
   for (const f of arr) {
     if (!f.id) dup.push(`${layer}: missing id`);
     else if (ids.has(f.id) && ids.get(f.id) === layer) dup.push(`${f.id} (${layer})`);
@@ -227,18 +230,75 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(inventory.rows.every((r) => r.length === 4 && inventory.sources[r[0]] && / Street$/.test(r[1]) && /^[\d\s,/-]+$/.test(r[2]) && Object.keys(r[3]).every((k) => ['type', 'kind', 'wall', 'floors'].includes(k))), 'the historic inventory holds only street numbers and building facts, no owners');
 }
 
+// ---------------------------------------------------------------- waterfront
+{
+  const piers = lc.features.filter((f) => f.kind === 'pier'), all = [...piers, ...lc.docks], shore = JSON.parse(text('data/derived/waterfront.json'));
+  ok(all.length >= EXPECT.piersMin, `piers and docks: ${all.length} ≥ ${EXPECT.piersMin}`);
+  ok(all.every((f) => finite(f.deck) && f.deck > lc.waterLevel - 0.1 && f.deck < 5 && ['measured', 'estimated'].includes(f.deckSrc)), 'every pier and dock has a plausible deck height and says where it is from');
+  const key = (f) => f.id.replace(/^osm-/, '').replace('-', '/').replace(/~\d+$/, '');
+  const unlike = all.filter((f) => (f.deckSrc === 'measured') !== (shore.piers[key(f)]?.deck !== undefined) || f.deckSrc === 'measured' && f.deck !== shore.piers[key(f)].deck);
+  ok(!unlike.length, `measured decks match the lidar survey (${unlike.length} do not)${few(unlike)}`);
+  ok(share(all, (f) => f.deckSrc === 'measured') > 0.9, `decks measured: ${(share(all, (f) => f.deckSrc === 'measured') * 100).toFixed(0)}%`);
+  ok(lc.docks.every((f) => ['osm', 'estimated'].includes(f.wSrc) && f.w > 0.5 && f.w < 10), 'dock widths are plausible and labelled');
+  const swept = [...transit.stations, ...transit.busStops, ...trees.features, ...objects].filter((f) => wet(f.x, f.y) && !pierAt(f.x, f.y));
+  ok(swept.length <= EXPECT.afloatMax, `things standing in open water: ${swept.length}${few(swept)}`);
+}
+
+// ---------------------------------------------------------------- transit
+{
+  const { stations, entrances, platforms, rails, busStops, busRoutes, ferries } = transit;
+  for (const mode of ['path', 'light_rail', 'ferry']) ok(stations.some((q) => q.mode === mode && q.name && q.operator || mode === 'ferry' && q.mode === mode), `stations of kind ${mode}: ${stations.filter((q) => q.mode === mode).map((q) => q.name).join(', ')}`);
+  ok([...stations, ...entrances, ...busStops].every((q) => inArea(q.x, q.y) && finite(q.g)), 'stations, entrances and stops are in the area and have a ground height');
+  ok(stations.filter((q) => q.mode === 'path').every((q) => q.underground && q.entrances > 0), 'PATH stations are marked underground and have street entrances');
+  ok(rails.some((q) => q.kind === 'subway') && rails.filter((q) => q.kind === 'subway').every((q) => q.tunnel), 'PATH track is all in tunnel here');
+  const lost = platforms.filter((p) => { const c = pts(p.c), x = c.reduce((s, q) => s + q[0], 0) / c.length, y = c.reduce((s, q) => s + q[1], 0) / c.length; return !stations.some((q) => q.mode === 'light_rail' && Math.hypot(q.x - x, q.y - y) < 60); });
+  ok(platforms.length >= 4 && !lost.length, `Light Rail platforms belong to a station (${platforms.length} platforms, ${lost.length} do not)${few(lost)}`);
+  const roofs = buildings.filter((f) => f.open);
+  ok(platforms.every((p) => !p.canopy || roofs.some((f) => f.id === p.canopy)) && roofs.every((f) => f.footprintM2 < 200 && f.h < 8), `open roofs are small and low: ${roofs.length}`);
+  ok(!objects.some((o) => o.kind === 'shelter' && roofs.some((f) => f.id === o.id.replace(/^osm-(\w)\w+-/, 'bldg-$1'))), 'no shelter is drawn twice');
+  ok(busStops.every((q) => q.name && (!q.routes || q.routes.every((n) => busRoutes.some((b) => b.ref === n)))), `bus stops name known routes (${busStops.filter((q) => q.routes).length} of ${busStops.length} have any)`);
+  ok(ferries.length > 0 && ferries.every((f) => f.name), `ferry routes: ${ferries.length}`);
+}
+
+// ---------------------------------------------------------------- trees, furniture and imagery
+{
+  const T = trees.features, city = T.filter((t) => t.src === 'city');
+  ok(city.length >= EXPECT.treesMin, `city trees: ${city.length} ≥ ${EXPECT.treesMin}`);
+  const FIELDS = ['id', 'x', 'y', 'g', 'dbh', 'common', 'sci', 'genus', 'condition', 'site', 'wires', 'address', 'surveyed', 'src', 'leafType', 'verified', 'corrections', 'baseline', 'note'];
+  const extra = [...new Set(T.flatMap((t) => Object.keys(t)))].filter((k) => !FIELDS.includes(k));
+  ok(!extra.length, `trees carry only tree facts, no surveyor names or comments${few(extra)}`);
+  const cache = path.join(ROOT, 'data', 'raw', 'city_trees.json');
+  if (fs.existsSync(cache)) ok(!/"(last_chang|uniqueid|notes)"/.test(fs.readFileSync(cache, 'utf8')), 'surveyor fields were not downloaded with the trees');
+  ok(!T.some((t) => /stump|vacant/i.test(t.common ?? '')), 'no stump is drawn as a tree');
+  ok(T.every((t) => inArea(t.x, t.y, 2) && finite(t.g) && (t.dbh === undefined || t.dbh > 0 && t.dbh < 80)), 'trees are in the area with plausible trunks');
+  const indoors = T.filter((t) => buildings.some((f) => !f.open && Math.abs(f.c[0] - t.x) < 120 && Math.abs(f.c[1] - t.y) < 120 && inRing(pts(f.rings[0]), t.x, t.y) && !f.rings.slice(1).some((r) => inRing(pts(r), t.x, t.y))));
+  ok(indoors.length < T.length * 0.03, `trees inside a building outline: ${indoors.length}${few(indoors)}`);
+  ok(objects.every((o) => o.provenance === 'measured' && /^osm-/.test(o.id)), 'all street furniture is mapped, none invented');
+  ok(C.trees === T.length && C.objects === objects.length && C.stops === transit.stations.length + transit.busStops.length && C.groundImagery === 1, 'tree, furniture and stop counts match the data');
+  for (const [f, px, mb] of [['ground_ortho.jpg', 4096, 5], ['ground_ortho_2k.jpg', 2048, 1.5]]) {
+    const j = fs.readFileSync(path.join(D, f));
+    let i = 2; while (j[i] === 0xff && ![0xc0, 0xc2].includes(j[i + 1])) i += 2 + j.readUInt16BE(i + 2);
+    ok(j.readUInt16BE(i + 5) === px && j.readUInt16BE(i + 7) === px && j.length < mb * 1e6, `${f} is ${px} px square and ${(j.length / 1e6).toFixed(1)} MB`);
+  }
+  const treeEntry = catalog.layers.find((l) => l.id === 'trees'), photo = catalog.layers.find((l) => l.id === 'imagery');
+  ok(/no license stated/i.test(treeEntry?.license) && /Office of Sustainability/.test(treeEntry?.source) && /states no license/.test(text('README.md')), 'the tree inventory is credited and its missing license is flagged');
+  ok(/NJOGIS|Office of GIS/.test(photo?.license + photo?.source) && /^Altered/.test(photo?.notes), 'the aerial imagery is credited and marked as altered');
+}
+
 // ---------------------------------------------------------------- search & tour
 ok(search.every((s) => s[0] && finite(s[2], s[3])), 'search entries have a label and coordinates');
 for (const q of EXPECT.streets) ok(search.some((s) => s[0].startsWith(q)), `search finds "${q}"`);
-const records = new Set([...buildings, ...parcels, ...roads, ...lc.features, ...places.pois, ...places.neighborhoods].map((f) => f.id));
+const records = new Set([...buildings, ...parcels, ...roads, ...lc.features, ...places.pois, ...places.neighborhoods, ...transit.stations].map((f) => f.id));
 const loose = search.filter((s) => !records.has(s[4]));
 ok(!loose.length, `every search entry opens a record (${loose.length} do not)${loose.length ? `: ${loose.slice(0, 3).map((s) => s[0]).join(', ')}` : ''}`);
 for (const q of EXPECT.water) ok(search.some((s) => s[0] === q), `search finds "${q}"`);
+for (const q of EXPECT.stations) ok(search.some((s) => s[0] === q && s[1] === 'transit'), `search finds "${q}"`);
 ok(search.some((s) => /^30 Hudson St/i.test(s[0])), 'search finds the address 30 Hudson Street');
 for (const s of tour) ok(inArea(s.x, s.y) && s.anchoredTo && !/fallback/.test(s.anchoredTo) && !/[{}]/.test(s.blurb), `tour stop anchored to data: ${s.title} → ${s.anchoredTo}`);
 
 // ---------------------------------------------------------------- catalog
-const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length, corrections: corr.applied.length };
+const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1,
+  transit: ['stations', 'busStops', 'entrances', 'rails', 'platforms'].reduce((n, k) => n + transit[k].length, 0) };
 for (const l of catalog.layers) {
   ok(['id', 'title', 'source', 'sourceUrl', 'license', 'snapshot', 'featureCount', 'provenance', 'gaps'].every((k) => l[k] !== undefined && l[k] !== ''), `catalog entry complete: ${l.id}`);
   if (actual[l.id] != null) ok(l.featureCount === actual[l.id], `catalog featureCount matches data: ${l.id} (${l.featureCount})`);
@@ -281,6 +341,9 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   ok(!left.length, `no Brookline content left outside credits (${all.length} files, ${left.length} lines)${few(left)}`);
   const mentions = all.filter((f) => CREDIT.test(text(f)));
   ok(mentions.every((f) => /^(src\/main\.ts|README\.md|SOURCES\.md|CONTRIBUTING\.md|DATA_SOURCES\.md|AGENTS\.md|PROGRESS\.md|package\.json|BASELINE\.md)$/.test(f)), `Open Brookline is named only in credits: ${mentions.join(', ')}`);
+  const notices = text('public/THIRD-PARTY-LICENSES.txt'), shipped = ['textures', 'data'].flatMap((d) => walk(`public/${d}`)).filter((f) => /\.(jpg|png|webp)$/.test(f)).map((f) => f.replace('public/', ''));
+  const gone = [...notices.matchAll(/(?:textures|data)\/[\w/.-]+\.(?:jpg|png|webp)/g)].map((m) => m[0]).filter((f) => !shipped.includes(f));
+  ok(!gone.length && shipped.every((f) => notices.includes(f)), `every shipped image has a notice and every notice has its image${few([...gone, ...shipped.filter((f) => !notices.includes(f))])}`);
   ok(/Open Brookline contributors/.test(text('LICENSE')) && /Permission is hereby granted/.test(text('LICENSE')), 'LICENSE keeps the original MIT notice');
   ok(/Open Brookline/.test(text('README.md')) && /Open Cambridge/.test(text('README.md')) && /ODbL/.test(text('README.md')), 'README credits Open Brookline, Open Cambridge and OpenStreetMap');
 }
@@ -291,7 +354,7 @@ function finish() {
   if (meta) {
     const c = meta.counts;
     for (const [k, v] of [['Buildings (OpenStreetMap)', c.buildings], ['  measured height (lidar)', c.buildingsMeasuredHeight], ['  estimated height', c.buildingsEstimatedHeight], ['  drawn in steps', c.buildingsStepped], ['  flagged for review', c.buildingsForReview],
-      ['Tax lots', c.parcels], ['Street pieces', c.roads], ['Named streets', c.namedStreets], ['Sidewalks', c.sidewalks], ['Crossings', c.crossings], ['Search entries', c.searchEntries], ['Corrections', c.corrections]]) console.log(`  ${k.padEnd(28)}${String(v.toLocaleString()).padStart(8)}`);
+      ['Tax lots', c.parcels], ['Street pieces', c.roads], ['Named streets', c.namedStreets], ['Sidewalks', c.sidewalks], ['Crossings', c.crossings], ['Piers and docks', lc.features.filter((f) => f.kind === 'pier').length + lc.docks.length], ['Stations and stops', c.stops], ['Trees', c.trees], ['Street furniture', c.objects], ['Search entries', c.searchEntries], ['Corrections', c.corrections]]) console.log(`  ${k.padEnd(28)}${String(v.toLocaleString()).padStart(8)}`);
   }
   if (table.length) {
     console.log(`\n  ${'Height check (metres)'.padEnd(32)}${'model'.padStart(8)}${'published'.padStart(11)}${'error'.padStart(9)}`);

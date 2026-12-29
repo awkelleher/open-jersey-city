@@ -19,7 +19,7 @@ export interface Match { entries: SearchEntry[]; note?: string }
 export class SearchIndex {
   private rows: { e: SearchEntry; names: string[] }[];
   constructor(entries: SearchEntry[]) {
-    this.rows = entries.map((e) => ({ e, names: [norm(e[0]), ...(e[6] ? [norm(e[6])] : [])] }));
+    this.rows = entries.map((e) => ({ e, names: [norm(e[0]), ...(e[6] ? [norm(e[6]), norm(`${e[0]} ${e[6]}`)] : [])] })); // the last form lets words come from both names
   }
 
   private match(q: string, limit: number) {

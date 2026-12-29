@@ -159,7 +159,6 @@ dl.kv dd small { color: var(--ink-3); }
 .lbl.poi::after { content: ''; position: absolute; left: calc(50% + var(--tip, 0px)); bottom: -5px; width: 1px; height: 5px; background: var(--ink-3); }
 .lbl.poi .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 .lbl.stn { font: 600 11px var(--sans); color: #fff; background: var(--rail); border-radius: 3px; padding: 1px 6px; }
-.lbl.stn::before { content: 'T'; display: inline-block; font-weight: 800; margin-right: 4px; }
 
 #loading { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--paper); transition: opacity 0.15s; }
 #loading.done { opacity: 0; pointer-events: none; visibility: hidden; }

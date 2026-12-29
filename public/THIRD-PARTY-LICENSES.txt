@@ -47,41 +47,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Wikimedia Commons · Harvard Street frontage pilot
-
-textures/photos/bv_harvard_brick_ccby3.jpg
-Washington and Harvard Streets, Brookline Village MA
-John Phelan (2010-06-04)
-https://commons.wikimedia.org/wiki/File:Washington_and_Harvard_Streets,_Brookline_Village_MA.jpg
-CC BY 3.0 Unported
-https://creativecommons.org/licenses/by/3.0/
-Cropped to the Harvard Street red-brick corner building facade and resized for WebGL texture use by Open Brookline.
-Additional in-scene cropping and perspective adjustment for illustrated facade panels.
-
-textures/photos/bv_harvard_storefront_ccby3.jpg
-Washington and Harvard Streets, Brookline Village MA
-John Phelan (2010-06-04)
-https://commons.wikimedia.org/wiki/File:Washington_and_Harvard_Streets,_Brookline_Village_MA.jpg
-CC BY 3.0 Unported
-https://creativecommons.org/licenses/by/3.0/
-Cropped to the ground-floor wood and dark-trim storefronts along Harvard Street and resized by Open Brookline.
-Additional in-scene cropping and perspective adjustment for illustrated facade panels.
-
-textures/photos/cc_ss_pierce_ccbysa3.jpg
-Intersection of Harvard and Beacon Streets, Coolidge Corner, Brookline, MA
-Ddogas (2014-01-13)
-https://commons.wikimedia.org/wiki/File:Intersection_of_Harvard_and_Beacon_Streets,_Coolidge_Corner,_Brookline,_MA.JPG
-CC BY-SA 3.0 Unported
-https://creativecommons.org/licenses/by-sa/3.0/
-Cropped to the S.S. Pierce Building Tudor facade and ground-floor awnings and resized by Open Brookline. Adapted texture shared under CC BY-SA 3.0.
-Additional in-scene cropping and perspective adjustment for illustrated facade panels.
-
-textures/photos/cc_theatre_marquee_cc0.jpg
-Coolidge Corner Theatre Marquee
-Arisdoga (2024)
-https://commons.wikimedia.org/wiki/File:Coolidge_Corner_Theatre_Marquee.jpg
+Asphalt 02 (textures/asphalt_02.jpg)
+Rob Tuytel, Poly Haven
+https://polyhaven.com/a/asphalt_02
 CC0 1.0 Universal
-https://creativecommons.org/publicdomain/zero/1.0/
-Cropped to the Coolidge Corner Theatre Art Deco blade sign and marquee and resized by Open Brookline.
-Additional in-scene cropping and perspective adjustment for illustrated facade panels.
 
+Ground imagery (data/ground_ortho.jpg, data/ground_ortho_2k.jpg)
+State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS
+https://nj.gov/njgin/edata/imagery/
+Public, redistribution allowed with credit. Altered: resampled, shadows softened, colours balanced.

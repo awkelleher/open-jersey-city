@@ -21,6 +21,7 @@ npm run build          # tsc --noEmit + vite build (must be clean)
 npm run verify         # scripts/check_project.mjs (must pass)
 npm run fetch          # cached downloads → data/raw/ (add -- --refresh to force)
 npm run elevation      # lidar + DEM → data/derived/ (Python, see README)
+npm run imagery        # aerial photo → public/data/ground_ortho*.jpg (Python)
 npm run bake           # data/raw + data/derived + corrections → public/data + layers/catalog.json
 npm run test:loading   # after build: slow phone and failed downloads
 npm run test:movement  # after build: random routes, jet pack, touch controls, inspect and search
@@ -30,7 +31,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 
 ## Map of the code
 - `config/area.json`: boundary, sources, review notes, lidar gaps, published heights and check thresholds. Change the area here, not in code.
-- `scripts/python/`: lidar heights, roof steps and terrain.
+- `scripts/python/`: lidar heights, roof steps, terrain, pier decks and ground imagery.
 - `scripts/lib/fetchers.mjs`: cache-first HTTP, ArcGIS paging with count validation, Overpass.
 - `scripts/lib/geo.mjs`: local projection, clipping (`project`/`unproject`), geometry helpers.
 - `scripts/lib/corrections.mjs`: correction schema, editable fields (`EDITABLE`), apply/validate.
@@ -40,9 +41,12 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/buildings.ts`: chunked plain blocks with roof steps, colour modes, face→building picking.
 - `src/facades.ts`: the realistic look: wall shader, window layout, stoops, cornices, shopfronts and signs. Window sizes set here are illustrative.
 - `scripts/lib/facades.mjs`: kind, material and storeys of each front, with sources. `config/historic_inventory.json` holds the survey facts.
-- `src/terrain.ts`: heightfield mesh, painted land-cover + hillshade texture, ray–ground picking.
+- `src/terrain.ts`: heightfield mesh cut at the shoreline, aerial or painted ground, ray–ground picking.
 - `src/linear.ts`: draped ribbons (streets, bike, rails), lot lines, stops.
 - `src/trees.ts`: instanced trees (crowns are illustrative).
+- `src/waterfront.ts`: water, sea walls, pier edges and docks.
+- `src/transit.ts`: platforms, canopies, wires, PATH entrances, route lines and the illustrative trams.
+- `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.
 - `src/roadFit.ts`: narrows drawn streets to the gap between mapped sidewalks (estimated; see `BASELINE.md`).
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.

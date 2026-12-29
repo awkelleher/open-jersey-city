@@ -2,6 +2,8 @@
 // Coordinates are local metres: [x east, y north]. In three.js space a data
 // point (x, y) at elevation e becomes Vector3(x, e, -y).
 
+import { inPolygon } from './land';
+
 export type Provenance = 'measured' | 'estimated' | 'verified';
 
 export interface CorrectionRecord {
@@ -49,6 +51,8 @@ export const KIND_LABELS: Record<Facade['kind'], string> = {
 export const WALL_LABELS: Record<Facade['wall'], string> = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
 
 export interface Building extends Correctable {
+  /** a roof on posts with no walls, such as a station canopy */
+  open?: boolean;
   facade: Facade;
   rings: number[][];
   h: number;
@@ -103,7 +107,7 @@ export interface Parcel extends Correctable {
 export interface Tree extends Correctable {
   x: number; y: number; g: number;
   dbh?: number; dbhSuspect?: boolean; common?: string; sci?: string; genus?: string; planted?: number; condition?: string; site?: string;
-  park?: boolean; wires?: boolean; address?: string; src: 'city' | 'osm'; leafType?: string;
+  park?: boolean; wires?: boolean; address?: string; src: 'city' | 'osm'; leafType?: string; surveyed?: string;
 }
 
 export type BikeSideKind = 'track' | 'buffered' | 'lane' | 'shared';
@@ -119,16 +123,23 @@ export interface Road extends Correctable {
   bikeL?: BikeSideKind; bikeR?: BikeSideKind; bikeLDir?: number; bikeRDir?: number; osmWidthSuspect?: string; bridge?: boolean; tunnel?: boolean; layer?: number; c: number[];
 }
 
-export interface LandcoverFeature { id: string; kind: string; name?: string; nameSource?: string; operator?: string; access?: string; area: number; rings: number[][] }
+export interface LandcoverFeature { id: string; kind: string; name?: string; nameSource?: string; operator?: string; access?: string; area: number; rings: number[][];
+  /** piers: deck height, NAVD88 metres */
+  deck?: number; deckSrc?: Provenance; floating?: boolean }
+/** A dock or finger pier mapped as a line. */
+export interface Dock { id: string; w: number; wSrc: string; deck: number; deckSrc: Provenance; floating?: boolean; c: number[] }
 export interface Waterway { id: string; kind: string; name?: string; c: number[] }
 
 export interface Stop extends Correctable {
-  name: string; operator?: string; routes?: string[]; x: number; y: number; g: number; wheelchair?: boolean; onStreet?: string; atStreet?: string;
+  name: string; operator?: string; routes?: string[]; x: number; y: number; g: number; wheelchair?: boolean;
+  mode?: 'path' | 'light_rail' | 'ferry'; underground?: boolean; opened?: number; entrances?: number; stopNumber?: string; shelter?: boolean; onStreet?: string; atStreet?: string;
 }
 export interface TransitData {
   lines: { id: string; route: string; name: string; source: string; c: number[] }[];
-  rails: { id: string; kind: string; name?: string; tunnel?: boolean; bridge?: boolean; c: number[] }[];
-  platforms: { id: string; name?: string; c: number[] }[];
+  rails: { id: string; kind: string; name?: string; tunnel?: boolean; bridge?: boolean; wire?: boolean; c: number[] }[];
+  platforms: { id: string; shelter?: boolean; canopy?: string; c: number[] }[];
+  entrances: { id: string; x: number; y: number; g: number; wheelchair?: boolean; lift?: boolean }[];
+  ferries: { id: string; name: string; c: number[] }[];
   stations: Stop[];
   busRoutes: { id: string; ref: string; name?: string; operator?: string; segs: number[][] }[];
   busStops: Stop[];
@@ -194,6 +205,8 @@ export interface World {
   roads: Road[];
   landcover: LandcoverFeature[];
   waterways: Waterway[];
+  docks: Dock[];
+  waterLevel: number;
   transit: TransitData;
   places: PlacesData;
   tour: TourStop[];
@@ -277,8 +290,8 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [],
-    transit: { lines: [], rails: [], platforms: [], stations: [], busRoutes: [], busStops: [] },
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], waterLevel: 0,
+    transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
     traffic: null,
   };
@@ -292,7 +305,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (world.meta.counts.trafficWays) names.push('traffic');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
-  Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, roads: got.roads.features,
+  Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
     places: got.places, search: got.search, corrections: got.corrections_applied });
   if (got.transit) world.transit = got.transit;
   if (got.traffic) world.traffic = got.traffic;
@@ -305,10 +318,28 @@ export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' 
   await nextFrame();
 }
 
-/** Bilinear terrain sampler in metres above sea level. */
-export function makeGround(meta: Meta, t: Int16Array) {
-  const { cell, x0, y0, w, h } = meta.terrain;
+/** Height of the pier deck at a point, or undefined away from the piers. */
+export function pierDecks(world: World) {
+  let from: LandcoverFeature[] | null = null, piers: { f: LandcoverFeature; box: number[] }[] = [];
+  return (x: number, y: number): number | undefined => {
+    if (from !== world.landcover) { // land cover arrives after the first sketch of the ground
+      from = world.landcover;
+      piers = from.filter((f) => f.kind === 'pier' && f.deck !== undefined).map((f) => {
+        const xs = f.rings[0].filter((_, i) => i % 2 === 0), ys = f.rings[0].filter((_, i) => i % 2 === 1);
+        return { f, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+      });
+    }
+    for (const { f, box: b } of piers) if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inPolygon(f.rings, x, y)) return f.deck;
+    return undefined;
+  };
+}
+
+/** Bilinear terrain sampler in metres above sea level. Piers, once loaded, stand at their own level. */
+export function makeGround(world: World) {
+  const { cell, x0, y0, w, h } = world.meta.terrain, t = world.terrain, deckAt = pierDecks(world);
   return (x: number, y: number): number => {
+    const deck = deckAt(x, y);
+    if (deck !== undefined) return deck;
     const fx = (x - x0) / cell, fy = (y - y0) / cell;
     const i = Math.max(0, Math.min(w - 2, Math.floor(fx)));
     const j = Math.max(0, Math.min(h - 2, Math.floor(fy)));

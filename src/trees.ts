@@ -265,7 +265,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
     this.trunks.computeBoundingSphere();
     this.localCrowns = new THREE.InstancedMesh(sprays(),crownMat,n);
     this.localTrunks = new THREE.InstancedMesh(trunkGeo,trunkMat,n);
-    for(const mesh of [this.localCrowns,this.localTrunks]){
+    this.farCrowns = new THREE.InstancedMesh(crownGeo,crownMat,n);
+    for(const mesh of [this.localCrowns,this.farCrowns,this.localTrunks]){
       mesh.castShadow=mesh.receiveShadow=true;
       mesh.frustumCulled=false;
       this.group.add(mesh);
@@ -298,13 +299,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
   private last = new THREE.Vector3(Infinity,0,0);
 
   private localCrowns:THREE.InstancedMesh;
+  /** simpler crowns, past the distance where the difference shows */
+  private farCrowns:THREE.InstancedMesh;
   private localTrunks:THREE.InstancedMesh;
 
   updateLod(cam: THREE.Vector3, street:boolean) {
     // Keep the inventory meshes intact for atlas rendering and instance-ID picking.
     if(this.crowns.visible===street) this.last.x=Infinity;
     this.crowns.visible=this.trunks.visible=!street;
-    this.localCrowns.visible=this.localTrunks.visible=street;
+    this.localCrowns.visible=this.farCrowns.visible=this.localTrunks.visible=street;
     if (this.last.distanceToSquared(cam)<36) return;
     this.last.copy(cam);
     let k=0;
@@ -314,7 +317,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
       m.compose(a.clone().lerp(b,.5),new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),new THREE.Vector3(r,length,r));
       this.limbs.setMatrixAt(k++,m);
     };
-    let local=0, beds=0;
+    let near=0, far=0, local=0, beds=0;
     const tint=new THREE.Color();
     for (const i of this.nearby(cam, street ? 650 : 155)) {
       const t=this.trees[i];
@@ -324,9 +327,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
       if(street && bed && dist2<105**2) this.pits.setMatrixAt(beds++,bed);
       if(street && dist2<650**2){
         this.crowns.getMatrixAt(i,m);
-        this.localCrowns.setMatrixAt(local,m);
+        const close=dist2<80**2, mesh=close?this.localCrowns:this.farCrowns, slot=close?near++:far++;
+        mesh.setMatrixAt(slot,m);
         this.crowns.getColorAt(i,tint);
-        this.localCrowns.setColorAt(local,tint);
+        mesh.setColorAt(slot,tint);
         this.trunks.getMatrixAt(i,m);
         this.localTrunks.setMatrixAt(local++,m);
       }
@@ -348,9 +352,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
       }
     }
     if(street){
-      this.localCrowns.count=this.localTrunks.count=local;
-      this.localCrowns.instanceMatrix.needsUpdate=this.localTrunks.instanceMatrix.needsUpdate=true;
-      if(this.localCrowns.instanceColor) this.localCrowns.instanceColor.needsUpdate=true;
+      this.localCrowns.count=near; this.farCrowns.count=far; this.localTrunks.count=local;
+      for(const mesh of [this.localCrowns,this.farCrowns,this.localTrunks]){
+        mesh.instanceMatrix.needsUpdate=true;
+        if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+      }
     }
     this.pits.count=beds; this.pits.instanceMatrix.needsUpdate=true;
     this.limbs.count=k;

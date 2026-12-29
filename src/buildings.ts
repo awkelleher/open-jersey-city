@@ -60,6 +60,7 @@ function blocksOf(b: Building): Block[] {
   // Outer rings run counter-clockwise and holes clockwise, so walls face out.
   const wind = (rings: number[][]) => rings.map((flat, k) => { const r = pairs(flat); return signedArea(r) < 0 === (k === 0) ? r.reverse() : r; });
   const foot = b.base - 2; // sink the lowest walls so sloping ground never shows a gap
+  if (b.open) return [{ rings: wind(b.rings), bottom: b.gnd + b.h - (b.footprintM2 < 20 ? .12 : .35), top: b.gnd + b.h }];
   if (!b.tiers) return [{ rings: wind(b.rings), bottom: foot, top: b.gnd + b.h }];
   return b.tiers.filter((t) => t.h > t.z0).map((t) => ({ rings: wind(t.rings ?? b.rings), bottom: t.z0 ? b.gnd + t.z0 : foot, top: b.gnd + t.h }));
 }

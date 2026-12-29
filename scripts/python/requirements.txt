@@ -1,5 +1,6 @@
 laspy[lazrs]
 numpy
+pillow
 pyproj
 rasterio
 scipy

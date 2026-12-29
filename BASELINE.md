@@ -7,7 +7,7 @@ How values are produced when they are not simply copied from a source.
 1. **Ground** is the median of lidar ground returns 1 to 12 m outside the footprint.
 2. **Height** is the 99th percentile of roof returns minus ground. Below 30 m the 95th percentile is used, because chimneys and vents dominate the top 1% of a small roof.
 3. **Steps** come from areas of similar roof height of at least 30 m², at least 3 m apart. Each separate roof keeps its own height.
-4. Without enough roof returns, the OpenStreetMap height tag is used, then storeys × 4.23 m, then one storey. The last two are *estimated*. 4.23 m is the median measured height per tagged storey in this area. Only the one-storey default is in use now, on 15 buildings.
+4. Without enough roof returns, the OpenStreetMap height tag is used, then storeys × 4.23 m, then one storey, or 2.6 m for a shelter. The last two steps are *estimated*. 4.23 m is the median measured height per tagged storey in this area. Only the defaults are in use now, on 15 buildings.
 5. A step under a tower that OpenStreetMap maps as its own part ignores returns below half that tower's roof. Lidar sees past some glass roofs.
 
 Buildings that cross the edge of the area are drawn whole. Outlines nested in another outline, tagged underground, or under 4 m² are omitted. `public/data/meta.json` lists them.
@@ -87,10 +87,39 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 
 **Street walls**: a wall faces a street if a line straight out from it meets a mapped street within 24 m before another building.
 
+## Waterfront
+
+The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scripts/python/measure_waterfront.py` reads them from the lidar.
+
+- **Pier decks** are the median return inside each mapped outline, or along each mapped line. 97 of 99 are *measured*. The other two use the median of similar docks and are *estimated*.
+- **The shore** is repaired at 3,820 terrain points: decks OpenStreetMap maps as land, points on land that held the water level, and points beside the edge.
+- **Water** is drawn at −0.7 m NAVD88, the level in the elevation model.
+- **Dock widths** are *estimated*: 2.4 m for lines longer than 45 m, 1.2 m for the rest.
+- A dock counts as floating if it is tagged so or its deck is below 1 m.
+
+## Transit
+
+- **Bus stops** list the routes mapped within 14 m. This is an *estimate* by position.
+- **Platforms** are drawn 0.33 m above the rail, a typical low-floor height. *Estimated*.
+- **Open roofs**: a mapped building that lies on a Light Rail platform, or is tagged as a shelter, is drawn as a roof on posts. Shelters with no measured height are 2.6 m, *estimated*.
+- A ferry landing lists the routes that begin or end within 40 m of it.
+
+## Trees
+
+Position, species, trunk width and condition are as surveyed. Stumps are left out. An OpenStreetMap tree is added only if no city tree is within 4 m. In street view, trees that stand in a drawn roadway or inside a building outline are hidden.
+
+## Ground imagery
+
+`scripts/python/bake_imagery.py` resamples the state photo to about 0.5 m, brightens shaded areas, turns bluish tones neutral and balances the colours. It changes tones, not shapes. The viewer tints parks green, because the photo was taken before leaf-out.
+
 ## Illustrative
 
 - Colours of walls, trim, doors and roofs.
 - Window size, spacing and glazing bars, and the rooms and lights behind them.
 - Doors, stoops, railings, cornices, sills and lintels.
 - Shopfront width, sign design and shop interiors.
+- Sea wall and deck finishes, piles, ripples and the colour of the water.
+- Station posts, shelters, benches, signs, wires, poles and PATH entrance designs.
+- The trams, including when and how fast they run.
+- Tree crowns, and the design of street furniture.
 - Weather and sunlight colours. The sun's position is calculated.

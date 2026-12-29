@@ -27,6 +27,8 @@ export interface LabelSpec {
   minDist?: number;
   layer: string;
   dot?: string;
+  /** chip background */
+  fill?: string;
   onClick?: () => void;
 }
 
@@ -54,6 +56,7 @@ export class LabelLayer {
     for (const s of specs) {
       const el = document.createElement('div');
       el.className = `lbl ${s.cls}`;
+      if (s.fill) el.style.background = s.fill;
       if (s.dot) {
         const d = document.createElement('span');
         d.className = 'dot';

@@ -29,7 +29,8 @@ data. Files in public/data/ and data/raw/ are derived from the sources below
 and remain subject to their terms:
 
 * OpenStreetMap data (building footprints, streets, sidewalks, cycleways, parks,
-  piers, water, addresses, points of interest, neighbourhood labels):
+  piers, water, addresses, points of interest, neighbourhood labels, transit,
+  street furniture, some trees):
   © OpenStreetMap contributors, available under the Open Database License
   (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
   Derived databases that include OSM data must be shared under ODbL and must
@@ -41,6 +42,14 @@ and remain subject to their terms:
 * New Jersey Office of GIS, Parcels and MOD-IV Composite (tax lots): public data
   of the State of New Jersey. Credit NJOGIS. The full terms were not confirmed.
   Owner names and mailing addresses are intentionally excluded.
+
+* State of New Jersey 2025 orthoimagery, NJ Office of Information Technology,
+  Office of GIS (ground imagery): public, credit NJOGIS. Altered here: resampled,
+  shadows softened, colours balanced.
+
+* Jersey City Office of Sustainability tree inventory (street trees): the city's
+  page states NO LICENSE. Credited here. Ask the city before relying on it for
+  anything beyond this project.
 
 * Community corrections in corrections/ and evidence records in evidence/ are
   contributed under CC0 1.0 unless a file states otherwise. Photos referenced by

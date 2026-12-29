@@ -93,6 +93,39 @@ try {
   await shot('25-plain', () => { window.ob.setMode('atlas'); window.ob.setColour('plain'); window.ob.jumpTo(-60, -60, 700, 305, 38); });
   await shot('26-street-blocks', () => window.ob.setColour('real'));
   await shot('27-night', () => { const t = document.querySelector('#time'); t.value = 1290; t.dispatchEvent(new Event('input')); window.ob.walkAt(60, 97, 250); });
+  await page.evaluate(() => { const t = document.querySelector('#time'); t.value = 630; t.dispatchEvent(new Event('input')); });
+
+  // waterfront, transit, trees
+  await shot('28-waterfront', () => { window.ob.setMode('atlas'); window.ob.lookFrom(560, -330, 70, 330, -60, 10); });
+  await shot('29-piers', () => window.ob.lookFrom(620, 10, 26, 470, 90, 3));
+  await shot('30-light-rail', () => window.ob.lookFrom(262, 95, 4.8, 300, 118, 2.5));
+  await shot('31-path-entrance', () => { const e = window.ob.world.transit.entrances.find((q) => q.id === 'osm-node-297886478'); window.ob.lookFrom(e.x + 9, e.y - 9, e.g + 3.4, e.x, e.y, e.g + 1.4); });
+  await shot('32-street-trees', () => window.ob.walkAt(20, -60, 80));
+  await shot('33-marina', () => { window.ob.setMode('atlas'); window.ob.lookFrom(-330, -560, 34, -450, -440, 0); });
+  await shot('34-from-the-pier', () => { window.ob.walkAt(520, 85, 262); });
+  step = 'stage 4';
+  const scene = await page.evaluate(() => {
+    const { world, waterfront, stations, trams, trees } = window.ob, out = { broken: [] };
+    for (const g of [waterfront.group, stations.group, trams.group]) g.traverse((o) => { if (o.geometry?.attributes.position && [...o.geometry.attributes.position.array].some((v) => !Number.isFinite(v))) out.broken.push(o.name || o.type); });
+    out.aerial = window.ob.aerial();
+    out.wf = waterfront.stats; out.st = stations.stats; out.trams = trams.positions().length;
+    out.trees = trees.crowns.count; out.wanted = world.trees.length; out.docks = world.docks.length;
+    window.ob.setMode('atlas');
+    window.ob.select(world.transit.stations.find((s) => s.mode === 'path').id, false); out.path = document.querySelector('#inspector').innerText;
+    window.ob.select(world.trees.find((t) => t.src === 'city' && t.common).id, false); out.tree = document.querySelector('#inspector').innerText;
+    window.ob.select('osm-way-700593248', false); out.pier = document.querySelector('#inspector').innerText;
+    document.querySelector('#inspector-close').click();
+    return out;
+  });
+  assert.deepEqual(scene.broken, [], 'waterfront and transit geometry is finite');
+  assert(scene.aerial, 'ground imagery loads');
+  assert(scene.wf.wallMetres > 3000 && scene.wf.piles > 100 && scene.wf.docks >= scene.docks, `sea walls, piles and docks: ${JSON.stringify(scene.wf)}`);
+  assert(scene.st.canopies >= 4 && scene.st.poles > 30 && scene.st.entrances >= 2 && scene.trams === 2, `stations and trams: ${JSON.stringify(scene.st)} ${scene.trams}`);
+  assert.equal(scene.trees, scene.wanted, 'every tree is planted');
+  assert.match(scene.path, /PATH station[\s\S]*Underground, not drawn/i);
+  assert.match(scene.tree, /Trunk diameter[\s\S]*states no license[\s\S]*Illustrative/i);
+  assert.match(scene.pier, /Deck height[\s\S]*lidar[\s\S]*illustrative/i);
+  console.log('Waterfront and transit', JSON.stringify({ ...scene.wf, ...scene.st, trees: scene.trees }));
   await page.evaluate(() => { const t = document.querySelector('#time'); t.value = 630; t.dispatchEvent(new Event('input')); window.ob.setMode('atlas'); });
   step = 'fronts';
   const fronts = await page.evaluate(() => {

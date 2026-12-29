@@ -1,0 +1,27 @@
+{
+ "source": "USGS 3DEP lidar",
+ "returnsUsed": 50,
+ "x": -0.7,
+ "y": 13.1,
+ "ground": 7.2,
+ "height": 10.0,
+ "widths": [
+  [
+   2,
+   1.4
+  ],
+  [
+   4,
+   1.0
+  ],
+  [
+   6.5,
+   0.9
+  ],
+  [
+   9,
+   0.7
+  ]
+ ],
+ "fromRecordedPlaceM": 3.7
+}

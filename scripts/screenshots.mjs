@@ -51,6 +51,8 @@ try {
     assert(!after.big && Math.hypot(after.at[0] - before.at[0], after.at[1] - before.at[1]) > 20, 'a tap on the big phone map goes there');
     await phone.evaluate(() => window.ob.walkAt(425, -60, 85, .08)); await phone.waitForTimeout(1200);
     await phone.screenshot({ path: path.join(OUT, '44-phone-skyline.png') });
+    await phone.evaluate(() => window.ob.history.jump(5)); await phone.waitForTimeout(1200);
+    await phone.screenshot({ path: path.join(OUT, '48-phone-history.png') });
   })();
   phoneCheck.catch(() => {});
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /webgl|three/i.test(m.text()))) problems.push(`${m.type()} [${step}]: ${m.text()}`); });
@@ -299,6 +301,10 @@ try {
   await page.mouse.click(720, 450);
   await page.waitForTimeout(500);
   assert.match(await page.locator('#inspector').innerText(), /30 Hudson/i, 'clicking a tower inspects it');
+  await shot('47-history-battle', () => { document.querySelector('#inspector-close').click(); return window.ob.history.jump(0); });
+  await shot('49-history-soap', () => window.ob.history.jump(7));
+  await shot('50-history-way', () => { window.ob.walkAt(-60, -150, 100); document.querySelector('#story [data-act=back]').click(); });
+  await page.evaluate(() => { window.ob.history.end(); window.ob.setMode('atlas'); });
   // every layer switch and tour stop, for errors only
   for (const k of Object.keys(await page.evaluate(() => window.ob.layerState()))) for (const on of [false, true]) await page.evaluate(([k, on]) => window.ob.setLayer(k, on), [k, on]);
   for (const w of ['rain', 'snow', 'fog', 'clear']) { await page.evaluate((w) => window.ob.setWeather(w), w); await page.waitForTimeout(150); }

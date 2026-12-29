@@ -85,3 +85,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The Liberty Landing ferry called twice in a row at Warren Street. It now calls once.
 - [x] Ferries giving way now allow for how slowly boats speed up. In 24 simulated hours the closest two came was 32 m, and 25 m in 6 hours at the real frame rate.
 - [ ] Hoboken Terminal is not drawn: OpenStreetMap has no height for it.
+
+## 2026-12-29: history walk
+
+- [x] Nine stops with stories, sources, doubts and five old pictures. Start at any of them, on a desktop or phone.
+- [x] Dots on the ground, an arrow and a line on the corner map lead to the next stop. A test walks all 2,068 m.
+- [x] The battle monument, measured by lidar.
+- [x] Our Lady of Czestochowa is drawn as a stone church. It had taken the survey entry of the house next door.
+- [ ] Not reviewed by a historian.

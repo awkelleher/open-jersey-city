@@ -70,7 +70,7 @@ export function setupTouch() {
     if (!street && !body.classList.contains('touch')) return;
     if (!(e.target as Element).closest('#sidebar, #layers-toggle, #rail')) layers(false);
   });
-  byId('tour-list').addEventListener('click', () => { if (body.classList.contains('touch')) layers(false); });
+  byId('panel-tour').addEventListener('click', e => { if ((e.target as Element).closest('li') && (street || body.classList.contains('touch'))) layers(false); });
   window.addEventListener('keydown', e => { if (e.key === 'Escape') layers(false); });
 
   const directions = ['KeyW', 'KeyS', 'KeyA', 'KeyD'];

@@ -1,5 +1,6 @@
 import { isFood, type World } from './data';
 import type { Front } from './nearby';
+import type { Guide } from './history';
 
 /** Pixels per metre at each zoom step. */
 const SCALES = [0.3, 0.55, 0.95, 1.7, 3];
@@ -57,6 +58,7 @@ export class MiniMap {
   private size = [0, 0, 1];
   private stale = true;
   private next = 0;
+  private guide: Guide | null = null;
   big = false;
   redraws = 0;
 
@@ -124,6 +126,9 @@ export class MiniMap {
     this.centre = [Infinity, Infinity];
     this.stale = true;
   }
+
+  /** The history walk: its stops, and the way to the next one. */
+  follow(guide: Guide | null) { this.guide = guide; this.stale = true; }
 
   private where(e: MouseEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect(), s = SCALES[this.zoom];
@@ -278,6 +283,20 @@ export class MiniMap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.tile, -Math.round((w / 2 + (cx - this.centre[0]) * s) * dpr), -Math.round((h / 2 - (cy - this.centre[1]) * s) * dpr));
     g.setTransform(dpr, 0, 0, dpr, (w / 2 - this.pan[0] * s) * dpr, (h / 2 + this.pan[1] * s) * dpr);
+    if (this.guide) {
+      const px = (qx: number, qy: number) => [(qx - x) * s, (y - qy) * s] as const, { path, stops, to } = this.guide;
+      g.beginPath();
+      for (let i = 0; i < path.length; i += 2) g.lineTo(...px(path[i], path[i + 1]));
+      g.lineCap = g.lineJoin = 'round';
+      g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke();
+      g.lineWidth = 3.5; g.strokeStyle = '#c4502f'; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 11px sans-serif';
+      for (const i of [...stops.keys()].filter((k) => k !== to).concat(to)) {
+        const [qx, qy] = px(stops[i].x, stops[i].y);
+        g.beginPath(); g.arc(qx, qy, i === to ? 10 : 7.5, 0, 7); g.fillStyle = i === to ? '#c4502f' : '#8a5a48'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#fff'; g.stroke();
+        g.fillStyle = '#fff'; g.fillText(String(i + 1), qx, qy + 0.5);
+      }
+    }
     const a = (heading - 90) * Math.PI / 180, reach = 34, cone = g.createRadialGradient(0, 0, 4, 0, 0, reach);
     cone.addColorStop(0, '#1a6fe0aa'); cone.addColorStop(1, '#1a6fe000');
     g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, reach, a - 0.55, a + 0.55); g.closePath(); g.fillStyle = cone; g.fill();

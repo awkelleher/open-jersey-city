@@ -58,6 +58,10 @@ OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bu
 
 Place, size and direction come from USGS lidar tile K7B3. The dial and hand sizes are from [Wikipedia](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)), read on 2026-12-29. Its look follows [a 2009 photograph](https://commons.wikimedia.org/wiki/File:Colgate_Clock_Jersey_City_(1_of_2)_(3157735699).jpg) by Tony, CC BY 2.0. The photograph was looked at, not copied: no image is included.
 
+## History walk
+
+`config/history_tour.json` holds nine stops, written for this project from the sources listed at each one, read on 2026-12-29. The pictures come from the Library of Congress ([HAER NJ-71](https://www.loc.gov/item/nj1226/), [Black Tom](https://www.loc.gov/item/2014702615/), [skyline](https://www.loc.gov/item/97519723/)) and [King's Handbook of New York City](https://commons.wikimedia.org/wiki/File:(King1893NYC)_pg123_PENNSYLVANIA_RAILROAD,_JERSEY-CITY_STATION.jpg), 1893. `npm run fetch` downloads the originals and `scripts/python/bake_history_images.py` crops them. The battle monument comes from the same USGS lidar as the buildings.
+
 ## Published heights
 
 [List of tallest buildings in Jersey City](https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City), revision 1386335969, read on 2026-12-29. Used to test the model, and as the drawn height of Vantage Tower Two only.

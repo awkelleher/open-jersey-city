@@ -171,6 +171,14 @@ export interface SkylineData {
   shores: number[][];
 }
 
+/** history.json: the history walk. `up` is how far above level to look, in degrees. */
+export interface HistoryStop {
+  key: string; title: string; years: string; x: number; y: number; heading: number; up: number; text: string[]; unsure?: string;
+  pictures: { file: string; w: number; h: number; page: string; caption: string; credit: string; rights: string }[];
+  sources: { name: string; url: string }[];
+}
+export interface HistoryData { checked: string; monument: { x: number; y: number; ground: number; height: number; /** [height, width] pairs */ widths: [number, number][] }; stops: HistoryStop[] }
+
 export interface TourStop { key: string; title: string; blurb: string; x: number; y: number; g: number; dist: number; heading: number; pitch: number; anchoredTo: string }
 export type SearchEntry = [label: string, kind: string, x: number, y: number, ref: string | null, extra: string | null, alt?: string];
 
@@ -232,6 +240,7 @@ export interface World {
   transit: TransitData;
   places: PlacesData;
   tour: TourStop[];
+  history: HistoryData | null;
   search: SearchEntry[];
   traffic: TrafficData | null;
   corrections: { applied: (CorrectionRecord & { target: string; layer: string })[]; errors: string[] };
@@ -315,7 +324,7 @@ export async function loadLayout(progress: (fraction: number) => void) {
     objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], courses: [], waterLevel: 0,
     transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
-    traffic: null,
+    traffic: null, history: null,
   };
   return { world, blocks: blocks as CoarseBuildings, roads: roads as number[][] };
 }
@@ -325,12 +334,14 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   // Baked only when there is data for them.
   if (world.meta.counts.stops) names.push('transit');
   if (world.meta.counts.trafficWays) names.push('traffic');
+  if (world.meta.counts.historyStops) names.push('history');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
   Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, courses: got.landcover.courses, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
     places: got.places, search: got.search, corrections: got.corrections_applied });
   if (got.transit) world.transit = got.transit;
   if (got.traffic) world.traffic = got.traffic;
+  if (got.history) world.history = got.history;
 }
 
 export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' | 'trees' | 'objects', onProgress?: Progress) {

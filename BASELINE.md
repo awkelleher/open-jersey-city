@@ -77,6 +77,8 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 4. The material code in the tax record, using the codes on page 18 of the [New Jersey MOD-IV User Manual](https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf): B brick, F frame, CB concrete block, RC reinforced concrete, S stucco, SS steel, ST stone, M metal, W wood, AL aluminum siding. "BT" is not in the manual and is read as basement. For buildings of 35 m or more only brick is accepted, because the other codes describe the structure and not the cladding.
 5. Estimated: glass for glass towers, stone for office blocks, concrete for garages and small structures, brick for everything else.
 
+A survey entry for a house is not used for a building OpenStreetMap calls a church. The church entry one number along the same side is used instead, if there is one. This applies to Our Lady of Czestochowa: 120 Sussex Street on the map, 114-118 in the survey.
+
 **Storeys**: the tax code, then OpenStreetMap levels, then the survey. A count is used only if it gives 2.6 to 6.3 m per storey against the measured height. Otherwise height is divided by a typical storey for that kind of building.
 
 **Kind of building**: the surveys name 186 of them as Greek Revival or Italianate rowhouses, Italianate tenements, or civic and commercial buildings. The rest are estimated from use, year, height, storeys and footprint. Main cut-offs: before 1945 counts as prewar; homes of 35 m or more are postwar brick before 1985, masonry mid-rise to 2003 and glass from 2004; offices of 35 m or more are glass from 1995.
@@ -134,6 +136,14 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
 - A place is shown as closed or moved only with a page that says so. It stays on the map until OpenStreetMap removes it.
 
+## History walk
+
+- Each stop needs at least two sources. Where they disagree, the stop says so under *Not certain*.
+- Pictures are used only when the Library of Congress lists no known restrictions, or they are in the public domain. They are cropped and made smaller, not retouched.
+- The 1837 house is the earliest year in the tax records for this area. `npm run verify` checks that it still is.
+- The battle monument is not in OpenStreetMap. `scripts/python/measure_monument.py` finds it in the lidar within a few metres of its recorded place, and reads its height and width at four levels.
+- The way between stops is the shortest walk over mapped sidewalks, crossings, paths and streets, with sidewalks preferred. Gaps under 20 m are crossed in a straight line when no building or water is in the way.
+
 ## Zillow links
 
 - A house links to its own address when the record has a plain street number and the lot is residential with four families or fewer.
@@ -153,6 +163,8 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - All boats, moored or moving. Berths are worked out from the mapped docks and finger piers, clear of land, other boats and ferry routes.
 - The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time. Landings across the river are named after the mapped route.
 - The skyline's windows, lights and haze, and its colours where OpenStreetMap records none.
+- The battle monument's base and rough stone.
+- The history walk's dots and markers.
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
 - Weather and sunlight colours. The sun's position is calculated.

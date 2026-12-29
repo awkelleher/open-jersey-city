@@ -1,0 +1,158 @@
+{
+  "about": "The history walk. The words are written for this project from the sources named at each stop, never copied. 'stand' and 'look' are [lat, lon]: where the visitor stands and what they face. {km} is the distance from 'stand' to 'look'; {year} is the tax record's year for the building in 'building'. Where sources disagree, 'unsure' says so. Pictures may only be ones their holder says are free to use; 'crop' is the part kept, as shares of the scan.",
+  "checked": "2026-12-29",
+  "monument": {
+    "recorded": [40.71515, -74.037517],
+    "recordedBy": "https://www.hmdb.org/m.asp?m=239403",
+    "note": "OpenStreetMap does not have it. The place, height and taper are measured from lidar; the finish and the steps of its base are illustrative."
+  },
+  "stops": [
+    {
+      "key": "battle", "up": 14, "title": "The Battle of Paulus Hook", "years": "1779", "stand": [40.715036, -74.03763], "look": [40.715118, -74.037508],
+      "text": [
+        "Before dawn on August 19, 1779, Major Henry “Light Horse Harry” Lee led a raid on the British fort that stood on this point of land. His men waded across a ditch as the tide rose, took about 158 prisoners and slipped away before daylight.",
+        "The British kept the fort, but Congress voted Lee a gold medal, the only one given in the war to an officer below the rank of general. This granite obelisk was put up in 1903."
+      ],
+      "unsure": "Counts of the prisoners run from about 150 to 159. The sign in the park dates the obelisk to 1904.",
+      "sources": [
+        ["American Battlefield Trust", "https://www.battlefields.org/visit/heritage-sites/paulus-hook"],
+        ["Journey Through Jersey", "https://www.journeythroughjersey.com/sites/paulus-hook-monument/"],
+        ["Wikipedia: Battle of Paulus Hook", "https://en.wikipedia.org/wiki/Battle_of_Paulus_Hook"],
+        ["Marker: Paulus Hook Memorial", "https://www.hmdb.org/m.asp?m=239403"],
+        ["Marker: Welcome to Paulus Hook Park", "https://www.hmdb.org/m.asp?m=239401"]
+      ]
+    },
+    {
+      "key": "churches", "up": 9, "title": "A city drawn on paper", "years": "1804", "stand": [40.714676, -74.038827], "look": [40.714928, -74.038875],
+      "text": [
+        "In 1804 a group of investors, the Associates of the Jersey Company, bought Paulus Hook and drew the grid of streets you are walking on. Alexander Hamilton is named as one of them. Until then this was a few farms, a ferry landing and taverns, ringed by river and salt marsh.",
+        "Their plan set land aside for churches. The one in front of you was built in the 1830s as St. Matthew’s Episcopal and is now Our Lady of Czestochowa. Behind it, on Grand Street, is Saints Peter and Paul, built in 1852 as a Dutch Reformed church and Russian Orthodox since the early 1900s."
+      ],
+      "unsure": "The neighborhood association calls Our Lady of Czestochowa the oldest standing house of worship in Hudson County. No second source was checked for that.",
+      "sources": [
+        ["Historic Paulus Hook Association", "https://www.paulushook.org/history-happened-here"],
+        ["Historic American Engineering Record NJ-71, pages 3 and 4", "https://www.loc.gov/item/nj1226/"]
+      ]
+    },
+    {
+      "key": "houses", "up": 8, "title": "The oldest date on the block", "years": "about 1837", "stand": [40.714856, -74.04006], "look": [40.714686, -74.040131], "building": "bldg-w404518833",
+      "text": [
+        "The tax record dates 137 Sussex Street to {year}. No building in this model has an earlier date there. The 1980 historic district survey calls it Greek Revival, the plain brick style of those years, with later Italianate rows around it.",
+        "It went up as the town was taking off. The canal and the railroad were arriving, and in 1838 Jersey City became a city in its own right."
+      ],
+      "unsure": "Years in old tax records are often estimates. A few other houses share this date, and Our Lady of Czestochowa may be a little older.",
+      "sources": [
+        ["New Jersey tax lots (NJOGIS)", "https://njogis-newjersey.opendata.arcgis.com/"],
+        ["1980 Paulus Hook Historic District survey", "https://data.jerseycitynj.gov/explore/dataset/paulus-hook-historic-district-designation-report-1980/"],
+        ["Historic American Engineering Record NJ-71, page 4", "https://www.loc.gov/item/nj1226/"]
+      ]
+    },
+    {
+      "key": "canal", "up": -2, "title": "Where the canal met the sea", "years": "1836–1924", "stand": [40.712463, -74.03818], "look": [40.71208, -74.0367],
+      "text": [
+        "This is the Little Basin, the end of the Morris Canal. Boats brought Pennsylvania coal 102 miles across New Jersey to be shipped from here. To cross the hills the canal used 23 locks and 23 inclined planes, slopes where whole boats were hauled up and down.",
+        "Railroads had taken most of its trade by the late 1800s. The canal closed in 1924, and almost all of it has been filled in."
+      ],
+      "unsure": "The marker by the basin says the canal reached Jersey City in 1836. A federal survey says this end opened in 1838.",
+      "sources": [
+        ["Marker: The Morris Canal Little Basin", "https://www.hmdb.org/m.asp?m=239449"],
+        ["Marker: The Morris Canal", "https://www.hmdb.org/m.asp?m=239391"],
+        ["Historic American Engineering Record NJ-71, page 4", "https://www.loc.gov/item/nj1226/"]
+      ]
+    },
+    {
+      "key": "clock", "up": 20, "title": "The clock that moved", "years": "1924", "stand": [40.712027, -74.033624], "look": [40.712027, -74.033904],
+      "text": [
+        "On December 1, 1924, Mayor Frank Hague started this clock on the roof of the Colgate factory, facing Manhattan. The dial is 50 feet across. Its eight sides recall Octagon Soap, one of Colgate’s best sellers.",
+        "When the factory closed, the clock came down to the ground. It has stood in this spot since 2013."
+      ],
+      "unsure": "Accounts give 1985 or 1988 for the move off the roof, and the photo was taken between December 1987 and April 1989. The bench below the clock says 1908: that is when its smaller predecessor went up.",
+      "pictures": ["clock"],
+      "sources": [
+        ["Historic Paulus Hook Association", "https://www.paulushook.org/history-happened-here"],
+        ["Marker: How Did the Colgate Clock Get Here?", "https://www.hmdb.org/m.asp?m=239407"],
+        ["Historic American Engineering Record NJ-71", "https://www.loc.gov/item/nj1226/"],
+        ["Wikipedia: Colgate Clock", "https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)"]
+      ]
+    },
+    {
+      "key": "blacktom", "up": 1, "title": "The night the harbor blew up", "years": "1916", "stand": [40.71184, -74.03373], "look": [40.69222, -74.05556],
+      "text": [
+        "Look southwest across the water. At 2:08 in the morning on July 30, 1916, German agents blew up a rail yard full of ammunition at Black Tom, about {km} km from here. The shells were waiting to be shipped to Britain, France and their allies.",
+        "Thousands of windows broke in Jersey City and Manhattan, and fragments hit the Statue of Liberty. Visitors have not been allowed up to its torch since. The site is now part of Liberty State Park."
+      ],
+      "unsure": "The FBI counts four deaths. Other accounts say at least seven.",
+      "pictures": ["blacktom"],
+      "sources": [
+        ["FBI: Black Tom 1916 Bombing", "https://www.fbi.gov/history/famous-cases/black-tom-1916-bombing"],
+        ["Council on Foreign Relations", "https://www.cfr.org/articles/the-1916-black-tom-explosion-in-jersey-city"],
+        ["Wikipedia: Black Tom explosion", "https://en.wikipedia.org/wiki/Black_Tom_explosion"]
+      ]
+    },
+    {
+      "key": "ferry", "up": 1, "title": "Steam across the Hudson", "years": "1764–1812", "stand": [40.713778, -74.033067], "look": [40.7137, -74.0322],
+      "text": [
+        "By 1764 the ferry from Paulus Hook was part of the stagecoach route between New York and Philadelphia. In 1812 Robert Fulton put a steam ferry on the crossing, often called the first steam ferry service in the world. It took about 14 minutes.",
+        "The first landings were well inland of here, near Grand and Greene Streets. Most of today’s Hudson Street was river until about 1840. You can still make the crossing: board a ferry at the landing."
+      ],
+      "sources": [
+        ["Historic American Engineering Record NJ-71, pages 3 and 4", "https://www.loc.gov/item/nj1226/"],
+        ["Wikipedia: Jersey City Ferry", "https://en.wikipedia.org/wiki/Jersey_City_Ferry"]
+      ]
+    },
+    {
+      "key": "soap", "up": 28, "title": "The soap works", "years": "1847–1988", "stand": [40.71553, -74.03425], "look": [40.7154, -74.0352],
+      "text": [
+        "In 1847 Colgate moved its soap making from Manhattan to this block, with 25 to 30 men and boys. By about 1922 it had 44 buildings around here and more than 2,000 workers.",
+        "Production ended in the 1980s and the buildings came down. 99 Hudson Street, the tallest building in this model, now stands on the original block."
+      ],
+      "unsure": "The neighborhood association says William Colgate first came to Paulus Hook in 1820. The federal survey dates the works on this block to 1847.",
+      "pictures": ["soap"],
+      "sources": [
+        ["Historic American Engineering Record NJ-71", "https://www.loc.gov/item/nj1226/"],
+        ["Historic Paulus Hook Association", "https://www.paulushook.org/history-happened-here"]
+      ]
+    },
+    {
+      "key": "station", "up": 2, "title": "Where the trains met the boats", "years": "1838–1963", "stand": [40.71623, -74.03276], "look": [40.71635, -74.0317],
+      "text": [
+        "Rails reached the Hudson here in 1838. For seventy years this was the way into New York: passengers got off the train and walked onto a ferry. The Pennsylvania Railroad took over in 1871 and last rebuilt the station in 1888–92, with the great arched roof in the picture.",
+        "In 1910 its new tunnels and Penn Station took trains straight into Manhattan, and this terminal faded. The last train left in November 1961 and the station was gone by 1963. The PATH station still carries the name Exchange Place."
+      ],
+      "unsure": "The last ferry from here is given as 1949 or 1950.",
+      "pictures": ["station", "skyline"],
+      "sources": [
+        ["Historic American Engineering Record NJ-71, pages 4 and 5", "https://www.loc.gov/item/nj1226/"],
+        ["Wikipedia: Exchange Place station", "https://en.wikipedia.org/wiki/Exchange_Place_station_(Pennsylvania_Railroad)"],
+        ["Historic Paulus Hook Association", "https://www.paulushook.org/history-happened-here"]
+      ]
+    }
+  ],
+  "pictures": {
+    "clock": {
+      "file": "history_clock.jpg", "raw": "346908pv.jpg", "url": "https://tile.loc.gov/storage-services/service/pnp/habshaer/nj/nj1200/nj1226/photos/346908pv.jpg", "page": "https://www.loc.gov/item/nj1226/",
+      "caption": "The clock on the factory roof, seen from behind, 1987–89", "credit": "Historic American Engineering Record, Library of Congress",
+      "rights": "No known restrictions on images made by the U.S. Government", "crop": [0.02, 0.05, 0.96, 0.95]
+    },
+    "blacktom": {
+      "file": "history_blacktom.jpg", "raw": "22664v.jpg", "url": "https://tile.loc.gov/storage-services/service/pnp/ggbain/22600/22664v.jpg", "page": "https://www.loc.gov/item/2014702615/",
+      "caption": "A Jersey City pier after the explosion, 1916", "credit": "Bain News Service, Library of Congress",
+      "rights": "No known restrictions on publication", "crop": [0.04, 0.14, 0.95, 0.94]
+    },
+    "soap": {
+      "file": "history_soap.jpg", "raw": "346904pv.jpg", "url": "https://tile.loc.gov/storage-services/service/pnp/habshaer/nj/nj1200/nj1226/photos/346904pv.jpg", "page": "https://www.loc.gov/item/nj1226/",
+      "caption": "The north side of this block, 1987–89", "credit": "Historic American Engineering Record, Library of Congress",
+      "rights": "No known restrictions on images made by the U.S. Government", "crop": [0.03, 0.14, 0.95, 0.94]
+    },
+    "station": {
+      "file": "history_station.jpg", "raw": "king1893.jpg", "url": "https://commons.wikimedia.org/wiki/Special:FilePath/(King1893NYC)_pg123_PENNSYLVANIA_RAILROAD,_JERSEY-CITY_STATION.jpg?width=1024", "page": "https://commons.wikimedia.org/wiki/File:(King1893NYC)_pg123_PENNSYLVANIA_RAILROAD,_JERSEY-CITY_STATION.jpg",
+      "caption": "The station and its ferries, 1893", "credit": "King’s Handbook of New York City, via Wikimedia Commons",
+      "rights": "Public domain (published 1893)", "crop": [0.01, 0.005, 0.99, 0.925]
+    },
+    "skyline": {
+      "file": "history_skyline.jpg", "raw": "11860v.jpg", "url": "https://tile.loc.gov/storage-services/service/pnp/ds/11800/11860v.jpg", "page": "https://www.loc.gov/item/97519723/",
+      "caption": "Manhattan from Jersey City, 1921", "credit": "Irving Underhill, Library of Congress",
+      "rights": "No known restrictions on publication", "crop": [0.02, 0.05, 0.98, 0.93]
+    }
+  }
+}

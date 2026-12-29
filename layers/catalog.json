@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T20:55:39.560Z",
+  "generated": "2026-12-29T21:46:01.865Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -40,6 +40,7 @@
     "treesOsm": 187,
     "stumpsSkipped": 34,
     "objects": 237,
+    "historyStops": 9,
     "groundImagery": 1,
     "skyline": 4181,
     "ferriesRunning": 5,
@@ -319,6 +320,25 @@
       },
       "linksChecked": "2026-12-29",
       "gaps": "Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on 2026-12-29 (config/food_links.json); links can go dead, and not every place has one.",
+      "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
+    },
+    {
+      "id": "history",
+      "title": "History walk",
+      "file": "public/data/history.json",
+      "group": "Landmarks",
+      "source": "Written for this project from the sources listed at each stop: the Historic American Engineering Record, the FBI, the American Battlefield Trust, the Historic Paulus Hook Association, historical markers and Wikipedia. Pictures: Library of Congress; Wikimedia Commons",
+      "sourceUrl": "config/history_tour.json",
+      "license": "Text: MIT. Pictures: public domain, or no known restrictions on publication, as stated at each one",
+      "snapshot": "2026-12-29",
+      "featureCount": 9,
+      "provenance": "measured+illustrative",
+      "breakdown": {
+        "stops": 9,
+        "pictures": 5
+      },
+      "notes": "The battle monument is not in OpenStreetMap. Its place, height (10 m with its base) and taper are measured from lidar; its base and finish are illustrative. Routes follow mapped sidewalks, paths and streets, and cross short gaps in the map where nothing is in the way. Pictures are cropped and made smaller, never retouched.",
+      "gaps": "Nine stops, not a full history. Where the sources disagree on a date or a number, the stop says so. Secondary sources were not checked against original documents. Published accounts give the monument as 25 feet (7.6 m), less than the lidar shows.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

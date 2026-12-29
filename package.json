@@ -16,8 +16,8 @@
     "verify": "node scripts/check_project.mjs",
     "links": "node scripts/check_links.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py && python scripts/python/measure_waterfront.py && python scripts/python/measure_clock.py",
-    "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py",
+    "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py && python scripts/python/measure_waterfront.py && python scripts/python/measure_clock.py && python scripts/python/measure_monument.py",
+    "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py && python scripts/python/bake_history_images.py",
     "test:loading": "node scripts/test_loading.mjs",
     "test:movement": "node scripts/test_movement.mjs"
   },

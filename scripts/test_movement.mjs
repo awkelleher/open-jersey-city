@@ -342,6 +342,97 @@ async function phoneRides() {
   console.log('rides on a phone passed');
 }
 
+/** The history walk: every leg on foot by the real physics, then the cards by keyboard and on phones. */
+async function history() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  const legs = await page.evaluate(() => {
+    const { stops } = ob.world.history, h = ob.history, cam = ob._three.camera.position, out = [];
+    for (let i = 1; i < stops.length; i++) {
+      const from = stops[i - 1], to = stops[i];
+      ob.walkAt(from.x, from.y, 0);
+      h.route(to, i, cam.x, -cam.z);
+      const path = h.path, bad = [];
+      for (let k = 2; k < path.length; k += 2) for (let q = 0, d = Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]); q < d; q++) {
+        const x = path[k - 2] + (path[k] - path[k - 2]) * q / d, y = path[k - 1] + (path[k + 1] - path[k - 1]) * q / d;
+        if (ob.footprints.inside(x, y) || ob.land.wet(x, y)) bad.push([Math.round(x), Math.round(y)]);
+      }
+      let k = 2, t = 0;
+      ob.walk.keys.add('KeyW');
+      for (; t < 900 && Math.hypot(cam.x - to.x, -cam.z - to.y) > 12; t += 1 / 30) {
+        while (k < path.length - 2 && Math.hypot(path[k] - cam.x, path[k + 1] + cam.z) < 1.2) k += 2;
+        ob.walk.yaw = -Math.atan2(path[k] - cam.x, path[k + 1] + cam.z);
+        ob.walk.update(1 / 30);
+      }
+      ob.walk.keys.clear();
+      out.push({ to: to.title, metres: Math.round(h.metres), straight: Math.hypot(to.x - from.x, to.y - from.y), bad, left: Math.hypot(cam.x - to.x, -cam.z - to.y), stuck: [Math.round(cam.x), Math.round(-cam.z)] });
+    }
+    return out;
+  });
+  for (const l of legs) {
+    assert.deepEqual(l.bad, [], `the way to "${l.to}" crosses a wall or water`);
+    assert(l.left <= 12, `walking to "${l.to}" gets stuck at ${l.stuck}, ${Math.round(l.left)} m short`);
+    assert(l.metres < l.straight * 2 + 30, `the way to "${l.to}" is a detour: ${l.metres} m for ${Math.round(l.straight)} m`);
+  }
+  const state = () => page.evaluate(() => ob.history.state()), card = page.locator('#story');
+  // the marker near a stop, then the story, the way to the next and arriving
+  await page.evaluate(() => { ob.history.end(); ob.walkAt(-22, -14, 50); });
+  await page.waitForSelector('#story-pin:not([hidden])');
+  await page.keyboard.press('h');
+  await page.waitForSelector('#story.story h2');
+  assert.match(await card.innerText(), /Battle of Paulus Hook[\s\S]*Not certain[\s\S]*Sources/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => `${ob.mode()} ${ob.history.reading}`), 'walk false', 'Esc closes the story first');
+  await page.keyboard.press('h');
+  await page.waitForFunction(() => { const s = ob.history.state(); return s.at === 1 && !s.reading && s.dots > 10 && document.querySelector('#story.way'); });
+  assert.match(await card.innerText(), /Stop 2 of 9 · \d+ m/);
+  await page.evaluate(() => { const s = ob.world.history.stops[1]; ob.walkAt(s.x - 6, s.y, 90); });
+  await page.waitForFunction(() => ob.history.reading, null, { timeout: 5000 });
+  // every stop from the list, with its pictures
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => ob.mode()), 'atlas');
+  await card.waitFor({ state: 'hidden', timeout: 3000 }); // no card over the map
+  const stops = await page.evaluate(() => ob.world.history.stops.map((s) => s.title));
+  for (const [i, title] of stops.entries()) {
+    await page.evaluate((n) => document.querySelectorAll('#history-list button')[n].click(), i);
+    await page.waitForFunction((t) => document.querySelector('#story h2')?.textContent === t && [...document.querySelectorAll('#story img')].every((m) => m.complete && m.naturalWidth), title);
+  }
+  await page.click('#story [data-act=end]');
+  assert.equal((await state()).at, null);
+  // the monument opens its own story
+  await page.evaluate(() => ob.walkAt(-8, 10, 68, 0.1));
+  await page.waitForTimeout(300);
+  assert(await page.evaluate(() => { const m = ob.world.history.monument, [x, y] = [ob._three.camera.position.x, -ob._three.camera.position.z]; return Math.hypot(m.x - x, m.y - y) < 12 && !!ob._three.scene.getObjectByName('battle-monument'); }));
+  await page.close();
+  await Promise.all([[390, 844], [844, 390], [360, 640]].map(async ([w, h]) => {
+    const phone = await open({ isMobile: true, hasTouch: true, viewport: { width: w, height: h } });
+    const check = async (what, clear) => assert.deepEqual(await phone.evaluate((clear) => {
+      const box = (q) => { const e = document.querySelector(q); return e && e.offsetParent && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; }, c = box('#story'), hit = [];
+      if (!c || c.left < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off screen'];
+      for (const q of clear) { const b = box(q); if (b && b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top) hit.push(q); }
+      for (const b of document.querySelectorAll('#story button')) if (b.offsetHeight < 43) hit.push('small button');
+      return hit;
+    }, clear), [], `${what}, ${w} × ${h}`);
+    await phone.tap('#layers-toggle');
+    await phone.evaluate(() => document.querySelector('#history-list button').scrollIntoView());
+    await phone.tap('#history-list li:nth-child(9) button');
+    await phone.waitForSelector('#story.story h2');
+    assert(!(await phone.evaluate(() => document.body.classList.contains('layers-open'))), 'the layers panel closes');
+    await phone.waitForTimeout(300);
+    await check('story', ['#topbar', '#stick']);
+    await phone.tap('#story [data-act=back]');
+    await phone.waitForFunction(() => /Stop 8 of 9/.test(document.querySelector('#story').innerText));
+    await check('way to a stop', ['#topbar', '#mini', '#stick', '#travel', '#field-tools']);
+    await phone.tap('#story [data-act=jump]');
+    await phone.waitForSelector('#story.story h2');
+    await phone.tap('#story [data-act=close]');
+    await phone.waitForFunction(() => /Read again/.test(document.querySelector('#story').innerText));
+    await check('after a story', ['#topbar', '#mini', '#stick', '#travel', '#field-tools']);
+    await phone.close();
+  }));
+  console.log(`history walk passed: ${legs.reduce((s, l) => s + l.metres, 0)} m on foot`);
+}
+
 /** Real multi-touch input on a phone-sized screen. */
 async function phone() {
   const page = await open({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
@@ -446,7 +537,7 @@ async function desktop() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

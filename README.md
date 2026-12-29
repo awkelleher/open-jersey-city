@@ -22,6 +22,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **The corner map** shows where you are in Walk, Bike and Jet pack. Click a spot or a restaurant to go there, drag to look around, and press <kbd>M</kbd> for a bigger one.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Ride the ferry or the Light Rail.** Walk or bike to a landing or platform and a card lists where you can go. Click one, or press <kbd>B</kbd>. If it is not there yet, the clock runs forward until it is. On board, drag to look around, press <kbd>V</kbd> to change place, skip ahead to the next stop, or get off at any stop in the model.
+- **Take the history walk.** Nine stops, about 2 km on foot, from the 1779 battle to the Pennsylvania Railroad terminal. Start from the **Tour** list, or press <kbd>H</kbd> when a marker shows near you. Each stop has a short story, its sources and what is uncertain, and some have old photographs. Dots on the ground lead to the next one, or **Take me there** skips the walk.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
 - **Layers** turns trees, transit, street objects, parks and more on and off.
@@ -63,6 +64,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
 | Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
 | Manhattan skyline, Newport and Hoboken, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
+| History walk | Library of Congress, American Battlefield Trust, FBI, historical markers and others, listed at each stop. Written for this project in [`config/history_tour.json`](config/history_tour.json) | Facts only. Five old pictures with no known restrictions, credited in [the notices](public/THIRD-PARTY-LICENSES.txt) |
 | Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
@@ -92,6 +94,9 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Liberty State Park and Brooklyn are bare land beyond the modelled area.
 - **Newport and Hoboken are scenery too, with many buildings missing.** Only those with a height or floor count in OpenStreetMap are drawn, so Hoboken Terminal is not. You can ride a ferry to Hoboken or Manhattan, but not get off there.
 - **The boats are made up.** They lie along mapped docks, but nobody has recorded which boats are there. Ferries follow five mapped routes at an invented pace and to no timetable.
+- **The history walk rests on published accounts, and some disagree.** Each stop says what is uncertain. No historian has checked it.
+- **The battle monument measures 10.0 m by lidar** against a published 7.6 m (25 ft). The published figure may leave out the base. Its base and rough stone are illustrative.
+- **The way between history stops follows mapped paths.** Where the map has a short gap it goes straight across. It knows nothing of steps, closures or traffic.
 - **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
@@ -112,7 +117,7 @@ The area and its sources are in [`config/area.json`](config/area.json).
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Remove or replace `backdrop` (the far view), `clock`, `coastWater`, `boatCourses` and `ferriesRunning`. Each can be left out.
 5. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-6. Rewrite the stops in `layers/tour.source.json`, and give every place to eat or drink an entry in `config/food_links.json`.
+6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, and give every place to eat or drink an entry in `config/food_links.json`.
 7. Rebuild and check:
 
 ```bash

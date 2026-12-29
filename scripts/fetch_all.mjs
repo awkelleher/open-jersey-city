@@ -5,10 +5,11 @@
 //   node scripts/fetch_all.mjs --refresh  # re-download everything
 //   node scripts/fetch_all.mjs osm        # only some groups
 //
-// Groups: parcels, osm, transit, trees, skyline. Lidar, terrain and aerial imagery are
+// Groups: parcels, osm, transit, trees, skyline, history. Lidar, terrain and aerial imagery are
 // large binary files, fetched by the scripts in scripts/python/.
 
-import { arcgisLayer, cachedJSON, overpass } from './lib/fetchers.mjs';
+import fs from 'node:fs';
+import { arcgisLayer, cachedBinary, cachedJSON, overpass } from './lib/fetchers.mjs';
 import { AREA } from './lib/area.mjs';
 import { BBOX, project, unproject } from './lib/geo.mjs';
 
@@ -112,7 +113,15 @@ async function skyline() {
   await overpass('osm_shoreline.json', `[out:json][timeout:180];way[natural=coastline](${s.south},${s.west},${s.north},${s.east});out geom;`);
 }
 
-const groups = { parcels, osm, transit, trees, skyline };
+// Old pictures for the history walk, one at a time: the archives limit how fast they can be read.
+async function history() {
+  const file = new URL('../config/history_tour.json', import.meta.url);
+  if (!fs.existsSync(file)) return;
+  console.log('History pictures (Library of Congress, Wikimedia Commons)');
+  for (const p of Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).pictures)) await cachedBinary(`history/${p.raw}`, p.url);
+}
+
+const groups = { parcels, osm, transit, trees, skyline, history };
 for (const [name, fn] of Object.entries(groups)) {
   if (!run(name)) continue;
   try {

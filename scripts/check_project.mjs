@@ -34,7 +34,7 @@ const few = (arr) => (arr.length ? `: ${arr.slice(0, 5).map((f) => f.id ?? f).jo
 const EXPECT = AREA.checks;
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -333,8 +333,27 @@ for (const q of EXPECT.stations) ok(search.some((s) => s[0] === q && s[1] === 't
 ok(search.some((s) => /^30 Hudson St/i.test(s[0])), 'search finds the address 30 Hudson Street');
 for (const s of tour) ok(inArea(s.x, s.y) && s.anchoredTo && !/fallback/.test(s.anchoredTo) && !/[{}]/.test(s.blurb), `tour stop anchored to data: ${s.title} → ${s.anchoredTo}`);
 
+// ---------------------------------------------------------------- the history walk
+const history = read('history.json'), told = JSON.parse(text('config/history_tour.json'));
+{
+  const inRing = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
+  const pointInPoly = (x, y, rings) => inRing(rings[0], x, y) && !rings.slice(1).some((h) => inRing(h, x, y));
+  const wet = (x, y) => lc.features.some((f) => f.kind === 'water' && pointInPoly(x, y, f.rings)) && !lc.features.some((f) => f.kind === 'pier' && pointInPoly(x, y, f.rings));
+  for (const s of history.stops) {
+    ok(inArea(s.x, s.y) && !wet(s.x, s.y) && !buildings.some((q) => pointInPoly(s.x, s.y, q.rings)), `history stop stands on open ground: ${s.title}`);
+    ok(s.text.length && s.text.every((t) => t && !/[{}]|undefined|NaN/.test(t)) && s.sources.length >= 2 && s.sources.every((q) => q.name && /^https:\/\//.test(q.url)), `history stop has its story and at least two sources: ${s.title}`);
+  }
+  const shown = history.stops.flatMap((s) => s.pictures), files = fs.readdirSync(D).filter((f) => /^history_/.test(f));
+  ok(shown.every((p) => p.caption && p.credit && /^https:\/\//.test(p.page) && /^(No known restrictions|Public domain)/.test(p.rights) && files.includes(p.file)), `every history picture is credited and free to use (${shown.length})`);
+  ok(files.every((f) => shown.some((p) => p.file === f)) && Object.keys(told.pictures).length === shown.length, 'no unused history pictures');
+  const years = parcels.map((p) => p.yearBuilt).filter(Boolean), old = history.stops.find((s) => s.year);
+  ok(old && old.year === Math.min(...years), `the house called the oldest has the earliest year in the tax records (${old?.year})`);
+  const m = history.monument, [mx, my] = project(told.monument.recorded[1], told.monument.recorded[0]);
+  ok(Math.hypot(m.x - mx, m.y - my) < 6 && m.height > 6 && m.height < 12 && m.widths.every((w, i) => !i || w[1] <= m.widths[i - 1][1]), `the battle monument measured in the lidar is near its recorded place and tapers (${m.height} m)`);
+}
+
 // ---------------------------------------------------------------- catalog
-const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1,
+const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1, history: history.stops.length,
   ...(AREA.backdrop ? { skyline: read('skyline.json').features.length } : {}),
   transit: ['stations', 'busStops', 'entrances', 'rails', 'platforms'].reduce((n, k) => n + transit[k].length, 0) };
 for (const l of catalog.layers) {

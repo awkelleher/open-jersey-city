@@ -56,3 +56,21 @@ Ground imagery (data/ground_ortho.jpg, data/ground_ortho_2k.jpg)
 State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS
 https://nj.gov/njgin/edata/imagery/
 Public, redistribution allowed with credit. Altered: resampled, shadows softened, colours balanced.
+
+History walk pictures. Cropped and made smaller; nothing retouched.
+The clock on the factory roof (data/history_clock.jpg) and the Colgate works (data/history_soap.jpg)
+Historic American Engineering Record, survey HAER NJ-71, photographs 6 and 2, by Gerald Weinstein and Thomas R. Flagg, 1987-89, Library of Congress
+https://www.loc.gov/item/nj1226/
+No known restrictions on images made by the U.S. Government.
+A pier after the munitions explosion, 1916 (data/history_blacktom.jpg)
+Bain News Service, Library of Congress, LC-B2-3963-9
+https://www.loc.gov/item/2014702615/
+No known restrictions on publication.
+New York skyline from Jersey City, 1921 (data/history_skyline.jpg)
+Irving Underhill, Library of Congress
+https://www.loc.gov/item/97519723/
+No known restrictions on publication.
+Pennsylvania Railroad, Jersey-City Station (data/history_station.jpg)
+King's Handbook of New York City, 1893, via Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:(King1893NYC)_pg123_PENNSYLVANIA_RAILROAD,_JERSEY-CITY_STATION.jpg
+Public domain.

@@ -10,6 +10,8 @@ import { setupTouch } from './touch';
 import { MiniMap } from './minimap';
 import { NearbyPlaces, type Front } from './nearby';
 import { Passenger, type Carrier } from './passenger';
+import { battleMonument, HistoryWalk } from './history';
+import { Footways } from './route';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { DownloadError, loadLayout, loadSkyline, loadStreets, loadFeatures, nextFrame, makeGround, toLonLat, pairs, type SearchEntry, type Catalog } from './data';
@@ -207,6 +209,7 @@ async function main() {
     if (boats) boats.group.visible = layerState.boats;
     if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
     if (clock) clock.group.visible = layerState.buildings;
+    if (monument) monument.visible = layerState.buildings;
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
       labels.hiddenLayers.clear();
@@ -387,7 +390,7 @@ async function main() {
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
   const HELP: Record<'walk' | RideKind, [string, string]> = {
     walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · drag to look · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>H</kbd> history walk · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
     bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
@@ -512,6 +515,7 @@ async function main() {
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
   let nearby: NearbyPlaces | null = null;
+  let historyWalk: HistoryWalk | null = null, monument: THREE.Group | null = null;
   const passenger = new Passenger(() => walk, () => [trams, ferries].filter((c): c is NonNullable<typeof c> => !!c), {
     enterWalk: () => { if (mode !== 'walk') setMode('walk'); select(null); pace.settle(); },
     stepOff,
@@ -790,6 +794,7 @@ async function main() {
     if (trees && layerState.trees) targets.push(trees.crowns);
     if (stops && layerState.transit) targets.push(...stops.pickables);
     if (clock && layerState.buildings) targets.push(...clock.pickables);
+    if (monument && layerState.buildings) targets.push(...monument.children);
     if (layerState.streets) targets.push(streets.streets);
     if (layerState.bike) targets.push(streets.bike);
     if (layerState.streets && infill) targets.push(infill.mesh);
@@ -815,6 +820,7 @@ async function main() {
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
+    if (o.userData.story !== undefined && historyWalk && !locate) { select(null); if (isStreet(mode)) historyWalk.open(o.userData.story); else void historyWalk.jump(o.userData.story); return; }
     if (o.userData.poi) return choose(idIndex.get(o.userData.poi) ?? null);
     if (o.userData.layer === 'station') { const i = o.userData.index; return choose({ kind: 'station', index: i, f: world.transit.stations[i] }); }
     if (o.userData.layer === 'busstop' && hit.instanceId != null) return choose({ kind: 'busstop', index: hit.instanceId, f: world.transit.busStops[hit.instanceId] });
@@ -993,7 +999,7 @@ async function main() {
   // ------------------------------------------------------------ keyboard
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
-    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if(current) select(null); else if (isStreet(mode)) setMode('atlas'); else select(null); }
+    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if(current) select(null); else if (isStreet(mode) && historyWalk?.reading) historyWalk.close(); else if (isStreet(mode)) setMode('atlas'); else select(null); }
     const KEYS: Record<string, Mode> = { '1': 'atlas', '2': 'walk', '3': 'xray', '4': 'bike', '5': 'drive', '6': 'jet' };
     if (KEYS[e.key]) setMode(KEYS[e.key]);
     if (e.key === '?' && isStreet(mode)) { toggleHelp(); return; }
@@ -1129,10 +1135,14 @@ async function main() {
     if (isStreet(mode)) minimap.draw(now, ...streetFocus());
     const reading = !$('#inspector').hidden || !$('#modal').hidden;
     { const [px, py] = streetFocus(); passenger.update((mode === 'walk' || mode === 'bike') && !reading, mode === 'walk', px, py); }
+    if (historyWalk) {
+      const [px, py, heading] = streetFocus();
+      historyWalk.update({ on: isStreet(mode) && !reading && !passenger.aboard, x: px, y: py, heading, up: mode === 'jet' ? ride.z - ground(px, py) : 0, camera, w: window.innerWidth, h: window.innerHeight });
+    }
     if (buildings && world.places.pois.length) {
       nearby ??= new NearbyPlaces($('#eats'), world, buildings.facades.fronts, ground, (id) => { const s = idIndex.get(id); if (s) select(s); });
       const [px, py] = streetFocus(), feet = mode === 'walk' ? camera.position.y - walk.eye : ride?.z ?? 0;
-      nearby.update(isStreet(mode) && layerState.buildings && !reading && !passenger.aboard, camera, px, py, feet, window.innerWidth, window.innerHeight, Math.max(document.body.classList.contains('touch') ? 190 : 110, passenger.bottom + 8));
+      nearby.update(isStreet(mode) && layerState.buildings && !reading && !passenger.aboard && !document.body.matches('.touch.story-open'), camera, px, py, feet, window.innerWidth, window.innerHeight, Math.max(document.body.classList.contains('touch') ? 190 : 110, passenger.bottom + 8));
     }
     if (isRide(mode) && ride.hud && now - hudAt > 100) { hudAt = now; renderHud(); }
     if (labels) {
@@ -1234,6 +1244,7 @@ async function main() {
     get boats() { return boats; },
     get ferries() { return ferries; },
     passenger,
+    get history() { return historyWalk; },
     get clock() { return clock; },
     get backdrop() { return backdrop; },
     minimap,
@@ -1405,6 +1416,22 @@ async function main() {
     if (world.places.clock) clock ??= new ColgateClock(world.places.clock);
     scene.add(objects.group, stops.group, stations.group, trams!.group, boats.group, ferries.group);
     if (clock) scene.add(clock.group);
+    if (world.history && !historyWalk) {
+      monument = battleMonument(world.history.monument);
+      historyWalk = new HistoryWalk(world.history, ground, {
+        ways: () => new Footways(roadNet, standable),
+        place: (s) => {
+          select(null);
+          pace.settle();
+          const up = (s.up * Math.PI) / 180;
+          if (mode === 'walk') walk.start(s.x, s.y, s.heading, up); else setMode('walk', [s.x, s.y, s.heading, up]);
+        },
+        street: () => isStreet(mode),
+        guide: (g) => minimap.follow(g),
+        toast,
+      });
+      scene.add(monument, historyWalk.group);
+    }
     applyLayers();
     await nextFrame();
   }

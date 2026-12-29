@@ -32,7 +32,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 
 ## Map of the code
 - `config/area.json`: boundary, sources, review notes, lidar gaps, published heights and check thresholds. Change the area here, not in code.
-- `scripts/python/`: lidar heights, roof steps, terrain, pier decks and ground imagery.
+- `scripts/python/`: lidar heights, roof steps, terrain, pier decks, the battle monument, ground imagery and the history pictures.
 - `scripts/lib/fetchers.mjs`: cache-first HTTP, ArcGIS paging with count validation, Overpass.
 - `scripts/lib/geo.mjs`: local projection, clipping (`project`/`unproject`), geometry helpers.
 - `scripts/lib/corrections.mjs`: correction schema, editable fields (`EDITABLE`), apply/validate.
@@ -59,6 +59,8 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/zillow.ts`: links from a building to Zillow. Links only: do not fetch or store listings.
 - `src/walk.ts`: first-person walking, and being carried by a vehicle (`carry`).
 - `src/passenger.ts`: riding the ferries and trams: the card at a stop, boarding, changing place and getting off. `Trams` and `Ferries` both implement its `Carrier`.
+- `config/history_tour.json`: the history walk's stops, stories, sources and pictures. Two sources or more per stop, and say what is uncertain.
+- `src/history.ts`: the history walk's cards, markers and dots, and the battle monument. `src/route.ts`: the shortest walk between two points.
 - `src/ride.ts`: bike and jet pack physics. It also holds the car, which `src/config.ts` keeps hidden.
 - `src/footprints.ts`: walls and roofs. `src/land.ts`: open water and the edge of the area.
 - `src/search.ts`: address, street and place matching.

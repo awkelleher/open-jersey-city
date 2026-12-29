@@ -665,7 +665,11 @@ const surveyUsed = new Set();
 buildings.forEach((b, i) => {
   const lot = onLot.get(b.parcel) ?? [b], key = (b.address ?? '').toLowerCase();
   const mainOnLot = lot.every((o) => o.footprintM2 <= b.footprintM2);
-  const survey = mainOnLot || !b.parcel ? surveyAt.get(key) : undefined;
+  let survey = mainOnLot || !b.parcel ? surveyAt.get(key) : undefined;
+  if (survey?.type && b.type === 'church') { // the survey's house next door: a church's entry may be a number or two away
+    const [, n, street] = key.match(/^(\d+) (.+)$/) ?? [];
+    survey = [-2, 2].map((d) => surveyAt.get(`${+n + d} ${street}`)).find((s) => s?.kind === 'church');
+  }
   if (survey) surveyUsed.add(key);
   b.facade = describeFacade(b, { taxCode: taxCodeOf.get(b.parcel), sharedLot: lot.length > 1, mainOnLot, survey, sources: INVENTORY.sources, faces: faces[i], shops: shopsOf[i] });
 });
@@ -744,6 +748,26 @@ const tour = readJSON(path.join(ROOT, 'layers', 'tour.source.json')).stops.map((
   return { key: s.key, title: s.title, blurb, dist: s.dist, heading: s.heading, pitch: s.pitch, x: r1(x), y: r1(y), g: r1(ground(x, y)), anchoredTo: (b || l).id };
 });
 
+// ---------------------------------------------------------------- the history walk
+const HISTORY = fs.existsSync(path.join(ROOT, 'config', 'history_tour.json')) ? readJSON(path.join(ROOT, 'config', 'history_tour.json')) : null;
+let history;
+if (HISTORY) {
+  const sizes = derived('history_images.json'), { source, returnsUsed, fromRecordedPlaceM, ...monument } = derived('monument.json');
+  const picture = (k) => { const { file, page, caption, credit, rights } = HISTORY.pictures[k]; return { file, w: sizes[file][0], h: sizes[file][1], page, caption, credit, rights }; };
+  history = {
+    checked: HISTORY.checked, monument,
+    stops: HISTORY.stops.map((s) => {
+      const [x, y] = project(s.stand[1], s.stand[0]), [lx, ly] = project(s.look[1], s.look[0]);
+      const b = s.building && buildings.find((q) => q.id === s.building), year = b && parcels.find((p) => p.id === b.parcel)?.yearBuilt;
+      if (s.building && !year) throw new Error(`history stop ${s.key}: ${s.building} has no year in the tax record`);
+      const fill = (t) => t.replace('{km}', (Math.hypot(lx - x, ly - y) / 1000).toFixed(1)).replace('{year}', year);
+      return { key: s.key, title: s.title, years: s.years, x: r1(x), y: r1(y), heading: Math.round((Math.atan2(lx - x, ly - y) * 180 / Math.PI + 360) % 360), up: s.up ?? 0,
+        text: s.text.map(fill), unsure: s.unsure, building: s.building, year, pictures: (s.pictures ?? []).map(picture), sources: s.sources.map(([name, url]) => ({ name, url })) };
+    }),
+  };
+  console.log(`  history: ${history.stops.length} stops`);
+}
+
 // ---------------------------------------------------------------- the view across the river, and the clock
 const skyDocs = (AREA.backdrop?.buildings ?? []).map((_, i) => raw(`osm_skyline_${i + 1}.json`));
 const skyline = AREA.backdrop ? buildSkyline(AREA.backdrop.buildings.map((b, i) => ({ ...b, elements: skyDocs[i].elements })), M_PER_LEVEL, new Set(outlines.map(osmKey))) : null, shores = skyline ? buildShore(shoreDoc.elements) : [];
@@ -768,6 +792,7 @@ W('places.json', { neighborhoods, pois, historic: [], clock });
 if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores });
 W('search.json', search);
 W('tour.json', tour);
+if (history) W('history.json', history);
 
 Object.assign(counts, {
   buildings: buildings.length,
@@ -788,7 +813,7 @@ Object.assign(counts, {
   docks: docks.length, decksMeasured: [...landcover, ...docks].filter((l) => l.deckSrc === 'measured').length, shorePoints: Object.values(shore.grid).reduce((n, l) => n + l.length, 0),
   stops: stations.length + busStops.length, stations: stations.length, busStops: busStops.length, busRoutes: busRoutes.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, ferryRoutes: ferries.length, canopies: platforms.filter((p) => p.canopy).length,
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
-  groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
+  historyStops: history?.stops.length ?? 0, groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
   corrections: corrReport.applied.length,
 });
@@ -887,6 +912,13 @@ const layers = [
     snapshot: fetchedDate(placesDoc), featureCount: neighborhoods.length + pois.length, provenance: 'measured', breakdown: { foodPlaces: counts.foodPlaces, websites: counts.foodWebsites, menus: counts.foodMenus, reportedClosed: counts.foodClosed }, linksChecked: LINKS.checked,
     gaps: `Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on ${LINKS.checked} (config/food_links.json); links can go dead, and not every place has one.`,
   },
+  ...(!history ? [] : [{
+    id: 'history', title: 'History walk', file: 'public/data/history.json', group: 'Landmarks', source: 'Written for this project from the sources listed at each stop: the Historic American Engineering Record, the FBI, the American Battlefield Trust, the Historic Paulus Hook Association, historical markers and Wikipedia. Pictures: Library of Congress; Wikimedia Commons',
+    sourceUrl: 'config/history_tour.json', license: 'Text: MIT. Pictures: public domain, or no known restrictions on publication, as stated at each one',
+    snapshot: HISTORY.checked, featureCount: history.stops.length, provenance: 'measured+illustrative', breakdown: { stops: history.stops.length, pictures: history.stops.reduce((n, s) => n + s.pictures.length, 0) },
+    notes: `The battle monument is not in OpenStreetMap. Its place, height (${history.monument.height} m with its base) and taper are measured from lidar; its base and finish are illustrative. Routes follow mapped sidewalks, paths and streets, and cross short gaps in the map where nothing is in the way. Pictures are cropped and made smaller, never retouched.`,
+    gaps: 'Nine stops, not a full history. Where the sources disagree on a date or a number, the stop says so. Secondary sources were not checked against original documents. Published accounts give the monument as 25 feet (7.6 m), less than the lidar shows.',
+  }]),
   {
     id: 'addresses', title: 'Address search', file: 'public/data/search.json', group: 'Search', source: 'OpenStreetMap addresses; NJOGIS tax lot locations', sourceUrl: OSM.sourceUrl, license: 'ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data',
     snapshot: fetchedDate(addrDoc), featureCount: seenAddr.size, provenance: 'measured', gaps: 'Unit numbers are not included. A tax lot address can stand for a whole block. An address point opens the building or tax lot it falls in.',

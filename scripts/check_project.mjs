@@ -15,6 +15,7 @@ import { AREA } from './lib/area.mjs';
 import { project } from './lib/geo.mjs';
 import { loadCorrections, validateCorrection, EDITABLE, layerForId } from './lib/corrections.mjs';
 import { bikeLanes } from '../src/bikelane.ts';
+import { KINDS, WALLS, readInventory, readTaxCode } from './lib/facades.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const D = path.join(ROOT, 'public', 'data');
@@ -196,6 +197,36 @@ const ground = (x, y) => tbuf.readInt16LE(2 * (Math.round((y - t.y0) / t.cell) *
 const off = buildings.filter((f) => f.survey && Math.abs(f.gnd - ground(...f.c)) > 5);
 ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 5 m (${off.length} buildings differ)${few(off)}`);
 
+// ---------------------------------------------------------------- building fronts
+{
+  const inventory = JSON.parse(text('config/historic_inventory.json')), survey = readInventory(inventory);
+  const F = (f) => f.facade, PROV = ['measured', 'estimated', 'verified'];
+  const bad = buildings.filter((f) => !F(f) || !KINDS[F(f).kind] || !WALLS[F(f).wall] || !(F(f).floors >= 1) || !/^#[0-9a-f]{6}$/i.test(F(f).colour) || !['kind', 'wall', 'floors'].every((k) => PROV.includes(F(f)[`${k}Src`]) && F(f)[`${k}Why`]));
+  ok(!bad.length, `every building front names a kind, wall and storeys with a source (${bad.length} do not)${few(bad)}`);
+  const cites = /tax record|OpenStreetMap|survey/;
+  const vague = buildings.filter((f) => ['kind', 'wall', 'floors'].some((k) => F(f)[`${k}Src`] === 'measured' && !cites.test(F(f)[`${k}Why`])));
+  ok(!vague.length, `every recorded front fact cites its record (${vague.length} do not)${few(vague)}`);
+  const lot = new Map(parcels.map((p) => [p.id, p.buildingDesc]));
+  const wrong = buildings.filter((f) => /tax record code/.test(F(f).wallWhy) && F(f).wallSrc === 'measured' && readTaxCode(lot.get(f.parcel)).wall !== F(f).wall);
+  ok(!wrong.length, `walls taken from the tax record match its code (${wrong.length} do not)${few(wrong)}`);
+  const surveyed = buildings.filter((f) => /survey/.test(F(f).kindWhy));
+  ok(surveyed.length >= 150 && surveyed.every((f) => survey.has(f.address.toLowerCase())), `fronts described by a historic survey: ${surveyed.length}`);
+  const redone = surveyed.filter((f) => f.yearBuilt > Math.max(...Object.values(inventory.sources).map((q) => q.year)));
+  ok(!redone.length, `no survey is applied to a later building (${redone.length} are)${few(redone)}`);
+  const storey = buildings.filter((f) => !['church', 'shed', 'civic', 'garage', 'shop'].includes(F(f).kind) && (f.h / F(f).floors < 2.5 || f.h / F(f).floors > 7));
+  ok(!storey.length, `storeys fit the measured height (${storey.length} do not)${few(storey)}`);
+  const poi = new Map(places.pois.map((p) => [p.id, p]));
+  const shops = buildings.flatMap((f) => (F(f).shops ?? []).map((q) => ({ id: f.id, f, q })));
+  ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');
+  ok(new Set(shops.map(({ q }) => q.poi)).size === shops.length, 'no business has two shopfronts');
+  const astray = shops.filter(({ f, q }) => edgeDist(pts(f.rings[0]), q.x, q.y) > 0.3);
+  ok(!astray.length, `shopfronts sit on a wall (${astray.length} do not)${few(astray)}`);
+  ok(meta.counts.shopsMapped === shops.length && meta.counts.wallsRecorded === buildings.filter((f) => F(f).wallSrc !== 'estimated').length && meta.counts.storeysRecorded === buildings.filter((f) => F(f).floorsSrc !== 'estimated').length, 'front counts match the data');
+  ok(share(buildings, (f) => F(f).wallSrc !== 'estimated') > 0.6, `walls on record: ${(share(buildings, (f) => F(f).wallSrc !== 'estimated') * 100).toFixed(0)}%, storeys on record: ${(share(buildings, (f) => F(f).floorsSrc !== 'estimated') * 100).toFixed(0)}%`);
+  ok(['rowhouse', 'tenement', 'apartment', 'midrise', 'homes', 'glass', 'office'].every((k) => buildings.some((f) => F(f).kind === k)), 'rowhouses, apartments, towers and offices are all present');
+  ok(inventory.rows.every((r) => r.length === 4 && inventory.sources[r[0]] && / Street$/.test(r[1]) && /^[\d\s,/-]+$/.test(r[2]) && Object.keys(r[3]).every((k) => ['type', 'kind', 'wall', 'floors'].includes(k))), 'the historic inventory holds only street numbers and building facts, no owners');
+}
+
 // ---------------------------------------------------------------- search & tour
 ok(search.every((s) => s[0] && finite(s[2], s[3])), 'search entries have a label and coordinates');
 for (const q of EXPECT.streets) ok(search.some((s) => s[0].startsWith(q)), `search finds "${q}"`);
@@ -207,7 +238,7 @@ ok(search.some((s) => /^30 Hudson St/i.test(s[0])), 'search finds the address 30
 for (const s of tour) ok(inArea(s.x, s.y) && s.anchoredTo && !/fallback/.test(s.anchoredTo) && !/[{}]/.test(s.blurb), `tour stop anchored to data: ${s.title} → ${s.anchoredTo}`);
 
 // ---------------------------------------------------------------- catalog
-const actual = { buildings: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length, corrections: corr.applied.length };
+const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length, corrections: corr.applied.length };
 for (const l of catalog.layers) {
   ok(['id', 'title', 'source', 'sourceUrl', 'license', 'snapshot', 'featureCount', 'provenance', 'gaps'].every((k) => l[k] !== undefined && l[k] !== ''), `catalog entry complete: ${l.id}`);
   if (actual[l.id] != null) ok(l.featureCount === actual[l.id], `catalog featureCount matches data: ${l.id} (${l.featureCount})`);

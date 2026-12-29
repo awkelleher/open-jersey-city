@@ -25,7 +25,31 @@ interface Correctable {
   note?: string;
 }
 
+/** What a building's front looks like. `*Src` says how each fact is known; `*Why` cites the record or rule. */
+export interface Facade {
+  kind: 'rowhouse' | 'tenement' | 'apartment' | 'loft' | 'townhouse' | 'midrise' | 'slab' | 'homes' | 'glass' | 'office' | 'civic' | 'church' | 'garage' | 'shop' | 'shed';
+  kindSrc: Provenance; kindWhy: string;
+  wall: 'brick' | 'brownstone' | 'stone' | 'stucco' | 'siding' | 'concrete' | 'glass' | 'metal';
+  wallSrc: Provenance; wallWhy: string;
+  floors: number; floorsSrc: Provenance; floorsWhy: string;
+  style?: 'greek' | 'italianate' | 'tenement';
+  basement?: boolean;
+  colour: string; colourSrc: 'illustrative' | 'verified';
+  /** outward directions of the walls that face a street, in degrees from east, the address street first */
+  faces?: number[];
+  shops?: { name: string; poi: string; x: number; y: number }[];
+  shopSrc?: 'measured' | 'estimated';
+}
+
+export const KIND_LABELS: Record<Facade['kind'], string> = {
+  rowhouse: 'Rowhouse', tenement: 'Walk-up apartments', apartment: 'Prewar apartments', loft: 'Prewar loft or offices', townhouse: 'Modern townhouse',
+  midrise: 'Modern mid-rise', slab: 'Postwar tower', homes: 'Glass residential tower', glass: 'Glass office tower', office: 'Office block',
+  civic: 'Civic building', church: 'Place of worship', garage: 'Garage', shop: 'Single-storey shop', shed: 'Small structure',
+};
+export const WALL_LABELS: Record<Facade['wall'], string> = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
+
 export interface Building extends Correctable {
+  facade: Facade;
   rings: number[][];
   h: number;
   hProv: Provenance;

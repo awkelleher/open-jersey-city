@@ -24,6 +24,14 @@ New Jersey Office of GIS, Parcels and MOD-IV Composite. Only block, lot, locatio
 
 Terms: public data, credit NJOGIS. The full terms were not confirmed.
 
+The building code in the parcel layer (for example `3S-BT-B-D-4U-H`) is read with the table on page 18 of the [MOD-IV User Manual](https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf), October 2018.
+
+## National Register surveys
+
+Nomination forms for the Paulus Hook (1980, extended 1984) and Van Vorst Park (1977, extended 1984) historic districts, published on Jersey City's open data portal. Building types, facings and storey counts were read by hand from scanned text into `config/historic_inventory.json`.
+
+Terms: the portal states no license. Only facts were copied. The Paulus Hook extension form lists owners; that list was not copied, and neither were any photographs.
+
 ## New Jersey 2025 aerial imagery
 
 NJ Office of Information Technology, Office of GIS. Used by eye only so far: to confirm the two Vantage towers and trace the outline of one. No imagery is included in the repository.

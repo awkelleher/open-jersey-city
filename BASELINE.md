@@ -65,6 +65,32 @@ Width comes from the OpenStreetMap width tag, or an *estimate* from class and la
 
 Use comes from the OpenStreetMap building tag, then the tax class. Class 15F covers both institutions and tax-abated towers, so it gives no use. Year built comes from OpenStreetMap, then the tax lot.
 
+## Building fronts
+
+`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 410 of 583 walls and 469 of 583 storey counts come from a record. The rest are estimated.
+
+**Wall material**, first match wins:
+
+1. A correction.
+2. OpenStreetMap `building:material`.
+3. A facing named in a National Register survey (`config/historic_inventory.json`).
+4. The material code in the tax record, using the codes on page 18 of the [New Jersey MOD-IV User Manual](https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf): B brick, F frame, CB concrete block, RC reinforced concrete, S stucco, SS steel, ST stone, M metal, W wood, AL aluminum siding. "BT" is not in the manual and is read as basement. For buildings of 35 m or more only brick is accepted, because the other codes describe the structure and not the cladding.
+5. Estimated: glass for glass towers, stone for office blocks, concrete for garages and small structures, brick for everything else.
+
+**Storeys**: the tax code, then OpenStreetMap levels, then the survey. A count is used only if it gives 2.6 to 6.3 m per storey against the measured height. Otherwise height is divided by a typical storey for that kind of building.
+
+**Kind of building**: the surveys name 186 of them as Greek Revival or Italianate rowhouses, Italianate tenements, or civic and commercial buildings. The rest are estimated from use, year, height, storeys and footprint. Main cut-offs: before 1945 counts as prewar; homes of 35 m or more are postwar brick before 1985, masonry mid-rise to 2003 and glass from 2004; offices of 35 m or more are glass from 1995.
+
+**Surveys**: made between 1977 and 1984, so a front may have changed since. A survey is ignored when the tax record gives a later year built. The 1977 survey describes the Grand Street and York Street rows between Marin Boulevard and Grove Street as mostly red brick with brownstone sills and stoops, so that is how they are drawn. Only 80-82 Grand Street is recorded as faced in brownstone.
+
+**Shopfronts**: 127 businesses mapped in OpenStreetMap are placed on the nearest street wall of their building, with their mapped name on the sign. Two, JD Grocery and Subway, are not drawn because their wall touches another building or a roof step. 43 more shopfronts have no name: they are estimated on low commercial lots with no mapped business.
+
+**Street walls**: a wall faces a street if a line straight out from it meets a mapped street within 24 m before another building.
+
 ## Illustrative
 
-Weather and sunlight colours. The sun's position is calculated.
+- Colours of walls, trim, doors and roofs.
+- Window size, spacing and glazing bars, and the rooms and lights behind them.
+- Doors, stoops, railings, cornices, sills and lintels.
+- Shopfront width, sign design and shop interiors.
+- Weather and sunlight colours. The sun's position is calculated.

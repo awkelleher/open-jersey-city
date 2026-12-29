@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { Building } from './data';
 import { nextFrame, pairs } from './data';
 import type { Footprints } from './footprints';
+import { FacadeLayer, type Block } from './facades';
 
-export type ColourMode = 'plain' | 'use' | 'provenance' | 'age' | 'height';
+export type ColourMode = 'real' | 'plain' | 'use' | 'provenance' | 'age' | 'height';
 
 const PLAIN = '#e9e3d7';
 export const USE_COLOURS: Record<string, { label: string; color: string }> = {
@@ -34,7 +35,7 @@ function ramp(stops: string[], t: number, out: THREE.Color) {
 }
 
 export function buildingColour(b: Building, mode: ColourMode, out: THREE.Color): THREE.Color {
-  if (mode === 'plain') return out.set(PLAIN);
+  if (mode === 'real' || mode === 'plain') return out.set(PLAIN);
   if (mode === 'use') return out.set(USE_COLOURS[useCategory(b)].color);
   if (mode === 'provenance') return out.set(PROV_COLOURS[b.verified ? 'verified' : b.hProv].color);
   if (mode === 'age') return b.yearBuilt ? ramp(AGE_RAMP.stops, (b.yearBuilt - AGE_RAMP.from) / (AGE_RAMP.to - AGE_RAMP.from), out) : out.set('#d9d6cf');
@@ -43,8 +44,6 @@ export function buildingColour(b: Building, mode: ColourMode, out: THREE.Color):
 }
 
 type Ring = [number, number][];
-/** One prism of a building, in data coordinates and metres above sea level. */
-interface Block { rings: Ring[]; bottom: number; top: number }
 
 const signedArea = (r: Ring) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; };
 function inRing(r: Ring, x: number, y: number) {
@@ -67,15 +66,15 @@ function blocksOf(b: Building): Block[] {
 
 interface Chunk { mesh: THREE.Mesh; edges: THREE.LineSegments; faceToBuilding: Uint32Array; colors: THREE.BufferAttribute; tone: number[] }
 
-/** Buildings as plain extruded blocks, merged into 600 m chunks. */
+/** Buildings as extruded blocks merged into 600 m chunks, with facades for the realistic look. */
 export class BuildingLayer {
   group = new THREE.Group();
   chunks: Chunk[] = [];
   material = new THREE.MeshLambertMaterial({ vertexColors: true });
   mode: ColourMode = 'plain';
   selected = -1;
-  /** No facades yet: the realistic ground, street and tree finishes follow this. */
-  readonly realistic: boolean = false;
+  facades!: FacadeLayer;
+  private xray = false;
   private edgeMaterial = new THREE.LineBasicMaterial({ color: '#4a4238', transparent: true, opacity: 0.32 });
   private blocks: Block[][];
   private spans: { chunk: number; start: number; count: number }[] = [];
@@ -101,6 +100,9 @@ export class BuildingLayer {
       await nextFrame();
     }
     footprints.roofAt = (bi, x, y) => layer.roofAt(bi, x, y);
+    layer.facades = await FacadeLayer.create(buildings, layer.blocks, footprints, [...byChunk.values()]);
+    layer.group.add(layer.facades.group);
+    layer.show();
     return layer;
   }
 
@@ -156,6 +158,16 @@ export class BuildingLayer {
     return z > -Infinity ? z : this.buildings[bi].gnd;
   }
 
+  /** The ground, streets and trees use their realistic finishes with this look. */
+  get realistic() { return this.mode === 'real' && !this.xray; }
+  /** Blocks stay in the scene for picking even while the facades are shown. */
+  private show() {
+    const real = this.realistic;
+    this.facades.group.visible = real;
+    for (const c of this.chunks) c.mesh.visible = c.edges.visible = !real;
+  }
+  updateLod(cam: THREE.Vector3) { if (this.realistic) this.facades.updateLod(cam); }
+
   private paint(bi: number) {
     const { chunk, start, count } = this.spans[bi], ch = this.chunks[chunk];
     const c = bi === this.selected ? this.highlight : buildingColour(this.buildings[bi], this.mode, this.tmp);
@@ -167,11 +179,13 @@ export class BuildingLayer {
   recolour(mode: ColourMode = this.mode) {
     this.mode = mode;
     this.buildings.forEach((_, i) => this.paint(i));
+    this.show();
   }
 
   select(bi: number) {
     const prev = this.selected;
     this.selected = bi;
+    this.facades.select(bi);
     for (const i of [prev, bi]) if (i >= 0) this.paint(i);
     if (this.outline) { this.group.remove(this.outline); this.outline.geometry.dispose(); this.outline = null; }
     if (bi < 0) return;
@@ -188,6 +202,8 @@ export class BuildingLayer {
   }
 
   setXray(on: boolean) {
+    this.xray = on;
+    this.show();
     this.material.transparent = on;
     this.material.opacity = on ? 0.28 : 1;
     this.material.depthWrite = !on;

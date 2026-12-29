@@ -1,6 +1,6 @@
 // Inspector panel content + "Suggest a correction" generator.
 import type { Building, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
-import { toLonLat } from './data';
+import { toLonLat, KIND_LABELS, WALL_LABELS } from './data';
 import { treeForm } from './trees';
 import { useCategory, USE_COLOURS } from './buildings';
 import { CONFIG } from './config';
@@ -72,23 +72,29 @@ export function renderInspector(sel: Selection, world: World): string {
       const cat = USE_COLOURS[useCategory(b)].label;
       const heightBadge = b.hProv === 'verified' ? badge('verified', 'Height: community-verified') : b.hProv === 'measured' ? badge('measured', 'Height: measured') : badge('estimated', 'Height: estimated');
       const title = b.name || b.address || 'Building';
+      const f = b.facade, recorded = { measured: 'recorded', estimated: 'estimated', verified: 'community-verified' };
       const steps = [...new Set(b.tiers?.filter((t) => t.h > t.z0).map((t) => Math.round(t.h)))].sort((p, q) => p - q);
       return `
         <div class="insp-kind">Building</div>
         <h2 class="insp-title">${esc(title)}</h2>
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
-        <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
+        <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
         ${section('Form', kv([
           ['Height', `${num(b.h, 1)} m <small>(${num(b.h / 0.3048, 0)} ft)</small>`],
           ['Height source', esc(b.hSource)],
           ['Drawn steps', steps.length > 1 ? `${steps.join(', ')} m` : undefined, b.hProv === 'measured' ? 'measured roof levels' : 'measured, except the top'],
           ['Highest return', b.survey && b.survey.max - b.h > 2 ? `${num(b.survey.max, 1)} m` : undefined, 'mast, plant or parapet, not drawn'],
-          ['Storeys', b.osm?.levels ? esc(b.osm.levels) : undefined, 'OpenStreetMap'],
           ['Tagged height', b.osm?.height ? `${num(b.osm.height, 1)} m` : undefined, 'OpenStreetMap'],
           ['Footprint', `${num(b.footprintM2)} m² <small>(${num(b.footprintM2 * 10.7639)} sq ft)</small>`],
           ['Ground elev.', `${num(b.gnd, 1)} m`, b.survey ? 'lidar, NAVD88' : 'terrain model, NAVD88'],
         ]), `Footprint © OpenStreetMap contributors, ${esc(snap.osm)}. Lidar: U.S. Geological Survey, flown ${esc(snap.lidar)}. Roof shape is not measured: steps are drawn flat.`)}
+        ${section('Front', kv([
+          ['Drawn as', KIND_LABELS[f.kind], `${recorded[f.kindSrc]}: ${f.kindWhy}`],
+          ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
+          ['Storeys', f.floors, `${recorded[f.floorsSrc]}: ${f.floorsWhy}`],
+          ['Shops', f.shops ? esc([...new Set(f.shops.map((q) => q.name))].join(', ')) : f.shopSrc ? 'Shopfront drawn, tenant not known' : undefined, f.shops ? 'names from OpenStreetMap' : 'estimated: commercial lot with no mapped business'],
+        ]), 'Colours, window sizes, doors, stoops, cornices and signs are illustrative. No photographs were used.')}
         ${section('Use & tax lot', kv([
           ['Use', b.use ? esc(cat) : undefined, b.useSource],
           ['Address from', b.address ? esc(b.addressSource) : undefined],

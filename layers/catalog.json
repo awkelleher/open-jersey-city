@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T17:49:36.592Z",
+  "generated": "2026-12-29T18:08:20.101Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -8,6 +8,10 @@
     "buildingsVerified": 0,
     "buildingsStepped": 120,
     "buildingsForReview": 18,
+    "wallsRecorded": 410,
+    "storeysRecorded": 469,
+    "shopsMapped": 127,
+    "shopfrontsEstimated": 43,
     "parcels": 651,
     "roads": 322,
     "sidewalks": 138,
@@ -78,6 +82,28 @@
       "estimated": "Heights from storey counts or the default are estimated. 4.23 m per level is the median of measured height over tagged levels here.",
       "notes": "120 buildings are drawn in measured steps. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
       "gaps": "Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).",
+      "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
+    },
+    {
+      "id": "facades",
+      "title": "Building fronts",
+      "file": "public/data/buildings.json",
+      "group": "Buildings",
+      "source": "New Jersey MOD-IV building codes; National Register surveys published by Jersey City; OpenStreetMap materials, storeys and businesses",
+      "sourceUrl": "https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf",
+      "license": "ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, whose dataset pages state no license",
+      "snapshot": "2026-12-29",
+      "featureCount": 583,
+      "provenance": "measured+estimated+illustrative",
+      "breakdown": {
+        "wallsRecorded": 410,
+        "storeysRecorded": 469,
+        "shopsMapped": 127,
+        "shopfrontsEstimated": 43
+      },
+      "estimated": "Where no record exists, the kind of building, wall material and storeys follow the rules in BASELINE.md. Each building stores its source.",
+      "notes": "Colours, window sizes, doors, stoops, cornices, shopfront widths and sign designs are illustrative. No photographs were used.",
+      "gaps": "The surveys date from 1977 to 1984, and fronts may have changed since. For towers the tax code gives the structure, not the cladding, so most glass walls are estimated.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

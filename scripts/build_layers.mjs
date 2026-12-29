@@ -18,6 +18,7 @@ import {
   simplify, stitchRings, clipLine, clipRing,
 } from './lib/geo.mjs';
 import { loadCorrections, applyCorrections } from './lib/corrections.mjs';
+import { readInventory, describeFacade } from './lib/facades.mjs';
 
 const OUT = path.join(ROOT, 'public', 'data');
 fs.mkdirSync(OUT, { recursive: true });
@@ -442,6 +443,85 @@ writeJSON(path.join(OUT, 'corrections_applied.json'), corrReport, true);
 // A corrected height replaces the measured steps, which described the old one.
 for (const b of buildings) if (b.corrections?.some((c) => c.fields.includes('height_m'))) b.tiers = undefined;
 
+// ---------------------------------------------------------------- facades
+// Which walls face a street: walk out from each wall until a street is met or another building is in the way.
+const INVENTORY = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'historic_inventory.json'), 'utf8'));
+const surveyAt = readInventory(INVENTORY);
+const streetGrid = new Grid(20), streetPts = [];
+for (const r of roads) {
+  if (!['road', 'pedestrian'].includes(r.kind) || r.hw === 'service' || r.tunnel) continue;
+  for (let i = 0; i + 3 < r.c.length; i += 2) {
+    const [ax, ay, bx, by] = r.c.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
+    for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n; streetGrid.insertBBox(streetPts.length, x - 3, y - 3, x + 3, y + 3); streetPts.push([x, y, r.name ?? '']); }
+  }
+}
+const outlinesXY = buildings.map((b) => b.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))));
+const buildingGrid = new Grid(40);
+outlinesXY.forEach((r, i) => buildingGrid.insertBBox(i, ...bboxOf(r[0])));
+const buildingAt = (x, y, skip = -1) => buildingGrid.query(x, y).find((i) => i !== skip && pointInPolygon([x, y], outlinesXY[i])) ?? -1;
+const wallsOf = (bi) => {
+  const r = outlinesXY[bi][0], ccw = r.reduce((s, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return s + x * v - u * y; }, 0) > 0 ? 1 : -1;
+  return r.map(([ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length], len = Math.hypot(bx - ax, by - ay) || 1e-6; return { ax, ay, bx, by, len, nx: ccw * (by - ay) / len, ny: -ccw * (bx - ax) / len }; });
+};
+const streetFrom = (bi, w) => {
+  const mx = (w.ax + w.bx) / 2, my = (w.ay + w.by) / 2;
+  for (let t = 1; t <= 24; t++) {
+    const x = mx + w.nx * t, y = my + w.ny * t;
+    if (buildingAt(x, y, bi) >= 0) return undefined;
+    const hit = streetGrid.query(x, y).find((i) => Math.hypot(streetPts[i][0] - x, streetPts[i][1] - y) < 3);
+    if (hit !== undefined) return streetPts[hit][2];
+  }
+  return undefined;
+};
+const streetKey = (s) => (s ?? '').toLowerCase().replace(/^[\d\s\/-]+/, '').replace(/christopher |saint |st\.? /g, '').trim();
+const turn = (p, q) => Math.abs(((p - q + 540) % 360) - 180);
+function facesOf(bi) {
+  const groups = [], own = streetKey(buildings[bi].address);
+  for (const w of wallsOf(bi)) {
+    if (w.len < 1.5) continue;
+    const name = streetFrom(bi, w);
+    if (name === undefined) continue;
+    const a = Math.atan2(w.ny, w.nx) * 180 / Math.PI;
+    let g = groups.find((q) => turn(q.a, a) < 35);
+    if (!g) groups.push(g = { a, x: 0, y: 0, len: 0, home: false });
+    g.x += w.nx * w.len; g.y += w.ny * w.len; g.len += w.len; g.a = Math.atan2(g.y, g.x) * 180 / Math.PI;
+    if (own && streetKey(name) === own) g.home = true;
+  }
+  return groups.filter((g) => g.len >= 2.5).sort((p, q) => q.home - p.home || q.len - p.len).slice(0, 5).map((g) => Math.round(g.a));
+}
+const faces = buildings.map((_, i) => facesOf(i));
+// Businesses mapped at street level go on the nearest street wall of the building they are in.
+const shopsOf = buildings.map(() => []);
+const upstairs = new Set(poiRaw.filter((e) => parseFloat(e.tags.level) >= 1).map((e) => `osm-${e.type}-${e.id}`));
+let shopless = 0;
+for (const p of pois) {
+  if (p.cat !== 'business' || upstairs.has(p.id) || p.kind === 'farm') continue;
+  const edge = (i) => Math.min(...wallsOf(i).map((w) => segDist(p.x, p.y, w)));
+  let bi = buildingAt(p.x, p.y);
+  if (bi < 0) bi = buildings.map((b, i) => i).filter((i) => Math.hypot(buildings[i].c[0] - p.x, buildings[i].c[1] - p.y) < 80).map((i) => [edge(i), i]).filter(([d]) => d < 4).sort((a, b) => a[0] - b[0])[0]?.[1] ?? -1;
+  if (bi < 0) { shopless++; continue; }
+  const walls = wallsOf(bi).filter((w) => w.len >= 2);
+  const street = walls.filter((w) => faces[bi].some((a) => turn(a, Math.atan2(w.ny, w.nx) * 180 / Math.PI) < 35));
+  const w = (street.length ? street : walls).sort((a, b) => segDist(p.x, p.y, a) - segDist(p.x, p.y, b))[0];
+  const t = Math.max(0, Math.min(1, ((p.x - w.ax) * (w.bx - w.ax) + (p.y - w.ay) * (w.by - w.ay)) / w.len ** 2));
+  shopsOf[bi].push({ name: p.name, poi: p.id, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
+}
+function segDist(x, y, w) { const t = Math.max(0, Math.min(1, ((x - w.ax) * (w.bx - w.ax) + (y - w.ay) * (w.by - w.ay)) / w.len ** 2)); return Math.hypot(x - w.ax - t * (w.bx - w.ax), y - w.ay - t * (w.by - w.ay)); }
+const taxCodeOf = new Map(parcels.map((p) => [p.id, p.buildingDesc]));
+const onLot = new Map();
+for (const b of buildings) if (b.parcel) onLot.set(b.parcel, [...(onLot.get(b.parcel) ?? []), b]);
+const surveyUsed = new Set();
+buildings.forEach((b, i) => {
+  const lot = onLot.get(b.parcel) ?? [b], key = (b.address ?? '').toLowerCase();
+  const mainOnLot = lot.every((o) => o.footprintM2 <= b.footprintM2);
+  const survey = mainOnLot || !b.parcel ? surveyAt.get(key) : undefined;
+  if (survey) surveyUsed.add(key);
+  b.facade = describeFacade(b, { taxCode: taxCodeOf.get(b.parcel), sharedLot: lot.length > 1, mainOnLot, survey, sources: INVENTORY.sources, faces: faces[i], shops: shopsOf[i] });
+});
+const tally = (f) => { const o = {}; for (const b of buildings) { const k = f(b.facade); o[k] = (o[k] ?? 0) + 1; } return o; };
+console.log('  facades', tally((f) => f.kind), tally((f) => `${f.wall} ${f.wallSrc}`));
+console.log('  storeys', tally((f) => f.floorsSrc), `shopfronts: ${shopsOf.flat().length} mapped, ${buildings.filter((b) => b.facade.shopSrc === 'estimated').length} estimated, ${shopless} businesses with no building; surveyed addresses matched: ${surveyUsed.size} of ${surveyAt.size}`);
+
 // ---------------------------------------------------------------- search index
 const search = [];
 // `alt` is another name OpenStreetMap records for the same thing; it is matched too.
@@ -529,6 +609,10 @@ Object.assign(counts, {
   buildingsVerified: buildings.filter((b) => b.verified).length,
   buildingsStepped: buildings.filter((b) => b.tiers).length,
   buildingsForReview: buildings.filter((b) => b.review).length,
+  wallsRecorded: buildings.filter((b) => b.facade.wallSrc !== 'estimated').length,
+  storeysRecorded: buildings.filter((b) => b.facade.floorsSrc !== 'estimated').length,
+  shopsMapped: buildings.reduce((n, b) => n + (b.facade.shops?.length ?? 0), 0),
+  shopfrontsEstimated: buildings.filter((b) => b.facade.shopSrc === 'estimated').length,
   parcels: parcels.length,
   roads: rk.road || 0, sidewalks: rk.sidewalk || 0, crossings: rk.crossing || 0, cycleways: rk.cycleway || 0,
   paths: (rk.path || 0) + (rk.steps || 0) + (rk.pedestrian || 0),
@@ -568,6 +652,14 @@ const layers = [
     estimated: `Heights from storey counts or the default are estimated. ${M_PER_LEVEL} m per level is the median of measured height over tagged levels here.`,
     notes: `${counts.buildingsStepped} buildings are drawn in measured steps. ${counts.buildingsForReview} are flagged for review because the survey missed them, or shows no finished building there. ${omitted.length} outlines are not drawn; meta.json lists them with reasons.`,
     gaps: 'Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).',
+  },
+  {
+    id: 'facades', title: 'Building fronts', file: 'public/data/buildings.json', group: 'Buildings', source: 'New Jersey MOD-IV building codes; National Register surveys published by Jersey City; OpenStreetMap materials, storeys and businesses',
+    sourceUrl: 'https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf', license: 'ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, whose dataset pages state no license',
+    snapshot: fetchedDate(parcelsFC), featureCount: buildings.length, provenance: 'measured+estimated+illustrative', breakdown: { wallsRecorded: counts.wallsRecorded, storeysRecorded: counts.storeysRecorded, shopsMapped: counts.shopsMapped, shopfrontsEstimated: counts.shopfrontsEstimated },
+    estimated: 'Where no record exists, the kind of building, wall material and storeys follow the rules in BASELINE.md. Each building stores its source.',
+    notes: 'Colours, window sizes, doors, stoops, cornices, shopfront widths and sign designs are illustrative. No photographs were used.',
+    gaps: 'The surveys date from 1977 to 1984, and fronts may have changed since. For towers the tax code gives the structure, not the cladding, so most glass walls are estimated.',
   },
   {
     id: 'parcels', title: 'Tax lots', file: 'public/data/parcels.json', group: 'Parcels', source: 'New Jersey Office of GIS, Parcels and MOD-IV Composite', sourceUrl: AREA.sources.parcels.url, license: 'Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Full terms not confirmed.',

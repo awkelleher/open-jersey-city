@@ -38,6 +38,8 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `scripts/check_project.mjs`: integrity checks; add one for every new layer.
 - `src/main.ts`: scene, modes (set in `src/config.ts`), layers, sun, search, picking, tour, `window.ob` test API.
 - `src/buildings.ts`: chunked plain blocks with roof steps, colour modes, face→building picking.
+- `src/facades.ts`: the realistic look: wall shader, window layout, stoops, cornices, shopfronts and signs. Window sizes set here are illustrative.
+- `scripts/lib/facades.mjs`: kind, material and storeys of each front, with sources. `config/historic_inventory.json` holds the survey facts.
 - `src/terrain.ts`: heightfield mesh, painted land-cover + hillshade texture, ray–ground picking.
 - `src/linear.ts`: draped ribbons (streets, bike, rails), lot lines, stops.
 - `src/trees.ts`: instanced trees (crowns are illustrative).

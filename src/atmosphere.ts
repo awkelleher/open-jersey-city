@@ -20,7 +20,7 @@ interface Preset {
 // Lighting presets are artistic choices (illustrative); grip values are a simple
 // rule of thumb for tyre friction relative to dry pavement.
 export const WEATHER: Record<Weather, Preset> = {
-  clear: { label: 'Clear', sun: 1, hemi: 1, env: 1, fog: 0.0014, wet: 0, snow: 0, grip: 1, zenith: '#287ac2', horizon: '#f2e6d6', ground: '#8f8a7e', particles: null },
+  clear: { label: 'Clear', sun: 1, hemi: 1.5, env: 1, fog: 0.0014, wet: 0, snow: 0, grip: 1, zenith: '#287ac2', horizon: '#f2e6d6', ground: '#8f8a7e', particles: null },
   overcast: { label: 'Overcast', sun: 0.16, hemi: 1.35, env: 1.15, fog: 0.00022, wet: 0, snow: 0, grip: 1, zenith: '#9aa3ad', horizon: '#c7ccd1', ground: '#8a877f', particles: null },
   fog: { label: 'Fog', sun: 0.08, hemi: 1.2, env: 1.0, fog: 0.0026, wet: 0.35, snow: 0, grip: 0.9, zenith: '#b9bec2', horizon: '#c9ccce', ground: '#8f8d88', particles: null },
   rain: { label: 'Rain', sun: 0.06, hemi: 1.0, env: 0.9, fog: 0.0009, wet: 1, snow: 0, grip: 0.68, zenith: '#6d7680', horizon: '#9aa1a8', ground: '#6f6d68', particles: 'rain' },
@@ -310,8 +310,8 @@ export class Atmosphere {
   }
 
   private setupComposer() {
-    const want = this.realistic && QUALITY[this.quality].bloom;
-    if (want && !this.composer) {
+    const want = QUALITY[this.quality].bloom;
+    if (want && this.realistic && !this.composer) {
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
       rt.depthTexture = new THREE.DepthTexture(size.x,size.y,THREE.UnsignedIntType);
@@ -368,8 +368,32 @@ export class Atmosphere {
     }
   }
 
+  /** Prepares the street view's shaders while the map is showing, so entering it does not freeze. */
+  async prewarm() {
+    if (this.realistic) return;
+    this.realistic = true;
+    this.apply();
+    this.renderer.setRenderTarget(this.composer?.readBuffer ?? null);
+    const ready = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.realistic = false;
+    this.apply();
+    await ready;
+    if (this.realistic || !this.composer) return;
+    // the finishing passes only compile when used: draw one frame that is never shown
+    const near = this.nearGround;
+    this.realistic = this.nearGround = true;
+    this.apply();
+    this.composer.renderToScreen = false;
+    this.render();
+    this.composer.renderToScreen = true;
+    this.nearGround = near;
+    this.realistic = false;
+    this.apply();
+  }
+
   render() {
-    if (this.composer && this.bloom && (this.nearGround || this.sunEl < 12)) {
+    if (this.realistic && this.composer && this.bloom && (this.nearGround || this.sunEl < 12)) {
       this.streetLight.pass.enabled=this.nearGround;
       this.bloom.enabled=this.sunEl<12;
       if(this.nearGround) this.streetLight.prepare(this.camera,this.composer.readBuffer);

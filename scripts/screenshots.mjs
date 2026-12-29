@@ -70,7 +70,7 @@ try {
   await shot('05-height-source', () => { window.ob.setColour('provenance'); window.ob.jumpTo(-150, 0, 1300, 30, 45); });
   await shot('06-building-heights', () => { window.ob.setColour('height'); });
   await shot('07-building-use', () => { window.ob.setColour('use'); });
-  await shot('08-inspector', () => { window.ob.setColour('plain'); window.ob.select('bldg-w259686624', true); });
+  await shot('08-inspector', () => { window.ob.setColour('real'); window.ob.select('bldg-w259686624', true); });
   await shot('09-missed-by-lidar', () => window.ob.select('bldg-w700605541', true));
   await shot('10-xray-tax-lots', () => { window.ob.select('bldg-w259686624', false); window.ob.setMode('xray'); });
 
@@ -82,6 +82,36 @@ try {
   await shot('17-inspect-pier', () => { window.ob.setMode('atlas'); window.ob.select('osm-way-700593248', true); });
   await page.fill('#search-input', '9999 Grand St');
   await shot('18-search', () => { document.querySelector('#inspector-close').click(); window.ob.jumpTo(0, 0, 900, 305, 40); document.querySelector('#search-results').hidden = false; });
+
+  // building fronts
+  const walkTo = (address) => window.ob.walkTo(window.ob.world.buildings.find((b) => b.address === address || b.name === address || b.facade.shops?.some((q) => q.name === address)).id);
+  await shot('20-rowhouses', (a) => { document.querySelector('#search-results').hidden = true; window.ob.walkTo(window.ob.world.buildings.find((b) => b.address === a).id); }, '104 Grand Street');
+  await shot('21-shopfronts', walkTo, 'Satis Bistro');
+  await shot('22-glass-towers', walkTo, 'Haus25');
+  await shot('23-apartments', walkTo, 'Paulus Hook Apartments');
+  await shot('24-offices', walkTo, '101 Hudson Street');
+  await shot('25-plain', () => { window.ob.setMode('atlas'); window.ob.setColour('plain'); window.ob.jumpTo(-60, -60, 700, 305, 38); });
+  await shot('26-street-blocks', () => window.ob.setColour('real'));
+  await shot('27-night', () => { const t = document.querySelector('#time'); t.value = 1290; t.dispatchEvent(new Event('input')); window.ob.walkAt(60, 97, 250); });
+  await page.evaluate(() => { const t = document.querySelector('#time'); t.value = 630; t.dispatchEvent(new Event('input')); window.ob.setMode('atlas'); });
+  step = 'fronts';
+  const fronts = await page.evaluate(() => {
+    const { buildings, world } = window.ob, layer = buildings.facades;
+    let broken = 0;
+    layer.group.traverse((o) => { if (o.geometry) for (const v of o.geometry.attributes.position.array) if (!Number.isFinite(v)) { broken++; break; } });
+    const looks = {};
+    for (const look of ['plain', 'real', 'use']) { window.ob.setColour(look); looks[look] = [layer.group.visible, buildings.chunks[0].mesh.visible]; }
+    window.ob.setColour('real'); window.ob.setMode('xray'); looks.xray = [layer.group.visible, buildings.chunks[0].mesh.visible];
+    window.ob.setMode('atlas');
+    window.ob.select(world.buildings.find((b) => b.address === '104 Grand Street').id, false);
+    return { broken, looks, stats: layer.stats, mapped: world.meta.counts.shopsMapped, text: document.querySelector('#inspector').innerText };
+  });
+  assert.equal(fronts.broken, 0, 'front geometry is finite');
+  assert.deepEqual(fronts.looks, { plain: [false, true], real: [true, false], use: [false, true], xray: [false, true] }, 'each look shows one set of walls');
+  assert(fronts.stats.signs >= fronts.mapped * .95 && fronts.stats.signs <= fronts.mapped, `shop signs drawn: ${fronts.stats.signs} of ${fronts.mapped}`);
+  assert(fronts.stats.stoops > 100 && fronts.stats.doors > 300, 'rowhouses have doors and stoops');
+  assert.match(fronts.text, /Italianate|Rowhouse[\s\S]*recorded[\s\S]*Brick[\s\S]*illustrative/i, 'the inspector separates recorded from illustrative');
+  console.log('Fronts', JSON.stringify(fronts.stats));
 
   // controls
   step = 'controls';

@@ -97,7 +97,7 @@ async function main() {
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
   let parcelLines: THREE.LineSegments;
-  let colour: ColourMode = 'plain';
+  let colour: ColourMode = 'real';
   const HOME = world.meta.home;
   const goHome = () => jumpTo(HOME.x, HOME.y, HOME.distance, HOME.heading, HOME.pitch);
 
@@ -229,7 +229,8 @@ async function main() {
     const rows = (o: Record<string, { label: string; color: string }>) => Object.values(o).map((v) => `<div class="legend-row"><i style="background:${v.color}"></i>${v.label}</div>`).join('');
     const rampRow = (r: { from: number; to: number; stops: string[] }, unit: string) => `<div class="legend-ramp" style="background:linear-gradient(90deg,${r.stops.join(',')})"></div><div class="legend-ends"><span>${r.from}${unit}</span><span>${r.to}${unit}+</span></div>`;
     let html = '';
-    if (m === 'plain') html = '<p class="fine">Plain blocks: OpenStreetMap footprints raised to lidar heights, with steps where a roof has clear levels. No walls, windows or roof shapes are shown yet.</p>';
+    if (m === 'real') html = '<p class="fine">Fronts are drawn from recorded facts where there are any: wall material and storeys from tax records and historic surveys, shop names from OpenStreetMap. Colours, windows, doors, stoops, cornices and signs are illustrative. Select a building to see what is known.</p>';
+    if (m === 'plain') html = '<p class="fine">Plain blocks: OpenStreetMap footprints raised to lidar heights, with steps where a roof has clear levels.</p>';
     if (m === 'use') html = rows(USE_COLOURS);
     if (m === 'provenance') {
       const c = world.meta.counts;
@@ -242,8 +243,9 @@ async function main() {
   }
   function applyLook() {
     const real = !!buildings?.realistic;
-    atmosphere.setRealistic(real);
-    terrain?.setGround(real);
+    // The painted ground ends 350 m past the area, so the map view keeps its plain sky.
+    atmosphere.setRealistic(real && isStreet(mode));
+    terrain?.setGround(real && terrain.aerialReady()); // no ground imagery is baked yet
     streets?.setRealistic(real);
     infill?.setRealistic(real);
     trees?.setRealistic(real);
@@ -485,6 +487,7 @@ async function main() {
       layerState.parcels = true;
       setColour('provenance');
     }
+    applyLook();
     if (prev === 'walk') walk.enabled = false;
     if (isRide(prev) && !isRide(m)) ride.stop();
     if (isStreet(m)) {
@@ -551,7 +554,7 @@ async function main() {
     if (season) { if (season !== 'equinox') h.set('season', season); }
     else { h.set('month', String(month)); h.set('day', String(day)); }
     if (dow !== 2) h.set('dow', String(dow));
-    if (colour !== 'plain') h.set('look', colour);
+    if (colour !== 'real') h.set('look', colour);
     if (atmosphere.quality !== defaultQuality) h.set('quality', atmosphere.quality);
     const str = h.toString();
     history.replaceState(null, '', str ? `#${str}` : location.pathname + location.search);
@@ -1017,6 +1020,7 @@ async function main() {
     const close = real && (isStreet(mode) || mode === 'atlas' && dist < 320);
     transit?.userData.streetView(close);
     if (stops) stops.markers.visible = !close;
+    buildings?.updateLod(camera.position);
     trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet');
     camera.updateMatrixWorld();
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
@@ -1062,7 +1066,7 @@ async function main() {
   ($('#time') as HTMLInputElement).value = String(minutes);
   updateSun();
   const look = hash.get('look');
-  setColour(look && ['use', 'provenance', 'age', 'height'].includes(look) ? (look as ColourMode) : 'plain');
+  setColour(look && ['plain', 'use', 'provenance', 'age', 'height'].includes(look) ? (look as ColourMode) : 'real');
   setQuality(quality);
   applyLayers();
   requestAnimationFrame(tick);
@@ -1221,6 +1225,7 @@ async function main() {
     advance(56);
     buildings ??= await BuildingLayer.create(world.buildings, footprints);
     buildings.recolour(colour);
+    applyLook();
     if (massing) {
       massing.removeFromParent();
       massing.dispose();
@@ -1336,6 +1341,8 @@ async function main() {
     }
     stage = 'full';
     advance(100);
+    showStage('Preparing street view');
+    if (!isStreet(mode)) await atmosphere.prewarm();
     showStage('Ready ·');
     await new Promise(resolve => setTimeout(resolve, 1400));
     status.hidden = true;

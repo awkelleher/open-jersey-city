@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T19:13:53.636Z",
+  "generated": "2026-12-29T19:27:03.317Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -43,6 +43,10 @@
     "groundImagery": 1,
     "neighborhoods": 2,
     "pois": 200,
+    "foodPlaces": 96,
+    "foodWebsites": 71,
+    "foodMenus": 58,
+    "foodClosed": 7,
     "searchEntries": 967,
     "searchAddresses": 668,
     "corrections": 0
@@ -284,7 +288,14 @@
       "snapshot": "2026-12-29",
       "featureCount": 202,
       "provenance": "measured",
-      "gaps": "Names and businesses are as mapped by volunteers and can be out of date.",
+      "breakdown": {
+        "foodPlaces": 96,
+        "websites": 71,
+        "menus": 58,
+        "reportedClosed": 7
+      },
+      "linksChecked": "2026-12-29",
+      "gaps": "Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on 2026-12-29 (config/food_links.json); links can go dead, and not every place has one.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

@@ -45,6 +45,13 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] New checks for decks, transit, trees, furniture and imagery.
 - [ ] Not tried on a real laptop or phone.
 
+## 2026-12-29: restaurant menus
+
+- [x] Menu and Website buttons on restaurants and on the buildings they are in: 58 menus, 71 websites.
+- [x] 7 places marked as reported closed or moved, each with its source.
+- [x] `npm run links` looks for dead links. 12 pages turn away automated visits and need opening by hand.
+- [ ] 18 places have no working site of their own.
+
 ## Next
 
 5. Lower Manhattan skyline as a backdrop, if performance allows.

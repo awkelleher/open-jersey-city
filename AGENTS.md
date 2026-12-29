@@ -19,6 +19,7 @@ Open Jersey City: a local-first 3D model of Paulus Hook and Exchange Place in Je
 npm run dev            # http://127.0.0.1:5173/
 npm run build          # tsc --noEmit + vite build (must be clean)
 npm run verify         # scripts/check_project.mjs (must pass)
+npm run links          # opens every restaurant link and reports dead ones (needs the internet)
 npm run fetch          # cached downloads → data/raw/ (add -- --refresh to force)
 npm run elevation      # lidar + DEM → data/derived/ (Python, see README)
 npm run imagery        # aerial photo → public/data/ground_ortho*.jpg (Python)
@@ -40,6 +41,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/main.ts`: scene, modes (set in `src/config.ts`), layers, sun, search, picking, tour, `window.ob` test API.
 - `src/buildings.ts`: chunked plain blocks with roof steps, colour modes, face→building picking.
 - `src/facades.ts`: the realistic look: wall shader, window layout, stoops, cornices, shopfronts and signs. Window sizes set here are illustrative.
+- `config/food_links.json`: restaurants' own websites and menus, keyed by OpenStreetMap id. Every place to eat or drink needs an entry; use `"website": null` when none is found.
 - `scripts/lib/facades.mjs`: kind, material and storeys of each front, with sources. `config/historic_inventory.json` holds the survey facts.
 - `src/terrain.ts`: heightfield mesh cut at the shoreline, aerial or painted ground, ray–ground picking.
 - `src/linear.ts`: draped ribbons (streets, bike, rails), lot lines, stops.

@@ -14,6 +14,7 @@
     "coarse": "node scripts/build_coarse.mjs",
     "data": "npm run fetch && npm run elevation && npm run imagery && npm run bake",
     "verify": "node scripts/check_project.mjs",
+    "links": "node scripts/check_links.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py && python scripts/python/measure_waterfront.py",
     "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py",

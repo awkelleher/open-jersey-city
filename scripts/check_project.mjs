@@ -26,6 +26,7 @@ const ok = (cond, msg, warnOnly = false) => {
   return cond;
 };
 const text = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const FOOD = new Set(['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'food_court', 'biergarten', 'bakery']);
 const read = (f) => JSON.parse(fs.readFileSync(path.join(D, f), 'utf8'));
 const finite = (...v) => v.every((n) => typeof n === 'number' && Number.isFinite(n));
 const share = (arr, fn) => arr.filter(fn).length / Math.max(1, arr.length);
@@ -219,6 +220,17 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   const storey = buildings.filter((f) => !['church', 'shed', 'civic', 'garage', 'shop'].includes(F(f).kind) && (f.h / F(f).floors < 2.5 || f.h / F(f).floors > 7));
   ok(!storey.length, `storeys fit the measured height (${storey.length} do not)${few(storey)}`);
   const poi = new Map(places.pois.map((p) => [p.id, p]));
+  const links = JSON.parse(text('config/food_links.json')), linked = Object.entries(links.places), food = places.pois.filter((p) => FOOD.has(p.kind));
+  ok(linked.every(([id, l]) => poi.get(id)?.name === l.name), `every restaurant link belongs to a mapped place${few(linked.filter(([id, l]) => poi.get(id)?.name !== l.name).map(([id, l]) => ({ id: `${id} ${l.name}` })))}`);
+  const unchecked = food.filter((p) => !links.places[p.id]);
+  ok(!unchecked.length, `every place to eat or drink has been looked up (${unchecked.length} have not)${few(unchecked)}`);
+  // Review sites and delivery apps are not a restaurant's own page.
+  const LISTING = /(^|\.)(yelp|tripadvisor|google|doordash|ubereats|grubhub|seamless|postmates|opentable|resy|allmenus|menupages|menupix|slicelife|foursquare|facebook|instagram|toasttab|singleplatform)\.\w+$/;
+  const urls = linked.flatMap(([, l]) => [l.website, l.menu].filter(Boolean));
+  const poor = urls.filter((u) => { const q = new URL(u); return q.protocol !== 'https:' || (LISTING.test(q.hostname) && q.hostname !== 'drive.google.com'); });
+  ok(!poor.length, `restaurant links are secure and lead to the business itself${few(poor.map((id) => ({ id })))}`);
+  ok(linked.every(([, l]) => (l.website ? ['opened', 'search'].includes(l.how) : !l.menu && !l.how) && (!l.closed || (!l.website && /^https:/.test(l.source)))), 'every link says how it was found, and every closure names its source');
+  ok(/^\d{4}-\d\d-\d\d$/.test(links.checked) && meta.linksChecked === links.checked && meta.counts.foodMenus === linked.filter(([, l]) => l.menu).length && linked.every(([id, l]) => places.pois.find((p) => p.id === id)?.menu === l.menu), `menus linked: ${meta.counts.foodMenus} of ${food.length} places to eat and drink`);
   const shops = buildings.flatMap((f) => (F(f).shops ?? []).map((q) => ({ id: f.id, f, q })));
   ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');
   ok(new Set(shops.map(({ q }) => q.poi)).size === shops.length, 'no business has two shopfronts');

@@ -50,6 +50,10 @@ Terms: **no license is stated.** The source is credited. Ask the city before rel
 
 OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bus stops and routes, ferry terminals and routes. Requested on the same day as the other OpenStreetMap layers. The published PATH schedule feed expired on 2026-06-01, so no timetable is used.
 
+## Restaurant websites and menus
+
+`config/food_links.json` lists 96 places to eat and drink, each looked up on 2026-12-29. It holds links and short notes only. No menu text, prices or photos are copied. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from.
+
 ## Published heights
 
 [List of tallest buildings in Jersey City](https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City), revision 1386335969, read on 2026-12-29. Used to test the model, and as the drawn height of Vantage Tower Two only.

@@ -146,6 +146,25 @@ try {
   assert.match(fronts.text, /Italianate|Rowhouse[\s\S]*recorded[\s\S]*Brick[\s\S]*illustrative/i, 'the inspector separates recorded from illustrative');
   console.log('Fronts', JSON.stringify(fronts.stats));
 
+  // restaurant links
+  step = 'menus';
+  const eat = await page.evaluate(() => {
+    const world = window.ob.world, panel = document.querySelector('#inspector'), pois = world.places.pois;
+    const links = () => [...panel.querySelectorAll('a.btn')].map((a) => ({ label: a.textContent.trim(), href: a.href, rel: a.rel, target: a.target }));
+    const place = pois.find((p) => p.name === 'Razza'), gone = pois.find((p) => p.closed);
+    const host = world.buildings.find((b) => b.facade.shops?.some((q) => q.poi === place.id));
+    window.ob.select(place.id, false); const own = links();
+    window.ob.select(host.id, false); const building = links();
+    window.ob.select(gone.id, false); const closed = { links: links(), text: panel.innerText };
+    return { place, own, building, closed };
+  });
+  assert.deepEqual(eat.own.map((l) => l.href), [eat.place.menu, eat.place.website], 'a restaurant shows its Menu and Website buttons');
+  assert(eat.own.every((l) => l.target === '_blank' && /noopener/.test(l.rel) && /noreferrer/.test(l.rel)), 'they open safely in a new tab');
+  assert(eat.building.some((l) => l.href === eat.place.menu), 'the building it is in shows them too');
+  assert(!eat.closed.links.length && /Reported:/.test(eat.closed.text), 'a closed place shows the report and no links');
+  await shot('35-menu-links', () => { window.ob.setMode('atlas'); window.ob.select(window.ob.world.places.pois.find((p) => p.name === 'Razza').id, true); });
+  await page.evaluate(() => document.querySelector('#inspector-close').click());
+
   // controls
   step = 'controls';
   await page.evaluate(() => window.ob.setMode('atlas'));

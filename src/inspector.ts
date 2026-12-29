@@ -64,6 +64,22 @@ function trafficSection(r: Road, world: World) {
   ]), isDefault ? 'No counted segment matched this street, so its simulated traffic uses an estimated default.' : `${esc(world.traffic.source)}, matched by position, heading and name.`);
 }
 
+const web = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
+const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
+/** Menu and Website buttons. They open the restaurant's own page in a new tab. */
+function linkButtons(p: Poi) {
+  const menu = web(p.menu), site = web(p.website);
+  const link = (url: string, label: string, ghost: boolean) => `<a class="btn${ghost ? ' ghost' : ''}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(host(url))}" aria-label="${esc(`${label}, ${p.name}, opens ${host(url)} in a new tab`)}">${label} ↗</a>`;
+  return (menu ? link(menu, 'Menu', false) : '') + (site && site !== menu ? link(site, 'Website', true) : '');
+}
+const closedNote = (p: Poi) => (p.closed ? `<p class="closed-note">Reported: ${esc(p.closed)}. ${web(p.closedSrc) ? `<a href="${esc(p.closedSrc)}" target="_blank" rel="noopener noreferrer">${esc(host(p.closedSrc!))}</a>` : ''}</p>` : '');
+/** The businesses with a shopfront on this building, those with a menu first. */
+function placesHere(b: Building, world: World) {
+  const ids = new Set(b.facade?.shops?.map((q) => q.poi));
+  const list = world.places.pois.filter((p) => ids.has(p.id)).sort((p, q) => Number(!!q.menu) - Number(!!p.menu) || Number(!!q.website) - Number(!!p.website));
+  return list.map((p) => `<div class="place-row"><div><a href="#" data-goto="${esc(p.id)}">${esc(p.name)}</a> <small>${esc(p.kind?.replace(/_/g, ' '))}</small></div><div class="links">${linkButtons(p)}</div>${closedNote(p)}</div>`).join('');
+}
+
 export function renderInspector(sel: Selection, world: World): string {
   const snap = world.meta.snapshots;
   const actions = `<div class="actions"><button class="btn" data-act="correct">Suggest a correction</button>${CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>`;
@@ -80,6 +96,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <h2 class="insp-title">${esc(title)}</h2>
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
         <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
+        ${section('Places here', placesHere(b, world), 'Names from OpenStreetMap. Menu and Website open the business’s own page.')}
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
         ${section('Form', kv([
           ['Height', `${num(b.h, 1)} m <small>(${num(b.h / 0.3048, 0)} ft)</small>`],
@@ -94,7 +111,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Drawn as', KIND_LABELS[f.kind], `${recorded[f.kindSrc]}: ${f.kindWhy}`],
           ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
           ['Storeys', f.floors, `${recorded[f.floorsSrc]}: ${f.floorsWhy}`],
-          ['Shops', f.shops ? esc([...new Set(f.shops.map((q) => q.name))].join(', ')) : f.shopSrc ? 'Shopfront drawn, tenant not known' : undefined, f.shops ? 'names from OpenStreetMap' : 'estimated: commercial lot with no mapped business'],
+          ['Shops', !f.shops && f.shopSrc ? 'Shopfront drawn, tenant not known' : undefined, 'estimated: commercial lot with no mapped business'],
         ]), 'Colours, window sizes, doors, stoops, cornices and signs are illustrative. No photographs were used.')}
         ${section('Use & tax lot', kv([
           ['Use', b.use ? esc(cat) : undefined, b.useSource],
@@ -206,11 +223,14 @@ export function renderInspector(sel: Selection, world: World): string {
       return `
         <div class="insp-kind">Place</div>
         <h2 class="insp-title">${esc(p.name)}</h2>
-        <p class="insp-sub">${esc([p.kind, p.addr].filter(Boolean).join(' · '))}</p>
+        <p class="insp-sub">${esc([p.kind?.replace(/_/g, ' '), p.addr].filter(Boolean).join(' · '))}</p>
         <div class="badges">${badge('measured', 'OpenStreetMap')}</div>
+        ${closedNote(p)}
+        ${linkButtons(p) ? `<div class="links">${linkButtons(p)}</div>` : ''}
+        ${p.linkSrc ? `<p class="src-note">${p.linkSrc === 'opened' ? 'Site opened and checked' : 'Found by searching the business’s own site, which turns away automated checks'}, ${esc(world.meta.linksChecked)}. Menus change, so ask the restaurant if it matters.</p>` : ''}
         ${section('Details', kv([
           ['Heritage', esc(p.heritage)],
-          ['Website', p.website && /^https?:\/\//i.test(p.website) ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https?:\/\//, ''))}</a>` : undefined],
+          ['Website', p.website && /^https?:\/\//i.test(p.website) ? `<a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">${esc(host(p.website))}</a>` : undefined],
           ['Wikipedia', p.wikipedia ? `<a href="https://en.wikipedia.org/wiki/${esc(p.wikipedia.replace(/^en:/, ''))}" target="_blank" rel="noopener">${esc(p.wikipedia.replace(/^en:/, ''))}</a>` : undefined],
         ]))}
         ${correctionsBlock(p.corrections)}

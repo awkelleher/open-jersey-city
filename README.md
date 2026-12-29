@@ -13,10 +13,11 @@ npm install
 npm run dev        # http://127.0.0.1:5173/
 ```
 
-The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests.
+The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests. Links open only when you click them.
 
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
 - **Click** a building, street, park, pier or the water to see its record and sources.
+- **Menu** and **Website** buttons open a restaurant's own page in a new tab. Search for the restaurant, or click the building it is in.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.
@@ -57,6 +58,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Pier decks, sea walls | Same USGS lidar, matched to OpenStreetMap outlines | Public domain |
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
+| Restaurant websites and menus | Each restaurant's own site, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
 
 Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded, and neither are the surveyors' names in the tree records.
@@ -85,6 +87,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
+- **Not every restaurant has a link.** Of 96 places to eat and drink, 58 link to a menu and 13 more to a website only. For 18 no working site was found, and 7 are reported closed or moved, with the source shown. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
 - **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
 - **Speed was tested on one desktop computer**, not on a real laptop or phone. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.
@@ -99,7 +102,7 @@ The area and its sources are in [`config/area.json`](config/area.json).
 2. List the lidar tiles, elevation file and aerial imagery tiles that cover the new box under `sources`. Point `trees` at a local inventory, or leave its records empty to use OpenStreetMap trees only. The [USGS National Map downloader](https://apps.nationalmap.gov/downloader/) shows tile names. Keep the `crs` in step with the survey.
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-5. Rewrite the stops in `layers/tour.source.json`.
+5. Rewrite the stops in `layers/tour.source.json`, and give every place to eat or drink an entry in `config/food_links.json`.
 6. Rebuild and check:
 
 ```bash

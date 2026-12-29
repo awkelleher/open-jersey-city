@@ -148,6 +148,10 @@ export interface TransitData {
 export interface Poi extends Correctable {
   name: string; cat: string; x: number; y: number; g: number; landmark?: boolean; kind?: string; addr?: string;
   website?: string; wikidata?: string; wikipedia?: string; heritage?: string;
+  /** The restaurant's own menu page. `linkSrc`: site opened and checked, or found by searching the site's own domain. */
+  menu?: string; linkSrc?: 'opened' | 'search';
+  /** Reported closed or moved, with the page that says so. */
+  closed?: string; closedSrc?: string;
 }
 export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
@@ -165,6 +169,7 @@ export interface Meta {
   origin: { lat: number; lon: number };
   terrain: { cell: number; x0: number; y0: number; w: number; h: number; min: number; max: number };
   counts: Record<string, number>;
+  linksChecked?: string;
   snapshots: Record<string, string>;
   heightCounts: Record<string, number>;
   metresPerStorey: number;

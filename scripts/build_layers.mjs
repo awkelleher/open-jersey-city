@@ -430,6 +430,8 @@ const neighborhoods = placesDoc.elements
 const poiRaw = raw('osm_pois.json').elements;
 const LANDMARK_AMENITY = new Set(['townhall', 'library', 'school', 'place_of_worship', 'theatre', 'cinema', 'fire_station', 'police', 'hospital', 'community_centre', 'arts_centre', 'post_office', 'courthouse', 'university', 'college', 'museum']);
 const pois = [], poiAlt = new Map();
+// Restaurants' own sites and menus, looked up one by one. They replace the mapped website, which can be dead.
+const LINKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'food_links.json'), 'utf8'));
 for (const e of poiRaw) {
   const t = e.tags;
   const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
@@ -448,12 +450,14 @@ for (const e of poiRaw) {
   else if (t.shop || ['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'bank', 'pharmacy'].includes(t.amenity)) cat = 'business';
   else if (t.tourism) cat = 'tourism';
   else cat = 'amenity';
+  const link = LINKS.places[`osm-${e.type}-${e.id}`];
   pois.push({
     id: `osm-${e.type}-${e.id}`, name: t.name, cat, x: r1(x), y: r1(y), g: r1(ground(x, y)),
     landmark: LANDMARK_AMENITY.has(t.amenity) || !!t.historic || t.tourism === 'museum' || t.leisure === 'park' || t.office === 'government' || undefined,
     kind: t.amenity || t.tourism || t.historic || t.leisure || t.shop || t.office || t.building,
     addr: t['addr:housenumber'] && t['addr:street'] ? `${t['addr:housenumber']} ${t['addr:street']}` : undefined,
-    website: t.website, wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
+    website: link ? link.website ?? undefined : t.website, menu: link?.menu, linkSrc: link?.website ? link.how : undefined, closed: link?.closed, closedSrc: link?.closed ? link.source : undefined,
+    wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
   });
 }
 // Anything standing on a pier is placed on its deck.
@@ -754,7 +758,7 @@ Object.assign(counts, {
   stops: stations.length + busStops.length, stations: stations.length, busStops: busStops.length, busRoutes: busRoutes.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, ferryRoutes: ferries.length, canopies: platforms.filter((p) => p.canopy).length,
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   groundImagery: 1,
-  neighborhoods: neighborhoods.length, pois: pois.length, searchEntries: search.length, searchAddresses: seenAddr.size,
+  neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
   corrections: corrReport.applied.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
@@ -764,6 +768,7 @@ const meta = {
   built: new Date().toISOString(), origin: ORIGIN, bbox: BBOX, home: { x: r1(hx), y: r1(hy), distance: AREA.home.distance, heading: AREA.home.heading, pitch: AREA.home.pitch }, crs, areaKm2: Math.round(areaKm2 * 100) / 100,
   terrain: { file: 'terrain.bin', format: 'int16-le decimetres, row-major from south-west', cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH, min: tmin, max: tmax },
   heightCounts: hCounts, metresPerStorey: M_PER_LEVEL, omitted, counts,
+  linksChecked: LINKS.checked,
   snapshots: { osm: osmSnap, osmBase: hw.osm3s?.timestamp_osm_base, parcels: fetchedDate(parcelsFC), lidar: lidar.flown, trees: AREA.sources.trees.surveyed, imagery: `${AREA.sources.imagery.year}` },
 };
 W('meta.json', meta);
@@ -842,7 +847,8 @@ const layers = [
   },
   {
     id: 'places', title: 'Neighbourhood names & landmarks', file: 'public/data/places.json', group: 'Landmarks', source: 'OpenStreetMap place=* and named points of interest', ...OSM,
-    snapshot: fetchedDate(placesDoc), featureCount: neighborhoods.length + pois.length, provenance: 'measured', gaps: 'Names and businesses are as mapped by volunteers and can be out of date.',
+    snapshot: fetchedDate(placesDoc), featureCount: neighborhoods.length + pois.length, provenance: 'measured', breakdown: { foodPlaces: counts.foodPlaces, websites: counts.foodWebsites, menus: counts.foodMenus, reportedClosed: counts.foodClosed }, linksChecked: LINKS.checked,
+    gaps: `Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on ${LINKS.checked} (config/food_links.json); links can go dead, and not every place has one.`,
   },
   {
     id: 'addresses', title: 'Address search', file: 'public/data/search.json', group: 'Search', source: 'OpenStreetMap addresses; NJOGIS tax lot locations', sourceUrl: OSM.sourceUrl, license: 'ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data',

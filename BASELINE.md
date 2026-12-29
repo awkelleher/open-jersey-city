@@ -112,6 +112,13 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 
 `scripts/python/bake_imagery.py` resamples the state photo to about 0.5 m, brightens shaded areas, turns bluish tones neutral and balances the colours. It changes tones, not shapes. The viewer tints parks green, because the photo was taken before leaf-out.
 
+## Restaurant links
+
+- A link goes to the business's own site, or to a menu that site links to. Review sites, directories, delivery apps and third-party ordering pages are not used.
+- *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
+- These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
+- A place is shown as closed or moved only with a page that says so. It stays on the map until OpenStreetMap removes it.
+
 ## Illustrative
 
 - Colours of walls, trim, doors and roofs.

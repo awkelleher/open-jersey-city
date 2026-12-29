@@ -120,6 +120,13 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
 - A place is shown as closed or moved only with a page that says so. It stays on the map until OpenStreetMap removes it.
 
+## Zillow links
+
+- A house links to its own address when the record has a plain street number and the lot is residential with four families or fewer.
+- Every building links to a map of homes for sale. It frames a building of 25 m or more on its own, and at least 180 m around a smaller one. For a tower, Zillow's address search opens one unit at random.
+- House links use the ZIP code in `config/area.json`. Without one, Zillow can pick another town.
+- Nothing is read from Zillow. Its prices and estimates are its own.
+
 ## Illustrative
 
 - Colours of walls, trim, doors and roofs.

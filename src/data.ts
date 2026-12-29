@@ -166,6 +166,9 @@ export type SearchEntry = [label: string, kind: string, x: number, y: number, re
 
 export interface Meta {
   name: string; place: string; municipality: string; state: string;
+  /** Used to write addresses in links. */
+  postal: { state: string; zip: string };
+  bbox: { south: number; west: number; north: number; east: number };
   built: string;
   home: { x: number; y: number; distance: number; heading: number; pitch: number };
   origin: { lat: number; lon: number };

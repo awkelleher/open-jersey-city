@@ -54,6 +54,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.
 - `src/hud.css`: HUD colour tokens, Atlas tool rail and phone layout; loads after the other stylesheets.
 - `src/nearby.ts`: the menu icon over a restaurant you are near. `src/minimap.ts`: the corner map.
+- `src/zillow.ts`: links from a building to Zillow. Links only: do not fetch or store listings.
 - `src/walk.ts`: first-person walking.
 - `src/ride.ts`: bike and jet pack physics. It also holds the car, which `src/config.ts` keeps hidden.
 - `src/footprints.ts`: walls and roofs. `src/land.ts`: open water and the edge of the area.

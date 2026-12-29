@@ -58,6 +58,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Corner map with street names, stations and restaurants, drawn from the model's own data. It replaces the plain phone map.
 - [x] 3 more menus, on the restaurants' own Toast pages. 15 places still have no link.
 
+## 2026-12-29: Zillow links
+
+- [x] Each building's record links to Zillow: houses to their own page, all buildings to what is for sale around them.
+- [ ] For-sale signs on the buildings. Needs a listings service with an account and key, and its terms read first.
+
 ## Next
 
 5. Lower Manhattan skyline as a backdrop, if performance allows.

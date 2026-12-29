@@ -4,6 +4,7 @@ import { isFood, toLonLat, KIND_LABELS, WALL_LABELS } from './data';
 import { treeForm } from './trees';
 import { stopTitle } from './transit';
 import { useCategory, USE_COLOURS } from './buildings';
+import { zillowArea, zillowAround, zillowHome } from './zillow';
 import { CONFIG } from './config';
 
 export type Selection =
@@ -80,6 +81,13 @@ function placesHere(b: Building, world: World) {
   return list.map((p) => `<div class="place-row"><div><a href="#" data-goto="${esc(p.id)}">${esc(p.name)}</a> <small>${esc(p.kind?.replace(/_/g, ' '))}</small></div><div class="links">${linkButtons(p)}</div>${closedNote(p)}</div>`).join('');
 }
 
+/** Links to Zillow for this building. */
+function forSale(b: Building, world: World) {
+  const home = zillowHome(b, world.meta), out = (url: string, label: string, cls: string) => `<a${cls} href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens zillow.com">${label}</a>`;
+  return section('On Zillow', `<div class="links">${home ? out(home, 'This home ↗', ' class="btn"') : ''}${out(zillowAround(b, world.meta), 'For sale around here ↗', ` class="btn${home ? ' ghost' : ''}"`)}</div>`,
+    `This model holds no listings or prices. ${out(zillowArea(world.meta), 'See everything for sale in the area', '')}`);
+}
+
 export function renderInspector(sel: Selection, world: World): string {
   const snap = world.meta.snapshots;
   const actions = `<div class="actions"><button class="btn" data-act="correct">Suggest a correction</button>${CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>`;
@@ -97,6 +105,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
         <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
         ${section('Places here', placesHere(b, world), 'Names from OpenStreetMap. Menu and Website open the business’s own page.')}
+        ${b.open ? '' : forSale(b, world)}
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
         ${section('Form', kv([
           ['Height', `${num(b.h, 1)} m <small>(${num(b.h / 0.3048, 0)} ft)</small>`],

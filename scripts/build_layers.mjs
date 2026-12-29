@@ -764,7 +764,7 @@ Object.assign(counts, {
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
 const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
 const meta = {
-  name: AREA.project, place: AREA.place, municipality: AREA.municipality, state: AREA.state,
+  name: AREA.project, place: AREA.place, municipality: AREA.municipality, state: AREA.state, postal: AREA.postal,
   built: new Date().toISOString(), origin: ORIGIN, bbox: BBOX, home: { x: r1(hx), y: r1(hy), distance: AREA.home.distance, heading: AREA.home.heading, pitch: AREA.home.pitch }, crs, areaKm2: Math.round(areaKm2 * 100) / 100,
   terrain: { file: 'terrain.bin', format: 'int16-le decimetres, row-major from south-west', cell: TCELL, x0: gx0, y0: gy0, w: GW, h: GH, min: tmin, max: tmax },
   heightCounts: hCounts, metresPerStorey: M_PER_LEVEL, omitted, counts,

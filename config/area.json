@@ -3,6 +3,7 @@
   "place": "Paulus Hook & Exchange Place",
   "municipality": "Jersey City",
   "state": "New Jersey",
+  "postal": { "state": "NJ", "zip": "07302" },
   "bbox": {
     "south": 40.7095,
     "west": -74.0445,

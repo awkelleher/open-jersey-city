@@ -176,6 +176,23 @@ try {
   await shot('35-menu-links', () => { window.ob.setMode('atlas'); window.ob.select(window.ob.world.places.pois.find((p) => p.name === 'Razza').id, true); });
   await page.evaluate(() => document.querySelector('#inspector-close').click());
 
+  // Zillow links: a house gets its own page, a tower gets the map of what is for sale around it
+  step = 'zillow';
+  const sale = await page.evaluate(() => {
+    const read = (address) => { window.ob.select(window.ob.world.buildings.find((b) => b.address === address).id, false); return [...document.querySelectorAll('#inspector a[href*="zillow.com"]')].map((a) => ({ label: a.textContent, href: a.href, rel: a.rel, target: a.target })); };
+    return { house: read('79 Sussex Street'), half: read('163 1/2 York Street'), tower: read('77 Hudson Street'), boxes: window.ob.world.buildings.filter((b) => !b.open).length };
+  });
+  const bounds = (l) => JSON.parse(new URL(l.href).searchParams.get('searchQueryState')).mapBounds;
+  assert.equal(sale.house[0].href, 'https://www.zillow.com/homes/79-Sussex-Street,-Jersey-City,-NJ-07302_rb/', 'a house links to its own address, with the ZIP code');
+  assert(sale.house.length === 3 && sale.half.length === 2 && sale.tower.length === 2, 'towers and half addresses get the map only');
+  assert([...sale.house, ...sale.half, ...sale.tower].every((l) => l.target === '_blank' && /noopener/.test(l.rel) && /noreferrer/.test(l.rel)), 'Zillow opens safely in a new tab');
+  const tower = bounds(sale.tower[0]);
+  assert(tower.south < 40.7146 && tower.north > 40.7146 && tower.west < -74.0353 && tower.east > -74.0353 && tower.north - tower.south < 0.002, 'the map link frames the building');
+  const block = bounds(sale.half[0]), metresTall = (block.north - block.south) * 111320;
+  assert(metresTall > 175 && metresTall < 260, `a small building's map covers its block (${metresTall.toFixed(0)} m)`);
+  await shot('38-zillow-links', () => { window.ob.setMode('atlas'); window.ob.select(window.ob.world.buildings.find((b) => b.address === '79 Sussex Street').id, true); });
+  await page.evaluate(() => document.querySelector('#inspector-close').click());
+
   // walk up to a restaurant: an icon appears and opens its menu; the corner map follows
   step = 'nearby';
   await page.context().route(/^https:/, (r) => r.fulfill({ contentType: 'text/html', body: '<p>menu</p>' })); // the test never contacts the restaurant

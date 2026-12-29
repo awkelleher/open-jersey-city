@@ -18,6 +18,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
 - **Click** a building, street, park, pier or the water to see its record and sources.
 - **Menu** and **Website** buttons open a restaurant's own page in a new tab. Search for the restaurant, or click the building it is in. Walk, ride or fly up to one and an icon appears over its door: click it or press <kbd>F</kbd> for the menu.
+- **Zillow** buttons in a building's record open that house, or what is for sale around it, on zillow.com. The model itself holds no listings or prices.
 - **The corner map** shows where you are in Walk, Bike and Jet pack. Click a spot or a restaurant to go there, drag to look around, and press <kbd>M</kbd> for a bigger one.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
@@ -99,7 +100,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 
 The area and its sources are in [`config/area.json`](config/area.json).
 
-1. Change `bbox`, `origin`, `home` and `place`.
+1. Change `bbox`, `origin`, `home`, `place` and `postal`. Zillow links to houses use one ZIP code for the whole area.
 2. List the lidar tiles, elevation file and aerial imagery tiles that cover the new box under `sources`. Point `trees` at a local inventory, or leave its records empty to use OpenStreetMap trees only. The [USGS National Map downloader](https://apps.nationalmap.gov/downloader/) shows tile names. Keep the `crs` in step with the survey.
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.

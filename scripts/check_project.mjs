@@ -74,6 +74,7 @@ const edgeDist = (ring, x, y) => Math.min(...ring.map(([ax, ay], i) => {
   return Math.hypot(ax + t * dx - x, ay + t * dy - y);
 }));
 ok(meta.name === AREA.project && meta.place === AREA.place, `meta names the configured project: ${meta.name}, ${meta.place}`);
+ok(/^[A-Z]{2}$/.test(meta.postal?.state) && /^\d{5}$/.test(meta.postal?.zip), `addresses in links end in a state and ZIP code: ${meta.postal?.state} ${meta.postal?.zip}`);
 ok(JSON.stringify(meta.bbox) === JSON.stringify(b) && meta.origin.lat === AREA.origin.lat && meta.origin.lon === AREA.origin.lon, 'meta area and origin match config/area.json');
 ok(Math.abs(pts(boundary[0][0].length ? boundary[0][0] : boundary[0]).reduce((s, [x, y], i, r) => { const [p, q] = r[(i + 1) % r.length]; return s + (x * q - p * y) / 2; }, 0) / 1e6 - meta.areaKm2) < 0.01, `boundary encloses ${meta.areaKm2} km²`);
 ok(inArea(meta.home.x, meta.home.y), 'home view is in the area');

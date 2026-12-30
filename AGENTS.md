@@ -26,6 +26,7 @@ npm run imagery        # aerial photo → public/data/ground_ortho*.jpg (Python)
 npm run bake           # data/raw + data/derived + corrections → public/data + layers/catalog.json
 npm run test:loading   # after build: slow phone and failed downloads
 npm run test:movement  # after build: random routes, jet pack, touch controls, inspect and search
+npm run test:publish   # after build: serves it the way GitHub Pages would (add -- --share to retake public/share.jpg)
 npm run screenshots    # after build: headless Chromium, fails on console/WebGL errors
 ```
 Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
@@ -70,6 +71,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/footprints.ts`: walls and roofs. `src/land.ts`: open water and the edge of the area.
 - `src/search.ts`: address, street and place matching.
 - `src/sun.ts`: NOAA solar position.
+- `.github/workflows/publish.yml`: puts the build on GitHub Pages, only when someone starts it by hand. Do not add a push trigger.
 
 ## Conventions
 - Data coordinates are local metres `[x east, y north]`. three.js position is `(x, elevation, -y)`.

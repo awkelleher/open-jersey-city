@@ -22,7 +22,7 @@ The 1 m bare-earth model from the same survey, resampled to 5 m. Public domain.
 
 New Jersey Office of GIS, Parcels and MOD-IV Composite. Only block, lot, location, class, building description, year built and geometry are requested. The layer also carries owner names, mailing addresses, values and sales. Those are never requested, and `npm run verify` checks for them.
 
-Terms: public data, credit NJOGIS. The full terms were not confirmed.
+Terms: public data, credit to NJOGIS requested. It is provided as is and is not survey data. The state's website conditions, which it also refers to, were not reviewed.
 
 The building code in the parcel layer (for example `3S-BT-B-D-4U-H`) is read with the table on page 18 of the [MOD-IV User Manual](https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf), October 2018.
 
@@ -30,7 +30,7 @@ The building code in the parcel layer (for example `3S-BT-B-D-4U-H`) is read wit
 
 Nomination forms for the Paulus Hook (1980, extended 1984) and Van Vorst Park (1977, extended 1984) historic districts, published on Jersey City's open data portal. Building types, facings and storey counts were read by hand from scanned text into `config/historic_inventory.json`.
 
-Terms: the portal states no license. Only facts were copied. The Paulus Hook extension form lists owners; that list was not copied, and neither were any photographs.
+Terms: the datasets name no license, so the portal's [general terms](https://data.jerseycitynj.gov/terms/terms-and-conditions/) apply (see the tree inventory). Only facts were copied. The Paulus Hook extension form lists owners; that list was not copied, and neither were any photographs.
 
 ## New Jersey 2025 aerial imagery
 
@@ -44,7 +44,7 @@ It was also used by eye to confirm the two Vantage towers and trace the outline 
 
 Jersey City Office of Sustainability, surveyed from 2020-11 to 2021-08. 1,322 records in the area: 1,288 trees and 34 stumps. Only tree facts are requested. The records also hold surveyors' names and free-text notes, which are never requested, and `npm run verify` checks for them.
 
-Terms: **no license is stated.** The source is credited. Ask the city before relying on it for anything beyond this project.
+Terms: the dataset names no license of its own. The portal's [general terms](https://data.jerseycitynj.gov/terms/terms-and-conditions/), read on 2026-12-30, say such datasets carry an open license: free, worldwide and lasting use, including publishing and changing them, with the source credited. That is this project's reading of them, not confirmed with the city.
 
 ## Transit
 

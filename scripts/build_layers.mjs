@@ -987,14 +987,14 @@ const layers = [
   },
   {
     id: 'facades', title: 'Building fronts', file: 'public/data/buildings.json', group: 'Buildings', source: 'New Jersey MOD-IV building codes; National Register surveys published by Jersey City; OpenStreetMap materials, storeys and businesses',
-    sourceUrl: 'https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf', license: 'ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, whose dataset pages state no license',
+    sourceUrl: 'https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf', license: 'ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, on Jersey City\'s open data portal',
     snapshot: fetchedDate(parcelsFC), featureCount: buildings.length, provenance: 'measured+estimated+illustrative', breakdown: { wallsRecorded: counts.wallsRecorded, storeysRecorded: counts.storeysRecorded, shopsMapped: counts.shopsMapped, shopfrontsEstimated: counts.shopfrontsEstimated },
     estimated: 'Where no record exists, the kind of building, wall material and storeys follow the rules in BASELINE.md. Each building stores its source.',
     notes: 'Colours, window sizes, doors, stoops, cornices, shopfront widths and sign designs are illustrative. No photographs were used.',
     gaps: 'The surveys date from 1977 to 1984, and fronts may have changed since. For towers the tax code gives the structure, not the cladding, so most glass walls are estimated.',
   },
   {
-    id: 'parcels', title: 'Tax lots', file: 'public/data/parcels.json', group: 'Parcels', source: 'New Jersey Office of GIS, Parcels and MOD-IV Composite', sourceUrl: AREA.sources.parcels.url, license: 'Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Full terms not confirmed.',
+    id: 'parcels', title: 'Tax lots', file: 'public/data/parcels.json', group: 'Parcels', source: 'New Jersey Office of GIS, Parcels and MOD-IV Composite', sourceUrl: AREA.sources.parcels.url, license: 'Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Provided as is; not survey data.',
     snapshot: fetchedDate(parcelsFC), featureCount: parcels.length, provenance: 'measured',
     notes: `${parcelsFC.features.length.toLocaleString('en-US')} tax records merged into ${parcels.length} lots. Owner names, mailing addresses, values and sale records are never downloaded.`,
     gaps: 'Tax map lines are not surveys. Class 15F (other exempt) includes tax-abated towers as well as institutions. A lot can hold several buildings but has one year built.',
@@ -1045,7 +1045,7 @@ const layers = [
     gaps: `Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Newport and Hoboken show only buildings with a recorded height or floor count, so many are missing, Hoboken Terminal among them. Liberty State Park and Brooklyn are bare land.`,
   }]),
   {
-    id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',
+    id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: Jersey City open data, reuse allowed with credit under the portal\'s general terms (the dataset names no license of its own); OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',
     snapshot: AREA.sources.trees.surveyed, featureCount: trees.length, provenance: 'measured+illustrative', breakdown: { city: cityCount, openStreetMap: trees.length - cityCount, stumpsSkipped: stumps },
     notes: `Position, species, trunk width and condition are as surveyed, except that ${ashore} mapped just outside the shoreline ${ashore === 1 ? 'is' : 'are'} drawn 1 m inside it (estimated). Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.`,
     gaps: 'The city surveyed street trees in 2020 and 2021. Later planting and removal are not shown, and many park and private trees are missing.',

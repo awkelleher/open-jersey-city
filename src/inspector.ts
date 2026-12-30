@@ -130,7 +130,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
           ['Storeys', f.floors, `${recorded[f.floorsSrc]}: ${f.floorsWhy}`],
           ['Shops', !f.shops && f.shopSrc ? 'Shopfront drawn, tenant not known' : undefined, 'estimated: commercial lot with no mapped business'],
-        ]), 'Colours, window sizes, doors, stoops, cornices and signs are illustrative. No photographs were used.')}
+        ]), 'Colours, window sizes, doors, stoops, cornices and signs are illustrative. No photographs of this building were used.')}
         ${section('Use & tax lot', kv([
           ['Use', b.use ? esc(cat) : undefined, b.useSource],
           ['Address from', b.address ? esc(b.addressSource) : undefined],
@@ -180,7 +180,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Near', esc(t.address)],
           ['Under wires', t.wires ? 'Yes' : undefined],
           ['Genus', esc(t.genus)],
-        ]), t.src === 'city' ? `Jersey City Office of Sustainability tree inventory, ${esc(snap.trees)}. The city states no license for it.` : `OpenStreetMap natural=tree (snapshot ${esc(snap.osm)}).`)}
+        ]), t.src === 'city' ? `Jersey City Office of Sustainability tree inventory, ${esc(snap.trees)}. City open data, used with credit.` : `OpenStreetMap natural=tree (snapshot ${esc(snap.osm)}).`)}
         ${section('As drawn', kv([
           ['Drawn height', `${num(form.height, 1)} m`],
           ['Drawn crown', `${num(form.crownR * 2, 1)} m wide`],

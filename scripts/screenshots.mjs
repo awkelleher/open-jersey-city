@@ -138,7 +138,7 @@ try {
   assert(scene.st.canopies >= 4 && scene.st.poles > 30 && scene.st.entrances >= 2 && scene.trams === 2, `stations and trams: ${JSON.stringify(scene.st)} ${scene.trams}`);
   assert.equal(scene.trees, scene.wanted, 'every tree is planted');
   assert.match(scene.path, /PATH station[\s\S]*Underground, not drawn/i);
-  assert.match(scene.tree, /Trunk diameter[\s\S]*states no license[\s\S]*Illustrative/i);
+  assert.match(scene.tree, /Trunk diameter[\s\S]*City open data[\s\S]*Illustrative/i);
   assert.match(scene.pier, /Deck height[\s\S]*lidar[\s\S]*illustrative/i);
   console.log('Waterfront and transit', JSON.stringify({ ...scene.wf, ...scene.st, trees: scene.trees }));
   await page.evaluate(() => { const t = document.querySelector('#time'); t.value = 630; t.dispatchEvent(new Event('input')); window.ob.setMode('atlas'); });

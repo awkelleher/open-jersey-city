@@ -1,17 +1,25 @@
 # Open Jersey City
 
-A 3D model of Paulus Hook and Exchange Place in Jersey City, New Jersey, that runs in a browser. It is built from public records, and every feature shows where its numbers came from.
+**Walk, bike and jet pack through Paulus Hook and Exchange Place in Jersey City, New Jersey, in your browser.** It is built from public records, and everything you click shows where its numbers came from.
 
 ![Paulus Hook and Exchange Place from the Hudson](screenshots/01-overview.png)
 
-This is stage 5. Buildings have fronts, and the waterfront, piers, PATH and Light Rail, trees and an aerial photo of the ground are in place. Manhattan stands across the river, the Colgate Clock tells the model's time, and ferries run their mapped routes. Positions, heights, names and species come from records. Finishes, tree crowns, station designs, boats and the moving trams and ferries are illustrative.
+Step up to a restaurant for its menu, ride the ferry or the Light Rail, take a history walk from 1779, or have a look inside the Lobster Garage. Manhattan stands across the river, and the Colgate Clock tells the model's time.
+
+Positions, heights, names and tree species come from records. Finishes, tree crowns, station designs, boats, people and the moving trams and ferries are illustrative. It is a neighbors' project, not an official one, and is not connected with the city or any business shown.
 
 ## Run it
 
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
 ```bash
+git clone --depth 1 https://github.com/awkelleher/open-jersey-city.git
+cd open-jersey-city
 npm install
 npm run dev        # http://127.0.0.1:5173/
 ```
+
+`--depth 1` skips old versions of the screenshots, which are most of the project's size.
 
 The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests. Links open only when you click them.
 
@@ -71,8 +79,8 @@ Sussex Street between Washington and Greene tries out a more detailed look: conc
 | Footprints, streets, water, parks, piers, places | [OpenStreetMap](https://www.openstreetmap.org/copyright), 2026-12-29 | © OpenStreetMap contributors, ODbL 1.0 |
 | Building heights | USGS 3DEP lidar `NJ_NE6County_B23`, flown 2025-03-24 | Public domain |
 | Terrain | USGS 3DEP 1 m elevation model from the same survey | Public domain |
-| Tax lots, class, year built, building code | New Jersey Office of GIS, Parcels and MOD-IV | Public data, credit NJOGIS. Full terms not confirmed |
-| Rowhouse types, facings and storeys | National Register surveys of [Paulus Hook](https://data.jerseycitynj.gov/explore/dataset/paulus-hook-historic-district-designation-report-1980/) and [Van Vorst Park](https://data.jerseycitynj.gov/explore/dataset/van-vorst-park-historic-district-designation-report-1977/), 1977 to 1984 | Facts only. The city's pages state no license |
+| Tax lots, class, year built, building code | New Jersey Office of GIS, Parcels and MOD-IV | Public data, credit NJOGIS. Not survey data |
+| Rowhouse types, facings and storeys | National Register surveys of [Paulus Hook](https://data.jerseycitynj.gov/explore/dataset/paulus-hook-historic-district-designation-report-1980/) and [Van Vorst Park](https://data.jerseycitynj.gov/explore/dataset/van-vorst-park-historic-district-designation-report-1977/), 1977 to 1984 | Facts only, from the same city portal |
 | Pier decks, sea walls | Same USGS lidar, matched to OpenStreetMap outlines | Public domain |
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
@@ -80,7 +88,7 @@ Sussex Street between Washington and Greene tries out a more detailed look: conc
 | Manhattan skyline, Newport and Hoboken, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
 | History walk | Library of Congress, American Battlefield Trust, FBI, historical markers and others, listed at each stop. Written for this project in [`config/history_tour.json`](config/history_tour.json) | Facts only. Five old pictures with no known restrictions, credited in [the notices](public/THIRD-PARTY-LICENSES.txt) |
 | Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
-| Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | **The city's data page states no license.** Credited here. Ask the city before relying on it beyond this project |
+| Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | City open data. The portal's [general terms](https://data.jerseycitynj.gov/terms/terms-and-conditions/) allow reuse with credit |
 
 Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md). Property owner names, mailing addresses, values and sales are never downloaded, and neither are the surveyors' names in the tree records.
 
@@ -95,7 +103,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **15 small outlines have no measurement.** They are drawn one storey high and flagged. Some may be newer than the survey or gone.
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.
-- **Fronts are not portraits.** 411 of 584 wall materials are on record, but no photographs were used, so colours, windows and doors will not match the real buildings.
+- **Fronts are not portraits.** 411 of 584 wall materials are on record, but no photographs of the buildings were used, so colours, windows and doors will not match the real buildings.
 - **Glass towers are mostly estimated.** Tax records give their structure, not their cladding. 30 Hudson Street is recorded as glass.
 - **Historic surveys are about 45 years old**, and fronts may have been altered or restored since.
 - **Bay windows, balconies, fire escapes and rooftop equipment are not drawn.** You can walk through stoops.
@@ -125,6 +133,19 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.
 - **A tax lot has one year built**, even when it holds several buildings.
 - **No Jersey City source was found** for the original project's parking regulations, permit signs or transit rides, so those features were removed.
+
+## Something wrong?
+
+Click it in the model and choose **Suggest a correction**. That fills in an issue for you: say what is wrong, when you saw it and how you know. No coding needed. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Publish it
+
+The build is a folder of plain files, so any web host will do. This repository is set up for GitHub Pages, but only by hand: nothing goes online because of a push.
+
+1. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+2. Under **Actions → Publish the site**, press **Run workflow**. It runs the data checks, builds, and puts the result online.
+
+`npm run build && npm run test:publish` rehearses this first, on your own computer. In a fork, change `repoUrl` in `src/config.ts` and the addresses at the top of `index.html`.
 
 ## Add another neighborhood
 

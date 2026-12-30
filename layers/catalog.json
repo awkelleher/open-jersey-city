@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T18:55:12.689Z",
+  "generated": "2026-12-30T19:08:41.849Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -118,7 +118,7 @@
       "group": "Buildings",
       "source": "New Jersey MOD-IV building codes; National Register surveys published by Jersey City; OpenStreetMap materials, storeys and businesses",
       "sourceUrl": "https://www.nj.gov/treasury/taxation/pdf/lpt/modIVmanual.pdf",
-      "license": "ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, whose dataset pages state no license",
+      "license": "ODbL-1.0 © OpenStreetMap contributors; public data of the State of New Jersey; facts only from the National Register forms, on Jersey City's open data portal",
       "snapshot": "2026-12-29",
       "featureCount": 584,
       "provenance": "measured+estimated+illustrative",
@@ -140,7 +140,7 @@
       "group": "Parcels",
       "source": "New Jersey Office of GIS, Parcels and MOD-IV Composite",
       "sourceUrl": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/FeatureServer/0",
-      "license": "Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Full terms not confirmed.",
+      "license": "Public data of the State of New Jersey (NJOGIS); credit NJOGIS. Provided as is; not survey data.",
       "snapshot": "2026-12-29",
       "featureCount": 651,
       "provenance": "measured",
@@ -296,7 +296,7 @@
       "group": "Trees",
       "source": "Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree",
       "sourceUrl": "https://data.jerseycitynj.gov/explore/dataset/2021-tree-inventory/",
-      "license": "City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors",
+      "license": "City inventory: Jersey City open data, reuse allowed with credit under the portal's general terms (the dataset names no license of its own); OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2020-11 to 2021-08",
       "featureCount": 1475,
       "provenance": "measured+illustrative",

@@ -19,7 +19,8 @@
     "elevation": "python scripts/python/fetch_elevation.py && python scripts/python/measure_elevation.py && python scripts/python/measure_waterfront.py && python scripts/python/measure_clock.py && python scripts/python/measure_monument.py",
     "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py && python scripts/python/bake_history_images.py",
     "test:loading": "node scripts/test_loading.mjs",
-    "test:movement": "node scripts/test_movement.mjs"
+    "test:movement": "node scripts/test_movement.mjs",
+    "test:publish": "node scripts/test_publish.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

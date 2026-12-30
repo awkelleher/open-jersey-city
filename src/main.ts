@@ -931,15 +931,16 @@ async function main() {
       <h2>About ${esc(world.meta.name)}</h2>
       <p>A 3D model of ${esc(world.meta.place)} in ${esc(world.meta.municipality)}, ${esc(world.meta.state)}, built from public records. Every feature carries its source. <b>Measured</b> means read from a public dataset. <b>Estimated</b> means derived by a documented rule, such as a height from a storey count. <b>Community-verified</b> means a dated correction in <code>corrections/</code> was applied. Weather, trams, ferries and boats are simulations. The trams and ferries follow mapped tracks and routes, and you can ride them from their stops, but they run to no timetable, and the boats at the docks are made up.</p>
       <p>${c.buildings.toLocaleString()} buildings (${c.buildingsMeasuredHeight.toLocaleString()} with measured height, ${c.buildingsForReview} flagged for review) · ${c.parcels.toLocaleString()} tax lots · ${c.namedStreets} named streets. Lidar flown ${esc(world.meta.snapshots.lidar)}. Data baked ${esc(world.meta.built.slice(0, 10))}.</p>
+      ${CONFIG.repoUrl ? `<p>The code, the data and the list of known gaps are <a href="${esc(CONFIG.repoUrl)}" target="_blank" rel="noopener">on GitHub</a>. Something wrong? Click it and choose <b>Suggest a correction</b>.</p>` : ''}
       <h3>Credits</h3>
-      <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Both are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
+      <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Drawn with three.js. All are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
       <h3>Layers & sources</h3>
       <table><tr><th>Layer</th><th>Source</th><th>Snapshot</th><th>Count</th><th>Licence</th></tr>
       ${(catalog?.layers || []).map((l) => `<tr><td>${esc(l.title)}<br><small class="fine">${esc(l.provenance)}</small></td><td>${esc(l.source)}</td><td>${esc(l.snapshot)}</td><td>${l.featureCount.toLocaleString()}</td><td><small>${esc(l.license)}</small></td></tr>`).join('')}
       </table>
       <h3>Known gaps</h3>
       <ul>${(catalog?.layers || []).filter((l) => l.gaps).map((l) => `<li><b>${esc(l.title)}:</b> ${esc(l.gaps)}</li>`).join('')}</ul>
-      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL). Tax lots: New Jersey Office of GIS. Aerial imagery: State of New Jersey 2025, NJ Office of Information Technology, Office of GIS; tones altered. Trees: Jersey City Office of Sustainability, no license stated, and OpenStreetMap. Lidar and terrain: U.S. Geological Survey 3DEP.</p>
+      <p class="fine">Code MIT. Map data © OpenStreetMap contributors (ODbL). Tax lots: New Jersey Office of GIS. Aerial imagery: State of New Jersey 2025, NJ Office of Information Technology, Office of GIS; tones altered. Trees: Jersey City Office of Sustainability, from the city's open data portal, and OpenStreetMap. Lidar and terrain: U.S. Geological Survey 3DEP.</p>
     </div>`;
     modal.hidden = false;
   });

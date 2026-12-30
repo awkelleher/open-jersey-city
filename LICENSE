@@ -1,6 +1,7 @@
 MIT License
 
 Copyright (c) 2026 Open Brookline contributors
+Copyright (c) 2026 Open Jersey City contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -40,16 +41,17 @@ and remain subject to their terms:
   public domain.
 
 * New Jersey Office of GIS, Parcels and MOD-IV Composite (tax lots): public data
-  of the State of New Jersey. Credit NJOGIS. The full terms were not confirmed.
+  of the State of New Jersey. Credit NJOGIS. Provided as is; it is not survey data.
   Owner names and mailing addresses are intentionally excluded.
 
 * State of New Jersey 2025 orthoimagery, NJ Office of Information Technology,
   Office of GIS (ground imagery): public, credit NJOGIS. Altered here: resampled,
   shadows softened, colours balanced.
 
-* Jersey City Office of Sustainability tree inventory (street trees): the city's
-  page states NO LICENSE. Credited here. Ask the city before relying on it for
-  anything beyond this project.
+* Jersey City Office of Sustainability tree inventory (street trees): Jersey
+  City open data. The portal's general terms allow reuse and publication with
+  credit where a dataset names no other license, and this one names none:
+  https://data.jerseycitynj.gov/terms/terms-and-conditions/
 
 * Community corrections in corrections/ and evidence records in evidence/ are
   contributed under CC0 1.0 unless a file states otherwise. Photos referenced by

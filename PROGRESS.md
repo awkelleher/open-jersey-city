@@ -149,3 +149,14 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Added: Nigiri, South Lions, Muteki Ramen, &pizza, City Diner, Bistro La Source at 299 Marin, Ibby's Falafel, El Sazon De Las Americas and Grand Sichuan.
 - [x] 31 Montgomery Street, which OpenStreetMap lacks, is drawn from its tax lot with a lidar height of 16.1 m, and carries City Diner's sign.
 - [ ] Left out: food trucks, and Vu at the Hyatt, which the hotel's own site now seems to call The Exchange.
+
+## 2026-12-30: ready to go public
+
+- [x] No keys, personal details or local paths found in the files or this fork's history.
+- [x] Jersey City's open data terms read: they allow reuse of the tree inventory with credit. Not confirmed with the city.
+- [x] three.js, which is part of the build, added to the notices.
+- [x] README rewritten for visitors. Corrections and notes open an issue on GitHub. Shared links have a preview picture.
+- [x] `.github/workflows/publish.yml` publishes to GitHub Pages, only when started by hand. `npm run test:publish` rehearses it.
+- [ ] Not published. The repository is still private.
+- [ ] Not tried on a real phone.
+- [ ] Old versions of the screenshots make a full clone about 0.9 GB. `--depth 1` avoids it.

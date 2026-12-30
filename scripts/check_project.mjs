@@ -36,7 +36,7 @@ const EXPECT = AREA.checks;
 // ---------------------------------------------------------------- things other people made
 {
   const { assets } = JSON.parse(text('config/assets.json')), listed = assets.flatMap((a) => a.files), found = [];
-  const walk = (dir) => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) { const f = `${dir}/${e.name}`; if (e.isDirectory()) walk(f); else if (/\.(glb|gltf|bin|webp|jpe?g|png|ktx2|hdr|exr|svg|woff2?|ttf|mp3|ogg|wav)$/i.test(f) && f !== 'public/data/terrain.bin') found.push(f); } };
+  const walk = (dir) => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) { const f = `${dir}/${e.name}`; if (e.isDirectory()) walk(f); else if (/\.(glb|gltf|bin|webp|jpe?g|png|ktx2|hdr|exr|svg|woff2?|ttf|mp3|ogg|wav)$/i.test(f) && !['public/data/terrain.bin', 'public/share.jpg'].includes(f)) found.push(f); } };
   walk('public'); walk('src');
   const missing = found.filter((f) => !listed.includes(f)), gone = listed.filter((f) => !found.includes(f)), twice = listed.filter((f, i) => listed.indexOf(f) !== i);
   ok(!missing.length && !gone.length && !twice.length, `every model and picture has a source and license in config/assets.json (${found.length} files)${few([...missing, ...gone, ...twice])}`);
@@ -339,7 +339,7 @@ ok((AREA.ferriesRunning ?? []).every((id) => transit.ferries.some((f) => f.id ==
     ok(j.readUInt16BE(i + 5) === px && j.readUInt16BE(i + 7) === px && j.length < mb * 1e6, `${f} is ${px} px square and ${(j.length / 1e6).toFixed(1)} MB`);
   }
   const treeEntry = catalog.layers.find((l) => l.id === 'trees'), photo = catalog.layers.find((l) => l.id === 'imagery');
-  ok(/no license stated/i.test(treeEntry?.license) && /Office of Sustainability/.test(treeEntry?.source) && /states no license/.test(text('README.md')), 'the tree inventory is credited and its missing license is flagged');
+  ok(/general terms/.test(treeEntry?.license) && /Office of Sustainability/.test(treeEntry?.source) && ['README.md', 'DATA_SOURCES.md', 'LICENSE'].every((f) => text(f).includes('data.jerseycitynj.gov/terms')), 'the tree inventory is credited and its terms are linked');
   ok(/NJOGIS|Office of GIS/.test(photo?.license + photo?.source) && /^Altered/.test(photo?.notes), 'the aerial imagery is credited and marked as altered');
 }
 
@@ -444,6 +444,12 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   const notices = text('public/THIRD-PARTY-LICENSES.txt'), shipped = ['textures', 'data'].flatMap((d) => walk(`public/${d}`)).filter((f) => /\.(jpg|png|webp)$/.test(f)).map((f) => f.replace('public/', ''));
   const gone = [...notices.matchAll(/(?:textures|data)\/[\w/.-]+\.(?:jpg|png|webp)/g)].map((m) => m[0]).filter((f) => !shipped.includes(f));
   ok(!gone.length && shipped.every((f) => notices.includes(f)), `every shipped image has a notice and every notice has its image${few([...gone, ...shipped.filter((f) => !notices.includes(f))])}`);
+  ok(/three\.js authors/.test(notices), 'the notices cover three.js, which is part of the build');
+  // Publishing: only by hand, and the link preview must point at this repository's own page.
+  const repo = text('src/config.ts').match(/repoUrl: 'https:\/\/github\.com\/([\w-]+)\/([\w.-]+)'/), site = repo && `https://${repo[1]}.github.io/${repo[2]}/`, page = text('index.html');
+  ok(site && page.includes(`property="og:url" content="${site}"`) && page.includes(`property="og:image" content="${site}share.jpg"`) && fs.existsSync(path.join(ROOT, 'public/share.jpg')), `the link preview points at ${site}`);
+  const on = text('.github/workflows/publish.yml').match(/^on:\n((?:[ \t].*\n|\n)+)/m)?.[1] ?? '';
+  ok(/^\s*workflow_dispatch:\s*$/.test(on.replace(/#.*$/gm, '')), 'the site is published by hand only, never by a push');
   ok(/Open Brookline contributors/.test(text('LICENSE')) && /Permission is hereby granted/.test(text('LICENSE')), 'LICENSE keeps the original MIT notice');
   ok(/Open Brookline/.test(text('README.md')) && /Open Cambridge/.test(text('README.md')) && /ODbL/.test(text('README.md')), 'README credits Open Brookline, Open Cambridge and OpenStreetMap');
 }

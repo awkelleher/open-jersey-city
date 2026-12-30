@@ -25,7 +25,7 @@ Ground rules for everyone:
 4. Fill in what is wrong, what it should be, **when** you saw it and **how you know**. Attach a photo if you have one.
 5. Send it:
    - Open an issue on the project repository with the "Correction" template, pasting the text.
-   - Or email or hand it to a maintainer. Someone will turn it into a correction file.
+   - Or press **Open GitHub issue** in the viewer, which fills it in for you. GitHub issues are public.
 
 Good first contributions:
 

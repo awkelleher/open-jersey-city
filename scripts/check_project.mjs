@@ -132,6 +132,14 @@ ok(buildings.every((f) => !f.use || f.useSource) && buildings.every((f) => !f.ad
   ok(own.every((f) => f.outline.src === 'estimated' && f.outline.why && f.outline.source && f.parcel === f.id.replace('bldg-lot-', 'parcel-') && f.hProv === 'measured'), `buildings drawn from a tax lot say so and have a lidar roof (${own.length})`); }
 for (const r of AREA.review) ok(buildings.some((f) => f.osm.id === r.osm && f.review === r.why), `review note shown: ${r.osm}`);
 for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id === g.osm && Math.abs(f.h - f.osm.height) < .1 && Math.max(...f.tiers.map((q) => q.h)) === f.h && f.hProv === 'estimated' && f.survey.p99 < f.h), `tower half built in the lidar is drawn at its mapped height: ${g.osm}`);
+for (const g of AREA.lidarSteps ?? []) {
+  const f = buildings.find((q) => q.osm.id === g.osm), area = (r) => Math.abs(pts(r).reduce((s, [x, y], i, l) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0) / 2);
+  ok(f && g.towers.every((t) => f.tiers.some((q) => q.h === t.h && area(q.rings[0]) > 500)) && g.steps.every((s) => f.tiers.some((q) => q.h === s.h)), `towers whose rim is all the lidar returned are drawn whole: ${g.replaces}`);
+}
+for (const q of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).fronts ?? []) {
+  const f = buildings.find((o) => o.id === q.building);
+  ok(q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && f?.facade.zones?.length === q.zones.length && f.facade.zones.every((z) => z.z[0] < z.z[1] && z.z[1] <= f.h + .5 && /^#[0-9a-f]{6}$/.test(z.colour) && z.ring.some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 12)), `front described from a photograph has a source, a date and sound zones: ${q.name}`);
+}
 for (const g of AREA.lidarGaps) ok(buildings.some((f) => f.osm.id === g.osm && f.h === g.height && f.hProv === 'estimated'), `tower missed by lidar is drawn as estimated: ${g.osm}`);
 ok(buildings.every((f) => f.gnd >= meta.terrain.min && f.gnd <= meta.terrain.max + 2), 'building ground levels lie within the terrain range');
 

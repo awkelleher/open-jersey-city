@@ -129,6 +129,7 @@ export function renderInspector(sel: Selection, world: World): string {
         ${b.open ? section('Drawn as', '<p>An open roof on posts, because it is mapped as a shelter or lies on a Light Rail platform. The posts are illustrative.</p>') : section('Front', kv([
           ['Drawn as', KIND_LABELS[f.kind], `${recorded[f.kindSrc]}: ${f.kindWhy}`],
           ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
+          ...(f.zones ? [['Seen in a photo', [...new Set(f.zones.map((z) => WALL_LABELS[z.wall]))].join(' and '), `${f.zonesFrom}. ${f.zonesWhy}`] as [string, string, string]] : []),
           ['Storeys', f.floors, `${recorded[f.floorsSrc]}: ${f.floorsWhy}`],
           ['Shops', !f.shops && f.shopSrc ? 'Shopfront drawn, tenant not known' : undefined, 'estimated: commercial lot with no mapped business'],
         ]), 'Colours, window sizes, doors, stoops, cornices and signs are illustrative. No photographs of this building were used.')}

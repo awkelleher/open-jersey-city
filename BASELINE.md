@@ -21,6 +21,14 @@ The survey has almost no returns from the roofs of the two Vantage towers at 155
 
 Both are *estimated* and flagged for review. They are entered in `lidarGaps` in `config/area.json`. Every footprint was then scanned for holes in the lidar and for returns well above the drawn roof, and heights were compared with storey counts in OpenStreetMap and tax records. No other missed tower was found.
 
+## A glass roof the lidar saw only the rim of
+
+70 Greene Street shares an outline with 77 Hudson Street. The lidar returned the edges of its glass roof but almost nothing from the middle: 192 of about 970 m². The plain rule therefore drew a tower of 135 m². A resident's photograph showed the mistake.
+
+- The returns follow the tower outline mapped in OpenStreetMap, so that outline is used. The height is still the lidar's, 148.3 m.
+- The steps of the podium along Greene and Grand streets are read from the same returns: the 90th percentile inside each step, from 27.5 to 38.1 m.
+- It is entered in `lidarSteps` in `config/area.json`. Every other tower mapped as a part of a larger outline was compared with what is drawn, and no other named tower had this fault.
+
 ## A tower the lidar caught half built
 
 55 Hudson Street measured 97.6 m on 2025-03-24. [News reports](https://jerseydigs.com/trader-joes-jersey-city-opening/) say it had reached its full height by March 2026, so its top step is raised to OpenStreetMap's 194.15 m. The height is *estimated* and flagged for review. The outline of the upper floors is still the unfinished structure's. It is entered in `lidarUnfinished` in `config/area.json`; remove it once a newer survey is used.
@@ -96,6 +104,15 @@ A survey entry for a house is not used for a building OpenStreetMap calls a chur
 **Shopfronts**: 127 businesses mapped in OpenStreetMap are placed on the nearest street wall of their building, with their mapped name on the sign. Two, JD Grocery and Subway, are not drawn because their wall touches another building or a roof step. 43 more shopfronts have no name: they are estimated on low commercial lots with no mapped business.
 
 **Street walls**: a wall faces a street if a line straight out from it meets a mapped street within 24 m before another building.
+
+### Fronts described from a photograph
+
+A resident's own photograph can say more than the rules above. Such fronts are listed under `fronts` in `config/local_features.json`, each with its source and date. The photograph itself is not in the project.
+
+- A zone is an outline on the map and a range of heights. Walls inside it get the material, colour and window pattern seen in the photograph. This is *community-verified*.
+- Where the brick ends, and the heights of balconies and boxes, are worked out from the photograph's perspective, using heights the lidar measured. They are *estimated*, to about a metre or two. Window sizes stay *illustrative*.
+- Sides that are not in the photograph follow the usual rules, and the record says which they are.
+- 70 Greene Street is the first: brick base, green glass above it, blue glass tower.
 
 ## Waterfront
 

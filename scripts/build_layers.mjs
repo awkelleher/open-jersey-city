@@ -238,6 +238,7 @@ const gaps = new Map(AREA.lidarGaps.map((g) => [g.osm, g]));
 const towerParts = bDoc.elements.filter((e) => e.tags['building:part'] && (metres(e.tags.height) || +e.tags['building:levels'] > 0))
   .map((e) => ({ id: osmKey(e), ring: osmPolys(e)[0]?.[0], h: metres(e.tags.height) ?? +e.tags['building:levels'] * 3 })).filter((p) => p.ring);
 const unfinished = new Set((AREA.lidarUnfinished ?? []).map((g) => g.osm));
+const pairs = (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]));
 const buildings = [], SHELTER_H = 2.6;
 const hCounts = { lidar: 0, lidarGap: 0, osmHeight: 0, osmLevels: 0, default: 0 };
 for (const { e, poly, area, pts, skip, own } of shapes) {
@@ -269,6 +270,14 @@ for (const { e, poly, area, pts, skip, own } of shapes) {
     tiers = [...(m.tiers ?? [{ z0: 0, h: m.h }]), { z0: r1(m.h), h: gap.height, rings: [flat(ring)] }];
     h = gap.height; hProv = 'estimated'; hSource = `${gap.heightSource} (the lidar missed this tower)`; note = gap.why;
     hCounts.lidar--; hCounts.lidarGap++;
+  }
+  // Lidar that returned only the rim of a glass roof: outlines from the map or read from the returns, heights measured.
+  const seen = (AREA.lidarSteps ?? []).find((g) => g.osm === osmKey(e));
+  if (seen) {
+    const base = m.tiers.find((q) => q.h > q.z0), ring = (list) => flat(list.map(([lon, lat]) => project(lon, lat)));
+    const towers = seen.towers.map((q) => ({ z0: base.h, h: q.h, rings: [flat(towerParts.find((p) => p.id === q.part).ring)] }));
+    const over = (q) => towers.some((o) => { const [x, y] = ringCentroid(pairs(q.rings[0])); return pointInPolygon([x, y], [pairs(o.rings[0])]); });
+    tiers = [{ z0: 0, h: 0 }, { ...base, rings: [flat(poly[0])] }, ...seen.steps.map((q) => ({ z0: base.h, h: q.h, rings: [ring(q.ring)] })), ...towers, ...m.tiers.filter((q) => q.rings && q.z0 > base.h && !over(q))];
   }
   // Half built when the lidar was flown: the top step goes up to the mapped height.
   if (unfinished.has(osmKey(e))) {
@@ -848,6 +857,13 @@ buildings.forEach((b, i) => {
   if (survey) surveyUsed.add(key);
   b.facade = describeFacade(b, { taxCode: taxCodeOf.get(b.parcel), sharedLot: lot.length > 1, mainOnLot, survey, sources: INVENTORY.sources, faces: faces[i], shops: shopsOf[i] });
 });
+// Fronts described from a resident's own photograph.
+for (const q of LOCAL.fronts ?? []) {
+  const b = buildings.find((o) => o.id === q.building);
+  if (!b) throw new Error(`config/local_features.json fronts: no building ${q.building}`);
+  b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: ring.map(([lon, lat]) => project(lon, lat).map(r1)) }));
+  Object.assign(b.facade, { zonesWhy: q.why, zonesFrom: `${q.source}, ${q.date}` });
+}
 const tally = (f) => { const o = {}; for (const b of buildings) { const k = f(b.facade); o[k] = (o[k] ?? 0) + 1; } return o; };
 console.log('  facades', tally((f) => f.kind), tally((f) => `${f.wall} ${f.wallSrc}`));
 console.log('  storeys', tally((f) => f.floorsSrc), `shopfronts: ${shopsOf.flat().length} mapped, ${buildings.filter((b) => b.facade.shopSrc === 'estimated').length} estimated, ${shopless} businesses with no building; surveyed addresses matched: ${surveyUsed.size} of ${surveyAt.size}`);

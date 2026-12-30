@@ -41,6 +41,14 @@ export interface Facade {
   faces?: number[];
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
+  /** parts of the walls described from a resident's photograph; the first that fits wins */
+  zones?: Zone[]; zonesWhy?: string; zonesFrom?: string;
+}
+/** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
+export interface Zone {
+  ring: [number, number][]; z: [number, number]; kind: Facade['kind']; wall: Facade['wall']; colour: string;
+  /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
+  /** heights of metal boxes, and of three-cornered balconies, on this stretch of wall */ boxes?: number[]; balconies?: number[];
 }
 
 export const KIND_LABELS: Record<Facade['kind'], string> = {

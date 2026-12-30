@@ -186,3 +186,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A few cars drive about, some of them on the Essex Street tracks. They stop for lights, trams, people and you; the lights now change. Both are illustrative.
 - [x] Nine crossings where the simplified street lines had lost their shared point are joined again.
 - [ ] What the track is paved with at the Marin Boulevard and Harborside stations is not known.
+
+## 2026-12-30: 70 Greene Street from a resident's photograph
+
+- [x] The tower is drawn at its full width: it had been a 135 m² sliver, because the lidar saw only the rim of its glass roof.
+- [x] Brick base with cornices, green glass corner, metal boxes, blue glass tower and three-cornered balconies, as in the photograph.
+- [x] 77 Hudson Street's tower has windows. It had been taken for a rooftop plant room.
+- [ ] The Sussex Street and Hudson Street sides are not in the photograph.

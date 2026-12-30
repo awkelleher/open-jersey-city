@@ -5,7 +5,7 @@
 import { PHOTO, PHOTO_GLSL, photoKey } from './photos';
 import type { Front } from './nearby';
 import * as THREE from 'three';
-import type { Building, Facade, Venue } from './data';
+import type { Building, Facade, Venue, Zone } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON } from './env';
@@ -16,7 +16,7 @@ export interface Block { rings: Ring[]; bottom: number; top: number }
 
 const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7 };
 const ROOF = 10, TRIM = 11;
-const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128;
+const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, PALE = 256;
 
 /** Window pattern of a kind: bay width, window width share, sill and height as shares of the floor. */
 interface Pattern { style: number; bay: number; wide: number; sill: number; tall: number; max: number }
@@ -213,7 +213,7 @@ export class FacadeLayer {
 
     for (const block of this.blocks[bi]) {
       const onGround = block.bottom < b.gnd;
-      const plant = !onGround && b.h > 35 && block.top >= b.gnd + b.h - .2 && area(block.rings[0]) < .22 * b.footprintM2; // rooftop plant rooms have no windows
+      const plant = !onGround && b.h > 35 && block.top - block.bottom < 15 && block.top >= b.gnd + b.h - .2 && area(block.rings[0]) < .22 * b.footprintM2; // rooftop plant rooms have no windows
       block.rings.forEach((ring, hole) => {
         const walls = wallsOf(ring);
         if (onGround && !hole) baseWalls.push(...walls);
@@ -243,6 +243,11 @@ export class FacadeLayer {
             const v = (u: number, z: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, z, nx, ny, 0, w.u + u, z - b.gnd, A, B, W, colour);
             v(u0, bottom); v(u1, bottom); v(u1, block.top); v(u0, bottom); v(u1, block.top); v(u0, block.top);
           };
+          if (f.zones && !gate) {
+            this.zoned(bi, w, f.zones, cuts, { lo: block.bottom - b.gnd, hi: block.top - b.gnd, eave, ground: onGround ? ground : -9, floor, first: ground, flags, bw, ww, p, below: below ? block.bottom - b.gnd : -9 }, colour, out, detail);
+            this.stats.walls++;
+            continue;
+          }
           if (gate) {
             // The pavement meets the wall a little above the measured ground, so the wall starts well over the door's head.
             quad(0, gate.from, 0); quad(gate.from, gate.to, 0, b.gnd + venue!.door.height + .42); at = gate.to;
@@ -262,6 +267,57 @@ export class FacadeLayer {
         for (const q of up ? [P, Q, R] : [P, R, Q]) out.vert(q.x, q.y, block.top, 0, 0, 1, q.x, q.y, [ROOF, 1, 0, 1], [bi, 0, NONE, 1], [0, 0, 0, 0], roof);
       }
     }
+  }
+
+  /** A wall whose parts look different, cut up along its length and its height. */
+  private zoned(bi: number, w: Wall, zones: Zone[], cuts: { from: number; to: number; flag: number }[], k: { lo: number; hi: number; eave: number; ground: number; floor: number; first: number; flags: number; bw: number; ww: number; p: Pattern; below: number }, colour: THREE.Color, out: Buffers, d: Buffers) {
+    const g = this.buildings[bi].gnd, nx = w.dy, ny = -w.dx, order = (l: number[], lo: number, hi: number) => [...new Set([lo, ...l.filter((v) => v > lo + .02 && v < hi - .02), hi])].sort((a, b) => a - b);
+    // where the wall enters and leaves each zone
+    const marks = zones.flatMap((z) => z.ring.flatMap(([ax, ay], i) => {
+      const [bx, by] = z.ring[(i + 1) % z.ring.length], ex = bx - ax, ey = by - ay, cross = w.dx * ey - w.dy * ex;
+      if (Math.abs(cross) < 1e-6) return [];
+      const u = ((ax - w.ax) * ey - (ay - w.ay) * ex) / cross, t = ((ax - w.ax) * w.dy - (ay - w.ay) * w.dx) / cross;
+      return t >= 0 && t <= 1 ? [u] : [];
+    }));
+    const spans = order(marks, 0, w.len);
+    for (let i = 1; i < spans.length; i++) {
+      const u0 = spans[i - 1], u1 = spans[i], um = (u0 + u1) / 2, here = zones.filter((z) => within([z.ring], w.ax + w.dx * um, w.ay + w.dy * um)), at = (h: number) => here.find((z) => h > z.z[0] && h < z.z[1]);
+      const levels = order([k.ground, ...here.flatMap((z) => z.z)], k.lo, k.hi);
+      for (let j = 1; j < levels.length; j++) {
+        const z0 = levels[j - 1], z1 = levels[j], z = at((z0 + z1) / 2), c = z ? this.tmp.set(z.colour).clone() : colour, onStreet = z1 <= k.ground + .01;
+        const p = z && !onStreet ? PATTERN[z.kind] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED, run = whole ? w.run : u1 - u0, bays = Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = z && !onStreet ? (whole ? w.u : -u0) : w.u;
+        const ww = z && !onStreet ? Math.min(bw * p.wide, p.max) : k.ww, top = z ? Math.min(k.eave, zones.reduce((h, o) => (o.wall === z.wall && here.includes(o) && o.z[0] <= h && o.z[1] > h ? o.z[1] : h), z.z[1])) : k.eave;
+        const draw = (a: number, b: number, flag: number) => {
+          if (b - a < .01) return;
+          const A = [MAT[z?.wall ?? this.buildings[bi].facade.wall], k.floor, k.first, top], B = [bi, k.flags | flag | (z?.pale ? PALE : 0) | (p.style === PUNCHED && run < 1.7 ? BLANK : 0), p.style, bw], W = [ww, p.sill * k.floor, p.tall * k.floor, k.below];
+          const v = (u: number, h: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, g + h, nx, ny, 0, from + u, h, A, B, W, c);
+          v(a, z0); v(b, z0); v(b, z1); v(a, z0); v(b, z1); v(a, z1);
+        };
+        if (onStreet) { let a = u0; for (const q of cuts) { const s = Math.max(u0, q.from), e = Math.min(u1, q.to); if (e <= s) continue; draw(a, s, 0); draw(s, e, q.flag); a = e; } draw(a, u1, 0); } else draw(u0, u1, 0);
+        // cornice where this part of the wall ends
+        if (z?.cornice && Math.abs(z1 - top) < .05) {
+          const dark = this.tmp.set('#7a5f4d').clone(), n = Math.max(1, Math.round((u1 - u0) / .9));
+          d.box(w, g, um, z1 - .12, .5, u1 - u0 + .3, .24, 1, dark, bi);
+          for (let q = 0; q < n; q++) d.box(w, g, u0 + (q + .5) * (u1 - u0) / n, z1 - .42, .34, .16, .36, .68, dark, bi);
+        }
+      }
+      const east = Math.sign(w.dx) || 1;
+      for (const z of here) if (u1 - u0 > 4) {
+        for (const h of z.boxes ?? []) if (h > k.lo && h <= k.hi) d.box(w, g, um + east * .7, h, .7, u1 - u0 - .4, 1.5, 1.4, this.tmp.set('#cdd0cf').clone(), bi);
+        for (const h of z.balconies ?? []) if (h > k.lo && h <= k.hi) this.balcony(w, g, east > 0 ? u0 : u1, east, h, Math.min(8, u1 - u0), d, bi);
+      }
+    }
+  }
+  /** A three-cornered balcony: deepest at one end of the wall, running out to nothing. */
+  private balcony(w: Wall, g: number, u: number, dir: number, h: number, long: number, d: Buffers, bi: number) {
+    const slab = this.tmp.set('#a59a8e').clone(), rail = this.tmp.set('#c3ccd0').clone(), deep = 2.3, a = [TRIM, 1, 0, 1], b = [bi, 0, NONE, 1], s = [0, 0, 0, 0];
+    const P = (along: number, off: number, z: number) => [w.ax + w.dx * (u + dir * along) + w.dy * off, w.ay + w.dy * (u + dir * along) - w.dx * off, g + z];
+    const tri = (q: number[][], up: number) => { for (const i of up * dir > 0 ? [0, 1, 2] : [0, 2, 1]) d.vert(q[i][0], q[i][1], q[i][2], 0, 0, up, q[i][0], q[i][1], a, b, s, slab); };
+    for (const [z, up] of [[h + .28, 1], [h, -1]]) tri([P(0, 0, z), P(long, 0, z), P(0, deep, z)].reverse(), up);
+    d.bar(w, g, [u, h + .14, deep], [u + dir * long, h + .14, 0], .28, slab, bi);
+    d.bar(w, g, [u, h + .14, 0], [u, h + .14, deep], .28, slab, bi);
+    for (const z of [.7, 1.05, 1.4]) { d.bar(w, g, [u, h + z, deep], [u + dir * long, h + z, 0], .05, rail, bi); d.bar(w, g, [u, h + z, 0], [u, h + z, deep], .05, rail, bi); }
+    for (let q = 0; q < 6; q++) d.bar(w, g, [u + dir * long * q / 6, h + .28, deep * (1 - q / 6)], [u + dir * long * q / 6, h + 1.4, deep * (1 - q / 6)], .05, rail, bi);
   }
 
   private outlines(bi: number) { return this.footprints.rings[bi]; }
@@ -452,7 +508,7 @@ if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(c
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v4-' + photoKey : 'jc-facade-v3';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v5-' + photoKey : 'jc-facade-v4';
   return mat;
 }
 
@@ -618,7 +674,7 @@ Surface surface() {
 
   float fh = vA.y, g0 = vA.z, eave = vA.w, flags = floor(vB.y + .5), style = floor(vB.z + .5), bw = max(vB.w, .3);
   float ww = vW.x, sill = vW.y, wh = vW.z;
-  bool shop = has(flags, 1.0), door = has(flags, 2.0), blank = has(flags, 4.0), cornice = has(flags, 8.0), basement = has(flags, 16.0), street = has(flags, 32.0), arch = has(flags, 64.0), lobby = has(flags, 128.0);
+  bool shop = has(flags, 1.0), door = has(flags, 2.0), blank = has(flags, 4.0), cornice = has(flags, 8.0), basement = has(flags, 16.0), street = has(flags, 32.0), arch = has(flags, 64.0), lobby = has(flags, 128.0), pale = has(flags, 256.0);
   float rough = .88;
 #ifdef FINE_LOOK
   bool plinth = basement && uv.y < g0;
@@ -641,6 +697,9 @@ Surface surface() {
   if (cornice && uv.y > eave - .86) wall = mix(wall, trim * 1.1, .55);
   if (!cornice && uv.y > eave - .28) wall *= .82; // coping
   vec3 col = wall;
+
+  // cream panels join the windows of every other pair of floors
+  if (pale && !blank && uv.y > g0) { float n = floor((uv.y - g0) / fh), y = uv.y - g0 - n * fh, x = uv.x - floor(uv.x / bw) * bw, a = (bw - ww) * .5; if (g0 + (n + 1.0) * fh < eave + .1) col = mix(col, vec3(.50, .43, .30), step(.5, mod(n, 2.0)) * span(x, a, a + ww, fw.x) * (1.0 - span(y, sill, sill + wh + .02, fw.y)) * step(y, sill + .02) * vis(fw.y, 1.2)); }
 
   // ---- openings
   float bay = floor(uv.x / bw), lx = uv.x - bay * bw, floorNo, ly, tall;
@@ -743,7 +802,7 @@ Surface surface() {
     float lit = step(obH21(vec2(cell, 11.0)), (shopGlass ? .85 : .4) * uNight);
     vec3 glow = seen * lit * vec3(1.0, .78, .5) * (shopGlass ? 1.1 : .8);
     if (paneled) { glass = trim * (.7 + .5 * step(.12, fract(p.y / .5))); glow = vec3(0.0); }
-    vec3 frameCol = wallOfGlass ? vec3(.24, .27, .29) : style < .5 && !shopGlass ? mix(vec3(.72, .70, .64), vec3(.05, .055, .06), step(.55, seed)) : vec3(.07, .075, .08);
+    vec3 frameCol = wallOfGlass ? vec3(.24, .27, .29) : pale && !shopGlass ? vec3(.52, .47, .36) : style < .5 && !shopGlass ? mix(vec3(.72, .70, .64), vec3(.05, .055, .06), step(.55, seed)) : vec3(.07, .075, .08);
     // some residential bays are solid panels
     if (style > 3.5 && style < 4.5 && !ground && obH21(vec2(bay, seed * 40.0)) < .22) { glass = mix(vCol, vec3(.5), .6) * .9; glow = vec3(0.0); }
     col = mix(col, mix(mix(glass, frameCol, bars), jambCol, jamb), cover);

@@ -7,6 +7,7 @@ import { ENV } from './env';
 
 const iron=0x293939, steel=0x879799, wood=0xad6538, dark=0x20222a, blue=0x174780;
 const coats=[0xd75838,0x245f70,0xf1a52d,0x922f4d,0x384769,0x50876b,0xe8d8b7,0x825791];
+const LIT=[0xff3120,0xffb01c,0x2fe08a], UNLIT=[0x3a120e,0x372814,0x103228];
 const pair=[-1,1], half=Math.PI/2;
 const V=T.Vector3;
 
@@ -42,6 +43,10 @@ export class StreetObjects {
     this.group.add(b);
     return b;
   });
+  /** 0 red, 1 amber, 2 green; set by main.ts once cars are about */
+  signal:((id:string)=>number)|null=null;
+  private lamps:{id:string;at:number;i:number}[]=[];
+  private shows=new Map<string,number>();
   private last=new V(Infinity,0,0);
   private models=new BlenderModels(this.group,()=>this.last.setScalar(Infinity));
   constructor(private objects:StreetObject[],private heights:ObjectHeights) {}
@@ -52,8 +57,9 @@ export class StreetObjects {
     this.group.visible=enabled&&alt<110;
     if(!this.group.visible) return;
     this.glow.emissiveIntensity=ENV.uNight.value*2;
-    if(this.last.distanceToSquared(pos)<16) return;
+    if(this.last.distanceToSquared(pos)<16) { this.change(); return; }
     this.last.copy(pos);
+    this.lamps=[];
     this.models.reset();
     for(const b of this.batches) b.count=0;
     for(const o of this.objects) {
@@ -67,6 +73,17 @@ export class StreetObjects {
       b.instanceMatrix.needsUpdate=true;
       if(b.instanceColor) b.instanceColor.needsUpdate=true;
     }
+  }
+
+  private lamp(id:string,i:number) { return this.shows.get(id)===i?LIT[i]:UNLIT[i]; }
+  /** Relight the signals that have changed. */
+  private change() {
+    if(!this.signal) return;
+    const b=this.batches[1],c=new T.Color(),seen=new Set<string>();
+    for(const {id} of this.lamps) if(this.shows.get(id)!==this.signal(id)) { this.shows.set(id,this.signal(id)); seen.add(id); }
+    if(!seen.size) return;
+    for(const l of this.lamps) if(seen.has(l.id)) b.setColorAt(l.at,c.setHex(this.lamp(l.id,l.i)));
+    b.instanceColor!.needsUpdate=true;
   }
 
   private model(o:StreetObject) {
@@ -209,7 +226,8 @@ export class StreetObjects {
         break;
       case 'signal': {
         const r=o.reach!;
-        // Illustrative traffic furniture. One red aspect, no traffic timing data.
+        // Illustrative traffic furniture. The lights change for the cars (driving.ts), not to any real timing.
+        this.shows.set(o.id,this.signal?.(o.id)??0);
         const enamel=0x23312d;
         tube(enamel,-r,2.975,0,.205,6.35,.205);
         tube(enamel,-r,.49,0,.34,1.03,.34);
@@ -221,7 +239,8 @@ export class StreetObjects {
         for(const s of pair) for(let i=0;i<3;i++){
           const y=5.86-i*.35;
           tube(0x111414,0,y,s*.191,.317,.058,.317,half);
-          tube([0xff3120,0x372814,0x103228][i],0,y,s*.23,.255,.035,.255,half);
+          this.lamps.push({id:o.id,at:this.batches[1].count,i});
+          tube(this.lamp(o.id,i),0,y,s*.23,.255,.035,.255,half);
           box(enamel,0,y+.154,s*.274,.324,.036,.212);
         }
         break;

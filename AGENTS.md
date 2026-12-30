@@ -57,6 +57,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/roadFit.ts`: narrows drawn streets to the gap between mapped sidewalks (estimated; see `BASELINE.md`).
 - `src/paving.ts`: concrete from the sidewalks to the houses. `src/parking.ts`: where parked cars may stand, and the cars. `src/species.ts`: the trees near you, one of six habits by genus. `?block=off` leaves all three out. Cars and trees are detailed only near the camera, by quality level (`RANGE` in `src/parking.ts` and `src/trees.ts`): keep it so, or phones slow down.
 - `src/photos.ts`: the photo textures on every wall at street level (`?photo=off` shows them drawn; `scripts/python/photo_textures.py` makes the files). They are used under the `FINE_LOOK` flag in `src/facades.ts`. That shader leaves out what a distant wall cannot show, and stoop railings are built only near you: keep it so, or phones slow down.
+- `src/driving.ts`: the moving cars and the traffic lights (illustrative). `plan` turns `src/roadnet.ts` into lanes and turns, `move` drives one car. Cars, trams (`ahead` in `src/transit.ts`) and people (`safe` and `car` in `src/pedestrians.ts`) each give way to the others: keep all three when changing one.
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.
 - `src/hud.css`: HUD colour tokens, Atlas tool rail and phone layout; loads after the other stylesheets.
 - `src/nearby.ts`: the menu icon over a restaurant you are near. `src/minimap.ts`: the corner map.

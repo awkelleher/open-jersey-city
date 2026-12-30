@@ -191,6 +191,13 @@ They cover the whole area and change how things are drawn, not the data. `?block
   - OpenStreetMap has parking tags for only a few streets. Where a side is tagged as no parking it has no cars. Where it is tagged as parking it has them.
   - Untagged residential to secondary streets get cars where they fit: 2.1 m for each row beside 3 m for each lane of traffic, measured between the mapped sidewalks. If only one row fits it goes on the right, or on the left of a one-way street. Whether you may really park there is not known.
   - One car about every 5.8 m with some gaps, facing the way traffic goes. They keep clear of side streets (8.5 m), driveways (3.3 m), crossings (3.8 m), bus stops (15 m), mapped hydrants (5.4 m), light rail tracks, bike lanes, open garage fronts and the stops of the history walk (6 m).
+- **Moving cars and traffic lights** (`src/driving.ts`). *Illustrative*: there is no traffic count or signal timing in the data, so how many cars there are, where they go and when the lights change is made up. What they follow is mapped:
+  - They keep to streets and one-way directions from OpenStreetMap, on those that form a loop. Speeds are 4 to 10 m/s by class of street.
+  - On Essex Street they drive on the rails that run the same way, because OpenStreetMap and a resident say the street is shared.
+  - Signals stand where OpenStreetMap maps them. Each has 13 s of green and 3 s of amber each way, a made-up timing. A signal no car ever meets stays red.
+  - They stop for trams, people on crossings, each other and you. People look before they step out. They are solid, and are switched off with the parked cars under Layers.
+  - Up to 14, 26 or 36 are about at low, medium and high quality, fewer at night.
+  - The baked street lines are simplified and can lose the point where two streets cross. `src/roadnet.ts` puts it back where two street lines cross, or one ends within 0.5 m of another.
 - **Trees.** Species, place, trunk width and condition are the city's. Genus picks one of six growth habits (`src/species.ts`): plane, round (maple, linden), pin oak, upright (pear, hornbeam), vase (zelkova) and small (plum, redbud, lilac). The 187 trees from OpenStreetMap have no species and are drawn round. The habit scales the usual height and spread. Limbs, leaves and crown size are *illustrative*.
 
 ## Zillow links
@@ -218,5 +225,5 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
 - The photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains and reflections.
-- Parked cars, the paving between sidewalk and houses, and tree limbs and leaves.
+- Parked and moving cars, traffic light timing, the paving between sidewalk and houses, and tree limbs and leaves.
 - Weather and sunlight colours. The sun's position is calculated.

@@ -19,6 +19,8 @@ const GROWN: Look[] = ['student', 'medical_female', 'young_professional', 'older
 /** Metres of footway for each party, in the neighbourhood and elsewhere. */
 const SPACING = { home: 27, away: 55 };
 const LEAD = 1.25;
+/** How far onto a crossing someone may still change their mind. */
+const CURB = 0.3;
 /** People this close take care of each other and move every frame; those further off move every fourth. */
 const CLOSE = 85;
 /** Share of people out by the hour. */
@@ -51,6 +53,11 @@ export class Pedestrians {
   /** people drawn with a face and a real walk at once */
   cap = 20;
   range = 200;
+  /** Is a moving car within r metres of (x, y)? Set by main.ts. */
+  car: ((x: number, y: number, r: number) => boolean) | null = null;
+  private about: Party[] = [];
+  /** Is it safe to step out between two points? Set by main.ts. */
+  safe: ((ax: number, ay: number, bx: number, by: number) => boolean) | null = null;
   parties: Party[] = [];
   robots: Party[] = [];
   /** Are the robots at work at this hour? */
@@ -218,6 +225,10 @@ export class Pedestrians {
       // hang back behind people, or let them by
       for (const o of this.near) if (o !== s) { const ax = o.x - s.x, ay = o.y - s.y, d = Math.hypot(ax, ay); if (d < 1.7 && (ax * s.hx + ay * s.hy) / (d || 1) > 0.75) go = Math.min(go, 0.45); }
     }
+    // look first, and wait at the curb; once out in the street keep going
+    if (this.safe && this.way(s).kind === 'crossing' && this.over(s) < CURB && !this.safe(...this.points[s.a], ...this.points[s.b])) go = 0;
+    // nor walk into the side of a car
+    if (this.car && this.way(s).kind === 'crossing' && [0.5, 1, 1.5].some((d) => this.car!(...this.slot(s, d, 0), s.people.length > 1 || s.dog ? 0.75 : 0.35))) go = 0;
     s.stop -= dt;
     if (s.stop < 0 && this.way(s).kind !== 'crossing') { if (s.stop > -(s.dog ? 5 : 2.5)) go = s.dog || s.company.length ? 0 : go; else s.stop = 40 + Math.random() * 80; }
     s.v += Math.max(-3 * dt, Math.min(1.6 * dt, go - s.v));
@@ -326,6 +337,7 @@ export class Pedestrians {
     this.working = h >= this.shift[0] && h < this.shift[1];
     const wide = this.range + 25, about = [...this.parties, ...this.robots].filter((s) => (s.bot ? this.working : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
     this.near = about.filter(close);
+    this.about = about;
     this.frame++;
     about.forEach((s, i) => {
       s.owed += dt;
@@ -341,6 +353,16 @@ export class Pedestrians {
     for (const p of this.everyoneRigged(people)) p.fig!.root.visible = false;
     for (const s of shown) if (s.bot) this.robot(s, s.bot, dt, player); else this.company(s);
     for (const m of this.meshes()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  /** Metres past the start of the stretch being walked. */
+  private over(s: Party) { const [px, py] = this.points[s.a], [qx, qy] = this.points[s.b]; return ((s.x - px) * (qx - px) + (s.y - py) * (qy - py)) / (Math.hypot(qx - px, qy - py) || 1); }
+  /** People and robots on a crossing, whom cars let pass, and where they will be in a moment (`soon`). */
+  crossers(): { x: number; y: number; soon?: boolean }[] {
+    if (!this.group.visible) return [];
+    return this.about.filter((s) => this.way(s).kind === 'crossing' && (s.v > .1 || this.over(s) > CURB - .2)).flatMap((s) => {
+      const left = this.way(s).len - this.over(s), next = [1.3, 2.6, 3.9].filter((d) => s.v > 0.1 && d < left).map((d) => { const [x, y] = this.slot(s, d, 0); return { x, y, soon: true }; });
+      return [s, ...s.people.slice(1), ...(s.dog ? [s.dog] : []), ...next];
+    });
   }
   /** Rigs whose owner has left the view since the last choice. */
   private *everyoneRigged(shown: Person[]) { const s = new Set(shown); for (const p of this.everyone()) if (p.fig && !s.has(p)) yield p; }

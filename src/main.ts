@@ -22,6 +22,7 @@ import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, b
 import { TreeLayer } from './trees';
 import { buildPaving } from './paving';
 import { ParkedCars, parkingPlan } from './parking';
+import { Driving } from './driving';
 import { Pace } from './pace';
 import { Backdrop, LAND } from './backdrop';
 import { Lookout } from './lookout';
@@ -111,7 +112,7 @@ async function main() {
 
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
-  let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined;
+  let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
   let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
@@ -199,7 +200,7 @@ async function main() {
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
       ...(world.life ? [{ key: 'people' as const, name: 'People, dogs & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
-      ...(STREET_DETAIL ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
+      ...(STREET_DETAIL ? [{ key: 'cars' as const, name: 'Cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Skyline and Statue of Liberty', sw: '#8fa6b2', count: undefined }] : []),
     ];
@@ -210,6 +211,7 @@ async function main() {
     if (infill) infill.mesh.visible = layerState.streets;
     if (paving) paving.mesh.visible = layerState.streets;
     if (parked) { parked.group.visible = layerState.cars && layerState.streets; parked.refresh(); }
+    if (driving) driving.group.visible = layerState.cars && layerState.streets && mode !== 'xray';
     (massing ?? buildings.group).visible = layerState.buildings;
     (roadSketch ?? streets.streets).visible = layerState.streets;
     if (parcelLines) parcelLines.visible = layerState.parcels;
@@ -388,6 +390,7 @@ async function main() {
     if (people) { people.cap = PEOPLE_CAP[q]; people.range = PEOPLE_RANGE[q]; }
     if (trees) { trees.quality = q; trees.refresh(); }
     if (parked) { parked.quality = q; parked.refresh(); }
+    if (driving) driving.quality = q;
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
@@ -1148,6 +1151,11 @@ async function main() {
     for (const g of garages) g.update(minutes);
     { const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
       people?.update(dt, camera, px, py, minutes, layerState.people && layerState.streets && mode !== 'xray', (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null); }
+    if (driving) {
+      const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
+      driving.player = (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null;
+      driving.update(dt, camera, px, py, minutes);
+    }
     clock?.update(minutes);
     backdrop?.update(isStreet(mode), dist, layerState.skyline);
     if (traffic) {
@@ -1286,6 +1294,7 @@ async function main() {
     get clock() { return clock; },
     get people() { return people; },
     get parked() { return parked; },
+    get driving() { return driving; },
     photos: PHOTO,
     get paving() { return paving; },
     garages,
@@ -1444,7 +1453,7 @@ async function main() {
     // Bare asphalt or lane paint, off the crossings.
     ride.openRoad = (x, y) => surface(x, y) - streets.roadTop(x, y) < .05 &&
       !roadNet.nearest(x, y, 12, s => world.roads[s.ri].kind === 'crossing', (s, _, d) => d < s.halfW + .3);
-    ride.obstacleAt = (x, y, r) => !!traffic?.enabled && traffic.near(x, y, r);
+    ride.obstacleAt = (x, y, r) => !!traffic?.enabled && traffic.near(x, y, r) || !!driving?.blocked(x, y, r * .4);
     ride.onKindChange = (k) => { if (mode !== k && isRide(mode)) { mode = k; syncModeUi(); } };
 
     applyLayers();
@@ -1488,6 +1497,18 @@ async function main() {
       void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });
     }
     if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); }
+    if (parked && people && !driving) {
+      const d = driving = new Driving(roadNet, streetSurface);
+      d.quality = atmosphere.quality;
+      d.trams = () => trams!.sweeps();
+      d.walkers = () => people!.crossers();
+      trams!.ahead = d.ahead; trams!.skipped = () => d.clearTrack(); people.safe = d.safe; people.car = (x, y, r) => d.blocked(x, y, r); objects.signal = d.signal;
+      footprints.clutter.push((x, y) => d.blocked(x, y));
+      scene.add(d.group);
+      // they find their lanes once everything else is there
+      const plan = () => void d.plan(world, (x, y) => parked!.find(x, y) >= 0, (x, y) => { const i = parked!.find(x, y); if (i >= 0) parked!.tow(i); }, () => nextFrame());
+      const wait = setInterval(() => { if (loaded) { clearInterval(wait); plan(); } }, 200);
+    }
     boats ??= new Boats(world);
     ferries ??= new Ferries(world);
     if (world.places.clock) clock ??= new ColgateClock(world.places.clock);

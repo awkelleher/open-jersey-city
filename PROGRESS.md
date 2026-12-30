@@ -183,5 +183,6 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] The rails run flush through cobblestones from the bend west of Essex Street to just past Exchange Place, and Essex Street's roadway shares them.
 - [x] Rails bend smoothly, carry on through the crosswalks, and are no longer hidden by the street. A made-up sidewalk between the two tracks is gone.
-- [ ] No cars drive in the model, so none drive on the tracks.
+- [x] A few cars drive about, some of them on the Essex Street tracks. They stop for lights, trams, people and you; the lights now change. Both are illustrative.
+- [x] Nine crossings where the simplified street lines had lost their shared point are joined again.
 - [ ] What the track is paved with at the Marin Boulevard and Harborside stations is not known.

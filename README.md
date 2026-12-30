@@ -70,7 +70,7 @@ At street level every brick, brownstone and stucco wall uses a photo texture, wi
 
 ## Sidewalks, parked cars and trees
 
-Concrete runs from the curb to the houses, cars are parked along the curbs and nearby trees are shaped by species. The cars are made up: a rule places them where they would fit, and you can switch them off under Layers. Add `?block=off` to the address to see the streets without any of this. What is real and what is made up is in [BASELINE.md](BASELINE.md).
+Concrete runs from the curb to the houses, cars are parked along the curbs and nearby trees are shaped by species. The cars are made up: a rule places them where they would fit, and you can switch them off under Layers. A few more drive about: they follow the one-way streets, stop at the lights and for people and trams, and share the tracks on Essex Street. Add `?block=off` to the address to see the streets without any of this. What is real and what is made up is in [BASELINE.md](BASELINE.md).
 
 ## Sources
 
@@ -116,7 +116,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The trams run to no timetable.** The inside of the car, shelters, wires, poles and signs are illustrative.
 - **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Liberty State Park and Brooklyn are bare land beyond the modelled area.
 - **Newport and Hoboken are scenery too, with many buildings missing.** Only those with a height or floor count in OpenStreetMap are drawn, so Hoboken Terminal is not. You can ride a ferry to Hoboken or Manhattan, but not get off there.
-- **The parked cars, the paving beside the sidewalks and the shape of each tree are made up.** The trees' species, places and trunk widths are from the city. The strip between the mapped sidewalk and the houses is drawn as plain concrete, whatever is really there. Few streets have parking rules on OpenStreetMap, so cars may stand where parking is not allowed.
+- **The parked and moving cars, the timing of the traffic lights, the paving beside the sidewalks and the shape of each tree are made up.** The trees' species, places and trunk widths are from the city. The strip between the mapped sidewalk and the houses is drawn as plain concrete, whatever is really there. Few streets have parking rules on OpenStreetMap, so cars may stand where parking is not allowed.
 - **The people are made up.** There is no count of pedestrians. That nine in ten have a dog, a stroller or a child comes from a resident; the share outside Paulus Hook (35%) is invented, and so is everyone's look. Paulus Hook is taken as everything south of Montgomery Street and east of Marin Boulevard.
 - **The delivery robots are drawn from one photograph.** That Avride's robots roam these sidewalks comes from a resident. Their number (16), hours (8 am to 11 pm), size and routes are invented, and they do not show where any real robot is.
 - **The Lobster Garage is drawn from a description.** The garage door, the bar and the picnic tables are real. Sizes, layout, fittings and opening hours are invented.

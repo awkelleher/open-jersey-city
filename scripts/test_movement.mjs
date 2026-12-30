@@ -782,6 +782,80 @@ async function streetDetail() {
   await page.close();
 }
 
+/** Eight minutes of traffic, stepped as fast as the machine allows: nobody touches anybody, nobody stays stuck. */
+async function traffic() {
+  const page = await open({ viewport: { width: 900, height: 600 } }, '#quality=high');
+  await page.waitForFunction(() => ob.driving?.links.length, null, { timeout: 20_000 });
+  const r = await page.evaluate(async () => {
+    const D = ob.driving, W = ob.people, T = ob.trams, roads = ob.world.roads, hits = [], wrong = [];
+    ob.setTime(1020);
+    ob.walkAt(-20, -60, 98);
+    await new Promise((done) => setTimeout(done, 500));
+    const live = D.update;
+    D.update = () => {};
+    D.player = null;
+    // each street keeps to its one-way direction
+    for (const l of D.links) if (roads[l.ri].oneway) {
+      const c = roads[l.ri].c, [a, b] = [l.c[0], l.c[1]];
+      let best = Infinity, dot = 1;
+      for (let i = 0; i + 3 < c.length; i += 2) { const dx = c[i + 2] - c[i], dy = c[i + 3] - c[i + 1], m = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(1, ((a[0] - c[i]) * dx + (a[1] - c[i + 1]) * dy) / m / m)), d = Math.hypot(c[i] + dx * t - a[0], c[i + 1] + dy * t - a[1]); if (d < best) { best = d; dot = dx * (b[0] - a[0]) + dy * (b[1] - a[1]); } }
+      if (dot < 0) wrong.push(roads[l.ri].name);
+    }
+    const corners = (c) => [[2.2, .9], [2.2, -.9], [-2.2, .9], [-2.2, -.9]].map(([a, b]) => [c.x + c.hx * a - c.hy * b, c.y + c.hy * a + c.hx * b]);
+    let samples = 0, rail = 0, moved = 0, stuck = 0, slowest = 0;
+    const tram = T.runs.map((q) => q.s);
+    let trams = 0;
+    for (let t = 0; t < 4800; t++) {
+      T.step(.1);
+      T.runs.forEach((q, i) => { trams += Math.abs(q.s - tram[i]) < 5 ? Math.abs(q.s - tram[i]) : 0; tram[i] = q.s; });
+      for (const s of W.about) { W.walk(s, .1, null); W.place(s, .1); }
+      const began = performance.now();
+      D.keep(0, -60, 1020, () => false);
+      D.step(.1);
+      slowest = Math.max(slowest, performance.now() - began);
+      if (t % 600 === 0) await new Promise((done) => setTimeout(done));
+      if (t % 5) continue;
+      const sweeps = T.sweeps(), folk = W.crossers().filter((q) => !q.soon);
+      for (const c of D.cars) {
+        samples++; moved += c.v * .5; stuck = Math.max(stuck, c.stuck);
+        if (c.pieces.some((q) => q.line.tracks && q.s0 < c.s && q.s0 + q.line.len > c.s)) rail++;
+        const spots = corners(c), at = `${Math.round(c.x)}, ${Math.round(c.y)}`;
+        if (D.cars.some((o) => o !== c && spots.some(([x, y]) => D.inside(o, x, y)))) hits.push(`car at ${at}`);
+        if (spots.some(([x, y]) => ob.parked.find(x, y) >= 0)) hits.push(`parked car at ${at}`);
+        if (spots.some(([x, y]) => ob.footprints.at(x, y) >= 0)) hits.push(`wall at ${at}`);
+        if (sweeps.some((w) => { for (let d = -w.long; d <= 0; d += 2) if (D.inside(c, ...w.at(d), 1.1, 0)) return true; return false; })) hits.push(`tram at ${at}`);
+        if (folk.some((q) => D.inside(c, q.x, q.y, .1, .1))) hits.push(`person at ${at}`);
+      }
+    }
+    // stand in the road in front of one: it stops short of you, and you cannot walk through it
+    const c = D.cars.find((c) => c.v > 5 && c.why === '' && !c.held.length && c.pieces[0].s0 + c.pieces[0].line.len > c.s + 35), you = c && D.at(c, c.s + 24);
+    let gap = NaN, v = NaN;
+    if (c) { D.player = { x: you[0], y: you[1] }; for (let i = 0; i < 150; i++) D.step(.1); gap = Math.hypot(c.x - you[0], c.y - you[1]) - 2.3; v = c.v; }
+    const solid = c && ob.footprints.wall(c.x, c.y, true);
+    D.player = null;
+    // skipping to the next stop works with a car standing on the track, and leaves none under a tram
+    const run = T.runs[0], [bx, by] = T.point(run.c, run.at, run.s + 20), block = D.cars[0];
+    Object.assign(block, { x: bx, y: by });
+    const from = run.s, skipped = T.skip(() => Math.abs(run.s - from) > 60 && run.wait > 0) && !T.sweeps().some((w) => { for (let d = -w.long; d <= 0; d += 2) if (D.cars.some((o) => D.inside(o, ...w.at(d), 1.1, 0))) return true; return false; });
+    ob.setLayer('cars', false);
+    const hidden = !D.group.visible && !(c && ob.footprints.wall(c.x, c.y, true));
+    ob.setLayer('cars', true);
+    D.update = live;
+    return { cars: D.cars.length, hits: [...new Set(hits)], wrong, samples, speed: moved / samples / .5, onRails: rail / samples * D.cars.length, stuck, slowest, trams, gap, v, solid, hidden, skipped };
+  });
+  assert.deepEqual(r.wrong, [], 'cars follow the one-way streets');
+  assert(r.cars > 20, `cars are about: ${r.cars}`);
+  assert(r.hits.length < 3, `cars touch nothing: ${r.hits.slice(0, 6).join('; ')}`);
+  assert(r.speed > 3 && r.stuck < 60, `traffic flows: ${r.speed.toFixed(1)} m/s, longest stop ${r.stuck.toFixed(0)} s`);
+  assert(r.onRails > .5, `some share the tracks on Essex Street: ${r.onRails.toFixed(1)} on average`);
+  assert(r.trams > 1500, `trams still get through: ${r.trams.toFixed(0)} m`);
+  assert(r.v === 0 && r.gap > .8 && r.gap < 8 && r.solid, `a car stops for you: ${r.gap} m away at ${r.v} m/s`);
+  assert(r.skipped, 'a ride can skip ahead past a car on the track');
+  assert(r.hidden, 'cars can be switched off');
+  console.log(`traffic passed: ${r.cars} cars at ${r.speed.toFixed(1)} m/s on average, ${r.onRails.toFixed(1)} on the Essex Street tracks, ${r.hits.length} touches in ${r.samples} looks, ${r.slowest.toFixed(1)} ms at most`);
+  await page.close();
+}
+
 /** The Statue of Liberty: named where she can be seen, a closer look, and the way back. */
 async function statue() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
@@ -808,7 +882,7 @@ async function statue() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

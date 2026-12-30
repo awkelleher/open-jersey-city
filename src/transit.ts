@@ -247,6 +247,10 @@ export class Trams implements Carrier {
   reach = 34;
   seats: Seat[] = [{ name: 'front window', at: [4.7, 0, 1.98], face: 0, pitch: -.03 }, { name: 'side window', at: [.2, -.35, 1.98], face: -80, pitch: -.04 }];
   halts: Halt[] = [];
+  /** How far the line ahead is clear of cars, set by main.ts. */
+  ahead: ((at: (d: number) => [number, number], reach: number) => number) | null = null;
+  /** Called after a jump in time, to clear the track of cars; set by main.ts. */
+  skipped: (() => void) | null = null;
   group = new THREE.Group();
   private inside: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private rider: number | null = null;
@@ -293,7 +297,8 @@ export class Trams implements Carrier {
     this.step(dt);
     this.pose();
   }
-  private step(dt: number) {
+  /** `skipping`: time jumps for the trams alone, so the cars, which stand still meanwhile, do not count. */
+  private step(dt: number, skipping = false) {
     this.runs.forEach((r, i) => {
       if (r.wait > 0) {
         r.v = 0;
@@ -302,9 +307,10 @@ export class Trams implements Carrier {
         return;
       }
       const next = r.stops.find((q) => q.s > r.s + .4)?.s, gap = next === undefined ? Infinity : next - r.s;
-      const want = Math.min(8.5, Math.sqrt(2 * .9 * Math.max(0, gap - .2)));
+      const clear = skipping ? Infinity : this.ahead?.((d) => this.point(r.c, r.at, r.s + d), 34) ?? Infinity;
+      const want = Math.min(8.5, Math.sqrt(2 * .9 * Math.max(0, gap - .2)), Math.sqrt(2 * 1.2 * Math.max(0, clear - 3)));
       r.v = Math.min(want, r.v + .9 * dt);
-      r.s += Math.max(r.v, .15) * dt;
+      r.s += Math.max(r.v, clear < 4 ? 0 : .15) * dt;
       if (gap < .5) { r.s = next! + .01; r.wait = 18; }
       if (r.s > r.len) { r.s = LENGTH; r.v = 7; }
     });
@@ -340,10 +346,13 @@ export class Trams implements Carrier {
   skip(until: () => boolean) {
     // the tram you are leaving, if any, runs on
     let n = 0;
-    while (!until() && n++ < 12000) this.step(.1);
+    while (!until() && n++ < 12000) this.step(.1, true);
+    if (n) this.skipped?.();
     this.pose();
     return until();
   }
+  /** Where each tram stands, and how much of the line ahead it is about to use. */
+  sweeps() { return this.group.visible ? this.runs.map((r) => ({ at: (d: number) => this.point(r.c, r.at, r.s + d), long: LENGTH, ahead: r.wait > 5 ? 1.5 : r.wait > 0 ? 14 : 6 + r.v * 4.5 })) : []; }
   positions() { return this.runs.map((r) => ({ s: +r.s.toFixed(1), waiting: r.wait > 0, at: this.point(r.c, r.at, r.s) })); }
 }
 

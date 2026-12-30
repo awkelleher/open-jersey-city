@@ -612,7 +612,7 @@ async function streetLife() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
   await page.waitForFunction(() => ob.people?.wardrobe.looks.length === 9);
   const r = await page.evaluate(async () => {
-    const P = ob.people, cam = ob._three.camera, G = ob.garages[0], out = {}, frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
+    const P = ob.people, cam = ob._three.camera, G = ob.garages[0], out = { openAtFirst: G.open }, frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
     ob.setTime(14 * 60); ob.walkAt(-76, -121, 3); await frames(40);
     const share = () => { const s = P.stats(true); return [s.parties, s.withCompany / s.parties]; };
     out.day = share();
@@ -640,6 +640,7 @@ async function streetLife() {
   assert(r.inside.out < -3 && r.inside.out > -5.3 && Math.abs(r.inside.height) < 0.1, `you can walk in as far as the bar: ${JSON.stringify(r.inside)}`);
   assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0 && !r.through.length, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall, r.through])}`);
   assert(/garage door/.test(r.record) && /Local knowledge/i.test(r.record) && /Illustrative/i.test(r.record), 'the record says where the open front comes from');
+  assert(r.openAtFirst, 'the Lobster Garage is open at the time the model starts');
   console.log(`street life passed: ${r.day[0]} parties by day, ${r.night[0]} at 3 am; the bar stops you ${(-r.inside.out).toFixed(1)} m inside`);
   await page.close();
 }

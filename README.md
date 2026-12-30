@@ -23,7 +23,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Ride the ferry or the Light Rail.** Walk or bike to a landing or platform and a card lists where you can go. Click one, or press <kbd>B</kbd>. If it is not there yet, the clock runs forward until it is. On board, drag to look around, press <kbd>V</kbd> to change place, skip ahead to the next stop, or get off at any stop in the model.
 - **Meet the neighbours.** People walk the sidewalks, and in Paulus Hook nine groups in ten have a dog, a stroller or a young child with them. Fewer are out at night and in the rain. Turn them off under **Layers**.
-- **Step into the Lobster Garage** at 98 Morris Street. Its garage door is up from 11 in the morning to midnight, with a bar inside and picnic tables out front.
+- **Step into the Lobster Garage** at 98 Morris Street. Its garage door is up from 10 in the morning to midnight, with a bar inside and picnic tables out front.
 - **Take the history walk.** Nine stops, about 2 km on foot, from the 1779 battle to the Pennsylvania Railroad terminal. Start from the **Tour** list, or press <kbd>H</kbd> when a marker shows near you. Each stop has a short story, its sources and what is uncertain, and some have old photographs. Dots on the ground lead to the next one, or **Take me there** skips the walk.
 - **Look** switches between the realistic fronts, plain blocks, and colours for use, height source, year built or height.
 - **X-ray** shows tax lots through the buildings.

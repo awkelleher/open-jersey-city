@@ -52,6 +52,10 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Community-verified | Changed by a dated, sourced file in [`corrections/`](corrections/README.md) |
 | Illustrative | Drawn for appearance only |
 
+## Models and textures
+
+[`config/assets.json`](config/assets.json) lists every model, picture and texture someone else made, with its creator, source, license and what was changed. `npm run verify` fails if a file is missing from it. New ones should be CC0 where possible. `scripts/slim_models.mjs` makes a model lighter.
+
 ## The test block
 
 Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars, brick and stone with depth, livelier windows, stoop railings and trees shaped by species. Add `?block=off` to the address to see it as it was. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).

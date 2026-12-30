@@ -119,3 +119,9 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Avride's sidewalk robots, from a resident's description and photograph. They share the walkers' sidewalks, wait at the curb and stop for you.
 - [x] The Lobster Garage opens at 10, so it is open when the model starts.
 - [ ] How many robots there really are, and when they run, is not known.
+
+## 2026-12-30: assets
+
+- [x] Every model, picture and texture made by others is listed with its source and license in `config/assets.json`, and checked.
+- [x] The bench went from 5.6 MB to 0.4 MB and the street lamp from 2.9 MB to 0.3 MB, with no visible change.
+- [ ] Six standing figures from Open Brookline (about 11 MB) are not used.

@@ -47,6 +47,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Bench (models/blender/sidewalk_bench.glb), from Modular Street Seating
+Stuart Attenborrow, Poly Haven
+https://polyhaven.com/a/modular_street_seating
+CC0 1.0 Universal. Made lighter.
+
+Street lamp (models/blender/street_lamp_01.glb)
+Josh Dean, Poly Haven
+https://polyhaven.com/a/street_lamp_01
+CC0 1.0 Universal. Made lighter.
+
+Mailbox, bike rack, stroller and bicycle (models/blender)
+From Open Brookline, https://github.com/citizenlee/openbrookline, MIT License
+
 Asphalt 02 (textures/asphalt_02.jpg)
 Rob Tuytel, Poly Haven
 https://polyhaven.com/a/asphalt_02

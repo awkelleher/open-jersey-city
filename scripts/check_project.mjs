@@ -33,6 +33,18 @@ const share = (arr, fn) => arr.filter(fn).length / Math.max(1, arr.length);
 const few = (arr) => (arr.length ? `: ${arr.slice(0, 5).map((f) => f.id ?? f).join(', ')}` : '');
 const EXPECT = AREA.checks;
 
+// ---------------------------------------------------------------- things other people made
+{
+  const { assets } = JSON.parse(text('config/assets.json')), listed = assets.flatMap((a) => a.files), found = [];
+  const walk = (dir) => { for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) { const f = `${dir}/${e.name}`; if (e.isDirectory()) walk(f); else if (/\.(glb|gltf|bin|webp|jpe?g|png|ktx2|hdr|exr|svg|woff2?|ttf|mp3|ogg|wav)$/i.test(f) && f !== 'public/data/terrain.bin') found.push(f); } };
+  walk('public'); walk('src');
+  const missing = found.filter((f) => !listed.includes(f)), gone = listed.filter((f) => !found.includes(f)), twice = listed.filter((f, i) => listed.indexOf(f) !== i);
+  ok(!missing.length && !gone.length && !twice.length, `every model and picture has a source and license in config/assets.json (${found.length} files)${few([...missing, ...gone, ...twice])}`);
+  ok(assets.every((a) => a.title && a.creator && /^https:/.test(a.source) && a.license && /^\d{4}-\d\d-\d\d$/.test(a.added)), 'every asset names its creator, source, license and date');
+  const heavy = found.filter((f) => f.endsWith('.glb') && !assets.some((a) => a.unused && a.files.includes(f)) && fs.statSync(path.join(ROOT, f)).size > 1.1e6);
+  ok(!heavy.length, `no model in use is over 1.1 MB${few(heavy)}`);
+}
+
 // ---------------------------------------------------------------- files
 const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'fences.json', 'street_life.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
@@ -421,7 +433,7 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   const left = all.flatMap((f) => text(f).split('\n').flatMap((l, i) => (LEFTOVER.test(l.replace(new RegExp(CREDIT, 'gi'), '')) ? [`${f}:${i + 1}`] : [])));
   ok(!left.length, `no Brookline content left outside credits (${all.length} files, ${left.length} lines)${few(left)}`);
   const mentions = all.filter((f) => CREDIT.test(text(f)));
-  ok(mentions.every((f) => /^(src\/main\.ts|README\.md|SOURCES\.md|CONTRIBUTING\.md|DATA_SOURCES\.md|AGENTS\.md|PROGRESS\.md|package\.json|BASELINE\.md)$/.test(f)), `Open Brookline is named only in credits: ${mentions.join(', ')}`);
+  ok(mentions.every((f) => /^(src\/main\.ts|README\.md|SOURCES\.md|CONTRIBUTING\.md|DATA_SOURCES\.md|AGENTS\.md|PROGRESS\.md|package\.json|BASELINE\.md|config\/assets\.json)$/.test(f)), `Open Brookline is named only in credits: ${mentions.join(', ')}`);
   const notices = text('public/THIRD-PARTY-LICENSES.txt'), shipped = ['textures', 'data'].flatMap((d) => walk(`public/${d}`)).filter((f) => /\.(jpg|png|webp)$/.test(f)).map((f) => f.replace('public/', ''));
   const gone = [...notices.matchAll(/(?:textures|data)\/[\w/.-]+\.(?:jpg|png|webp)/g)].map((m) => m[0]).filter((f) => !shipped.includes(f));
   ok(!gone.length && shipped.every((f) => notices.includes(f)), `every shipped image has a notice and every notice has its image${few([...gone, ...shipped.filter((f) => !notices.includes(f))])}`);

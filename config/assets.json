@@ -1,0 +1,197 @@
+{
+  "about": "Every model, picture and texture in this repository that someone else made, with where it came from. 'added' is the date it entered this project's history: when the original was downloaded is not known for those that came with Open Brookline. 'how' says how the origin was established where the file did not come with a note. New assets: CC0 first, no larger than they need to be, and never without an entry here. npm run verify checks that every such file is listed.",
+  "assets": [
+    {
+      "files": [
+        "public/models/blender/sidewalk_bench.glb"
+      ],
+      "title": "Modular Street Seating",
+      "creator": "Stuart Attenborrow, Poly Haven",
+      "source": "https://polyhaven.com/a/modular_street_seating",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-27",
+      "changes": "one bench of the set; 8,908 to 4,684 triangles and pictures to 512 px with scripts/slim_models.mjs",
+      "how": "The model's material and picture names are Poly Haven's."
+    },
+    {
+      "files": [
+        "public/models/blender/street_lamp_01.glb"
+      ],
+      "title": "Street Lamp 01",
+      "creator": "Josh Dean, Poly Haven",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-27",
+      "changes": "30,610 to 8,102 triangles and pictures to 512 px with scripts/slim_models.mjs",
+      "how": "Same name, and the original had the same 30,610 triangles."
+    },
+    {
+      "files": [
+        "public/textures/asphalt_02.jpg"
+      ],
+      "title": "Asphalt 02",
+      "creator": "Rob Tuytel, Poly Haven",
+      "source": "https://polyhaven.com/a/asphalt_02",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-27"
+    },
+    {
+      "files": [
+        "public/models/blender/usps_collection_box.glb"
+      ],
+      "title": "Mailbox",
+      "creator": "Open Brookline contributors",
+      "source": "https://github.com/citizenlee/openbrookline",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/citizenlee/openbrookline/blob/main/LICENSE",
+      "added": "2026-12-27",
+      "how": "It has no pictures or outside names in it; it appears to have been made in Blender for Open Brookline, whose repository is MIT. No separate license is stated for the model."
+    },
+    {
+      "files": [
+        "public/models/blender/bike_rack.glb"
+      ],
+      "title": "Bike rack",
+      "creator": "Open Brookline contributors",
+      "source": "https://github.com/citizenlee/openbrookline",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/citizenlee/openbrookline/blob/main/LICENSE",
+      "added": "2026-12-27",
+      "how": "It has no pictures or outside names in it; it appears to have been made in Blender for Open Brookline, whose repository is MIT. No separate license is stated for the model."
+    },
+    {
+      "files": [
+        "public/models/blender/stroller.glb"
+      ],
+      "title": "Stroller",
+      "creator": "Open Brookline contributors",
+      "source": "https://github.com/citizenlee/openbrookline",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/citizenlee/openbrookline/blob/main/LICENSE",
+      "added": "2026-12-27",
+      "how": "It has no pictures or outside names in it; it appears to have been made in Blender for Open Brookline, whose repository is MIT. No separate license is stated for the model."
+    },
+    {
+      "files": [
+        "public/models/blender/bicycle_rider.glb"
+      ],
+      "title": "Bicycle and rider",
+      "creator": "Open Brookline contributors",
+      "source": "https://github.com/citizenlee/openbrookline",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/citizenlee/openbrookline/blob/main/LICENSE",
+      "added": "2026-12-27",
+      "how": "It has no pictures or outside names in it; it appears to have been made in Blender for Open Brookline, whose repository is MIT. No separate license is stated for the model."
+    },
+    {
+      "files": [
+        "public/models/blender/person_medical_female_anim.glb",
+        "public/models/blender/person_older_anim.glb",
+        "public/models/blender/person_parent_stroller_anim.glb",
+        "public/models/blender/person_resident_anim.glb",
+        "public/models/blender/person_student_anim.glb",
+        "public/models/blender/person_young_professional_anim.glb"
+      ],
+      "title": "Rocketbox avatars, walking",
+      "creator": "Microsoft",
+      "source": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md",
+      "added": "2026-12-27",
+      "changes": "made smaller; clothing recoloured and children assembled when the model runs",
+      "notice": "public/models/blender/ROCKETBOX-LICENSE.md"
+    },
+    {
+      "files": [
+        "public/models/blender/person_medical_female_posed.glb",
+        "public/models/blender/person_older.glb",
+        "public/models/blender/person_parent_stroller.glb",
+        "public/models/blender/person_resident.glb",
+        "public/models/blender/person_student.glb",
+        "public/models/blender/person_young_professional.glb"
+      ],
+      "title": "Rocketbox avatars, standing",
+      "creator": "Microsoft",
+      "source": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md",
+      "added": "2026-12-27",
+      "notice": "public/models/blender/ROCKETBOX-LICENSE.md",
+      "unused": true
+    },
+    {
+      "files": [
+        "src/assets/folk/rider.bin",
+        "src/assets/folk/m006.webp"
+      ],
+      "title": "Rocketbox avatar of the rider",
+      "creator": "Microsoft",
+      "source": "https://github.com/microsoft/Microsoft-Rocketbox",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md",
+      "added": "2026-12-27",
+      "changes": "made smaller and merged, by way of Jetpack City (MIT)",
+      "notice": "public/THIRD-PARTY-LICENSES.txt"
+    },
+    {
+      "files": [
+        "public/data/history_clock.jpg",
+        "public/data/history_soap.jpg"
+      ],
+      "title": "Colgate works, HAER NJ-71, photographs 6 and 2",
+      "creator": "Gerald Weinstein and Thomas R. Flagg, Historic American Engineering Record",
+      "source": "https://www.loc.gov/item/nj1226/",
+      "license": "No known restrictions (U.S. Government)",
+      "added": "2026-12-29",
+      "changes": "cropped and made smaller"
+    },
+    {
+      "files": [
+        "public/data/history_blacktom.jpg"
+      ],
+      "title": "A pier after the munitions explosion, 1916",
+      "creator": "Bain News Service",
+      "source": "https://www.loc.gov/item/2014702615/",
+      "license": "No known restrictions on publication",
+      "added": "2026-12-29",
+      "changes": "cropped and made smaller"
+    },
+    {
+      "files": [
+        "public/data/history_skyline.jpg"
+      ],
+      "title": "New York skyline from Jersey City, 1921",
+      "creator": "Irving Underhill",
+      "source": "https://www.loc.gov/item/97519723/",
+      "license": "No known restrictions on publication",
+      "added": "2026-12-29",
+      "changes": "cropped and made smaller"
+    },
+    {
+      "files": [
+        "public/data/history_station.jpg"
+      ],
+      "title": "Pennsylvania Railroad, Jersey-City Station, 1893",
+      "creator": "King's Handbook of New York City",
+      "source": "https://commons.wikimedia.org/wiki/File:(King1893NYC)_pg123_PENNSYLVANIA_RAILROAD,_JERSEY-CITY_STATION.jpg",
+      "license": "Public domain",
+      "added": "2026-12-29",
+      "changes": "cropped and made smaller"
+    },
+    {
+      "files": [
+        "public/data/ground_ortho.jpg",
+        "public/data/ground_ortho_2k.jpg"
+      ],
+      "title": "New Jersey 2025 orthoimagery",
+      "creator": "State of New Jersey, NJ Office of Information Technology, Office of GIS",
+      "source": "https://nj.gov/njgin/edata/imagery/",
+      "license": "Public, redistribution allowed with credit",
+      "added": "2026-12-29",
+      "changes": "resampled, shadows softened, colours balanced"
+    }
+  ]
+}

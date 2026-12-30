@@ -113,3 +113,9 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The ground no longer drops away under points that fall exactly on the seam between two pieces of paving.
 - [x] Only the block uses the slower wall shader, and only at street level. Loading on a simulated slow phone takes about 15.3 s, against 13.6 s without the block.
 - [ ] Not rolled out to the rest of the area.
+
+## 2026-12-30: delivery robots
+
+- [x] Avride's sidewalk robots, from a resident's description and photograph. They share the walkers' sidewalks, wait at the curb and stop for you.
+- [x] The Lobster Garage opens at 10, so it is open when the model starts.
+- [ ] How many robots there really are, and when they run, is not known.

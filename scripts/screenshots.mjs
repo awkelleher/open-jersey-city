@@ -316,6 +316,7 @@ try {
   });
   await shot('55-sussex-street', () => window.ob.walkAt(22, -55.3, 99, 0.02));
   await shot('56-sussex-brick', () => window.ob.walkAt(84, -56.5, 30, 0.1));
+  await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only
   for (const k of Object.keys(await page.evaluate(() => window.ob.layerState()))) for (const on of [false, true]) await page.evaluate(([k, on]) => window.ob.setLayer(k, on), [k, on]);

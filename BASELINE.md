@@ -154,6 +154,7 @@ No public dataset records it. `config/local_features.json` holds what a resident
 
 - **Who is out.** About 90% of the people walking around Paulus Hook have a dog, a stroller or a young child (*local knowledge*). The model applies this to walking groups: 18 of every 20, at any hour. Paulus Hook is taken as south of Montgomery Street and east of Marin Boulevard (*estimated*). Elsewhere it is 35% (*illustrative*).
 - **How many.** *Illustrative*: one group for every 27 m of sidewalk and path in Paulus Hook and every 55 m elsewhere by day, fewer at night, in rain and in snow. They keep to mapped sidewalks, crossings and paths, except where one passes under a building.
+- **Delivery robots.** That Avride's robots roam the sidewalks is *local knowledge*, with a resident's photograph. Their look follows the photograph by eye, without a logo; the photograph itself is not stored here. *Illustrative*: 16 of them, out from 8:00 to 23:00, their size, speed (about 1.5 m/s) and routes, and that they wait at the curb, hang back behind people and stop for you.
 - **Open fronts.** That the Lobster Garage has a real garage door, a bar inside and picnic tables along the sidewalk is *local knowledge*. The room fits inside the measured outline and height. The pavement in front is drawn from the wall to the mapped sidewalk. Door and room sizes, layout, fittings, tables, hours and customers are *illustrative*.
 
 ## Test block

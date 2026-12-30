@@ -620,6 +620,12 @@ async function streetLife() {
     const drawn = () => P.group.children.filter((m) => m.isInstancedMesh && m.visible).reduce((n, m) => n + m.count, 0);
     out.drawn = drawn();
     out.walks = [[-75, -110], [150, 60], [-300, 0], [200, -250]].map(([x, y]) => P.rehearse(30, x, y, 0.1));
+    // robots: on the sidewalks, in the neighbourhood, and polite
+    out.robots = P.patrol(240);
+    { const s = P.robots[0], k = P.group.getObjectByName('robots'), at = (d) => [s.x + s.hx * d, s.y + s.hy * d];
+      s.bot.wait = 9; ob.walkAt(...at(-5), Math.atan2(s.hx, s.hy) * 180 / Math.PI); await frames(5); out.robotsDrawn = k.count;
+      s.bot.wait = 0; for (let i = 0; i < 40; i++) P.walk(s, .05, { x: at(1)[0], y: at(1)[1] }); out.robotStops = s.v;
+      ob.setTime(3 * 60); await frames(5); out.robotsAtNight = k.count; }
     ob.setTime(3 * 60); await frames(5); out.night = share();
     ob.setTime(14 * 60); ob.setLayer('people', false); await frames(3); out.hidden = P.group.visible; ob.setLayer('people', true);
     // walk straight in from the street, up to the bar
@@ -637,6 +643,8 @@ async function streetLife() {
   assert(r.day[1] === 0.9 && r.day[0] > 300 && r.night[0] < r.day[0] / 5 && Math.abs(r.night[1] - 0.9) < 0.05, `nine in ten have company, by day and night: ${JSON.stringify([r.day, r.night])}`);
   assert(r.drawn > 20 && r.faces > 3 && r.hidden === false, `people are drawn and can be switched off: ${JSON.stringify([r.drawn, r.faces, r.hidden])}`);
   for (const w of r.walks) assert(w.parties > 10 && w.stuck === 0 && w.shut / w.seen < 0.01, `walkers keep moving and out of walls: ${JSON.stringify(w)}`);
+  assert(r.robots.robots === 16 && !r.robots.shut && r.robots.off < r.robots.seen * .01 && r.robots.least > 12, `robots keep to the sidewalks and keep going: ${JSON.stringify(r.robots)}`);
+  assert(r.robotsDrawn > 0 && r.robotStops < .05 && r.robotsAtNight === 0, `robots are drawn, stop for you and go home at night: ${JSON.stringify([r.robotsDrawn, r.robotStops, r.robotsAtNight])}`);
   assert(r.inside.out < -3 && r.inside.out > -5.3 && Math.abs(r.inside.height) < 0.1, `you can walk in as far as the bar: ${JSON.stringify(r.inside)}`);
   assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0 && !r.through.length, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall, r.through])}`);
   assert(/garage door/.test(r.record) && /Local knowledge/i.test(r.record) && /Illustrative/i.test(r.record), 'the record says where the open front comes from');

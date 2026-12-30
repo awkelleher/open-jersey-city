@@ -195,6 +195,8 @@ export interface Venue {
 }
 export interface StreetLife {
   people: { area: string; areaSrc: Provenance; areaWhy: string; ring: number[]; share: number; elsewhere: number; elsewhereSrc: Provenance; note: string; source: string; date: string };
+  /** sidewalk delivery robots; how many and when they are out is illustrative */
+  robots: { name: string; count: number; hours: [number, number]; note: string; illustrative: string; source: string; date: string };
   venues: Venue[];
 }
 

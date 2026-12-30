@@ -196,7 +196,7 @@ async function main() {
       ...(n.trees ? [{ key: 'trees' as const, name: 'Trees', sw: '#7d9b58', count: n.trees }] : []),
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
-      ...(world.life ? [{ key: 'people' as const, name: 'People & dogs (illustrative)', sw: '#b5652f', count: undefined }] : []),
+      ...(world.life ? [{ key: 'people' as const, name: 'People, dogs & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
       ...(BLOCK.on ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
@@ -1467,6 +1467,7 @@ async function main() {
       people = new Pedestrians(roadNet, standable, streetSurface, world.life.people, things);
       people.cap = PEOPLE_CAP[atmosphere.quality]; people.range = PEOPLE_RANGE[atmosphere.quality];
       for (const g of garages) g.seats().forEach((s) => people!.seat(s));
+      people.deploy(world.life.robots);
       scene.add(people.group);
       // on a slow connection they arrive after everything else is ready, and get their shaders then
       void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });

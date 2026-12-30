@@ -8,6 +8,7 @@ import { ENV } from './env';
 import { breeds, dogLeg, dogTail, farFigure, KIDS, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
 import { inPolygon } from './land';
 import type { RoadNet } from './roadnet';
+import { robotParts, WHEEL, type Bot } from './robots';
 import { Footways } from './route';
 
 type Ground = (x: number, y: number) => number;
@@ -34,6 +35,7 @@ interface Party {
   /** the stretch being walked, how far along it, and how far to its right */
   a: number; b: number; t: number; right: number; aim: number; taste: number;
   x: number; y: number; hx: number; hy: number; v: number; pace: number;
+  /** a delivery robot, which travels alone */ bot?: Bot;
   stop: number; checked: number; tick: number; /** time not yet walked, for those far off */ owed: number;
 }
 interface Way { to: number; len: number; kind: string; half: number }
@@ -50,6 +52,9 @@ export class Pedestrians {
   cap = 20;
   range = 200;
   parties: Party[] = [];
+  robots: Party[] = [];
+  /** Are the robots at work at this hour? */
+  private working = true;
   private seated: { person: Person; out: () => boolean }[] = [];
   private points: [number, number][] = [];
   private ways: Way[][] = [];
@@ -96,6 +101,25 @@ export class Pedestrians {
       }
     }
   }
+  /** Delivery robots, spread over the neighbourhood's sidewalks. */
+  deploy(robots: StreetLife['robots']) {
+    const roll = dice(20261231), list = this.ways.flatMap((ways, a) => ways.filter((w) => a < w.to && this.inHome[a] && this.inHome[w.to] && w.kind === 'sidewalk' && w.half > 0.3).map((w) => ({ a, w }))), total = list.reduce((n, q) => n + q.w.len, 0);
+    this.shift = robots.hours;
+    let i = 0, passed = 0;
+    for (const { a, w } of list) {
+      while (i < robots.count && (i + 0.5) * total / robots.count < passed + w.len) {
+        const flip = roll() < 0.5, pace = 1.35 + roll() * 0.25;
+        const s: Party = { home: true, rank: 0, company: [], people: [], dog: null, pram: 0, kidSide: 1, a: flip ? w.to : a, b: flip ? a : w.to, t: (i + 0.5) * total / robots.count - passed, right: 0, aim: 0, taste: roll() * 0.5, x: 0, y: 0, hx: 1, hy: 0, v: pace, pace, stop: Infinity, checked: 0, owed: 0, tick: i,
+          bot: { z: 0, pitch: 0, phase: 0, front: NaN, back: 0, wait: 0, blink: roll() * 4, gaze: 0 } };
+        if (flip) s.t = w.len - s.t;
+        this.settle(s);
+        this.robots.push(s);
+        i++;
+      }
+      passed += w.len;
+    }
+  }
+  private shift: [number, number] = [0, 24];
   private shuffled(n: number) { const o = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(this.roll() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
   private person(look: Look, kid = false, pose: Pose = 'walk'): Person {
     return { look, wash: Math.floor(this.roll() * 8), kid, pose, x: 0, y: 0, z: 0, yaw: 0, speed: 0, phase: this.roll() * 6, hold: 0, seat: 0, far: Infinity, fig: null, lift: NaN, shown: false };
@@ -153,7 +177,7 @@ export class Pedestrians {
   }
   /** Keep right, but step round trees, benches, walls, other people and you. */
   private steer(s: Party, player: { x: number; y: number } | null) {
-    const { half } = this.way(s), like = Math.min(half, 0.25 + s.taste * Math.max(0.2, half - 0.3)), wide = s.company.includes('kid') || s.dog ? 0.62 : 0.42;
+    const { half } = this.way(s), like = Math.min(half, 0.25 + s.taste * Math.max(0.2, half - 0.3)), wide = s.company.includes('kid') || s.dog ? 0.62 : s.bot ? 0.5 : 0.42;
     let best = Infinity;
     for (let r = -half; r <= half + 0.01; r += Math.max(0.1, half / 4)) {
       const [x, y] = this.carrot(s, r);
@@ -174,8 +198,10 @@ export class Pedestrians {
       if (Math.hypot(x - s.x, y - s.y) >= LEAD) break;
       s.t += 0.2;
       if (s.t < this.way(s).len) continue;
+      const before = this.way(s).kind;
       this.next(s);
       const w = this.way(s);
+      if (s.bot && w.kind === 'crossing' && before !== 'crossing') s.bot.wait = 1.5 + Math.random() * 2; // look both ways
       s.right = Math.max(-w.half, Math.min(w.half, s.right));
     }
     if ((s.checked -= dt) < 0) { s.checked = 0.22; this.steer(s, player); }
@@ -186,6 +212,12 @@ export class Pedestrians {
     // stand still for you, or for the dog
     let go = s.pace * Math.max(0.15, Math.cos(Math.min(1.4, Math.abs(off))));
     if (player) { const ax = player.x - s.x, ay = player.y - s.y, d = Math.hypot(ax, ay), reach = s.company.includes('stroller') ? 2 : 1.1; if (d < reach && (ax * s.hx + ay * s.hy) / (d || 1) > 0.8) go = 0; }
+    const b = s.bot;
+    if (b) {
+      if (b.wait > 0) { b.wait -= dt; go = 0; }
+      // hang back behind people, or let them by
+      for (const o of this.near) if (o !== s) { const ax = o.x - s.x, ay = o.y - s.y, d = Math.hypot(ax, ay); if (d < 1.7 && (ax * s.hx + ay * s.hy) / (d || 1) > 0.75) go = Math.min(go, 0.45); }
+    }
     s.stop -= dt;
     if (s.stop < 0 && this.way(s).kind !== 'crossing') { if (s.stop > -(s.dog ? 5 : 2.5)) go = s.dog || s.company.length ? 0 : go; else s.stop = 40 + Math.random() * 80; }
     s.v += Math.max(-3 * dt, Math.min(1.6 * dt, go - s.v));
@@ -194,6 +226,7 @@ export class Pedestrians {
   /** Set everyone in the party around its middle. */
   private place(s: Party, dt: number) {
     const yaw = Math.atan2(s.hx, -s.hy), fresh = s.tick++ % 3 === 0;
+    if (s.bot) return this.roll4(s, s.bot, dt, fresh);
     const put = (p: { x: number; y: number; z: number }, x: number, y: number) => { p.x = x; p.y = y; const lift = p as Person; if (fresh || !(lift.lift > -99)) lift.lift = this.surface(x, y); p.z = Math.abs(lift.lift - p.z) > 1 ? lift.lift : p.z + (lift.lift - p.z) * Math.min(1, dt * 14); };
     s.people.forEach((p, i) => {
       const [x, y] = i === 0 ? [s.x, s.y] : p.kid ? this.slot(s, 0.06, s.kidSide * 0.5) : this.slot(s, -0.08, (s.dog ? -s.dog.side : 1) * 0.72);
@@ -217,6 +250,16 @@ export class Pedestrians {
     d.phase += (d.speed * dt * Math.PI * 2) / (1.9 * this.kit.breeds[d.breed].hip);
   }
 
+  /** Set a robot on its wheels, tilted with the ground. */
+  private roll4(s: Party, b: Bot, dt: number, fresh: boolean) {
+    if (fresh || Number.isNaN(b.front)) [b.front, b.back] = [WHEEL.z, -WHEEL.z].map((d) => this.surface(...this.slot(s, d, 0)));
+    const z = (b.front + b.back) / 2, k = Math.abs(z - b.z) > 1 ? 1 : Math.min(1, dt * 12);
+    b.z += (z - b.z) * k;
+    b.pitch += (Math.atan2(b.front - b.back, 2 * WHEEL.z) - b.pitch) * k;
+    b.phase += s.v * dt / WHEEL.r;
+    if ((b.blink -= dt) < -0.14) b.blink = 1.5 + Math.random() * 4;
+  }
+
   // ------------------------------------------------------------------ drawing
   private build() {
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
@@ -227,12 +270,18 @@ export class Pedestrians {
       this.group.add(m);
       return m;
     };
-    const dogs = breeds(), far = farFigure();
+    const dogs = breeds(), far = farFigure(), robot = robotParts();
+    // the same kind of material throughout, so that robots need no shader of their own
+    const shell = mat.clone(), glow = mat.clone();
+    shell.roughness = 0.42;
+    glow.emissive.set(0xffe9ac); glow.emissiveIntensity = 0.75;
+    const bots = [many(robot.body, 40, 'robots', shell), many(robot.wheel, 160, 'robot-wheels', shell), many(robot.open, 40, 'robot-eyes', glow), many(robot.shut, 40, 'robot-blinks', glow)];
+    bots[0].castShadow = bots[1].castShadow = true;
     const shade = many(contactPlane(1, 1, 0.022), 160, 'walker-shade', contactMaterial(contactTexture(1, 0.05, 1), 0.6));
     shade.receiveShadow = false;
     return {
       breeds: dogs, bodies: dogs.map((b) => many(b.body, 90, `dog-${b.name}`)), legs: many(dogLeg(), 900, 'dog-legs'), tails: many(dogTail(), 220, 'dog-tails'),
-      top: many(far.top, 300, 'far-tops'), leg: many(far.leg, 600, 'far-legs'), head: many(far.head, 300, 'far-heads'), shade,
+      top: many(far.top, 300, 'far-tops'), leg: many(far.leg, 600, 'far-legs'), head: many(far.head, 300, 'far-heads'), shade, bots,
       leash: many(new T.CylinderGeometry(0.0055, 0.0055, 1, 5).translate(0, 0.5, 0).setAttribute('color', new T.Float32BufferAttribute(new Float32Array(200 * 3).fill(1), 3)), 500, 'leashes'),
       pram: null as { canvas: T.InstancedMesh; frame: T.InstancedMesh } | null, many,
     };
@@ -274,7 +323,8 @@ export class Pedestrians {
     dt = Math.min(dt, 0.1);
     const h = (minutes / 60) % 24, i = Math.floor(h), f = h - i;
     this.hourly = (HOURS[i] * (1 - f) + HOURS[(i + 1) % 24] * f) * (1 - 0.6 * ENV.uWet.value) * (1 - 0.35 * ENV.uSnow.value);
-    const wide = this.range + 25, about = this.parties.filter((s) => s.rank < this.hourly && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
+    this.working = h >= this.shift[0] && h < this.shift[1];
+    const wide = this.range + 25, about = [...this.parties, ...this.robots].filter((s) => (s.bot ? this.working : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
     this.near = about.filter(close);
     this.frame++;
     about.forEach((s, i) => {
@@ -289,12 +339,12 @@ export class Pedestrians {
     for (const m of this.meshes()) m.count = 0;
     for (const p of people) this.draw(p, dt);
     for (const p of this.everyoneRigged(people)) p.fig!.root.visible = false;
-    for (const s of shown) this.company(s);
+    for (const s of shown) if (s.bot) this.robot(s, s.bot, dt, player); else this.company(s);
     for (const m of this.meshes()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   /** Rigs whose owner has left the view since the last choice. */
   private *everyoneRigged(shown: Person[]) { const s = new Set(shown); for (const p of this.everyone()) if (p.fig && !s.has(p)) yield p; }
-  private meshes() { const k = this.kit; return [...k.bodies, k.legs, k.tails, k.top, k.leg, k.head, k.leash, k.shade, ...(k.pram ? [k.pram.canvas, k.pram.frame] : [])]; }
+  private meshes() { const k = this.kit; return [...k.bodies, k.legs, k.tails, k.top, k.leg, k.head, k.leash, k.shade, ...k.bots, ...(k.pram ? [k.pram.canvas, k.pram.frame] : [])]; }
 
   private draw(p: Person, dt: number) {
     const k = this.kit, size = p.kid ? 0.62 : 1;
@@ -318,6 +368,19 @@ export class Pedestrians {
       }
     } else return;
     if (p.far < 45 && p.pose !== 'sit') this.add(k.shade, N.makeRotationY(p.yaw).scale(A.set(0.72 * size, 1, 0.92 * size)).setPosition(p.x, p.z, -p.y));
+  }
+  private robot(s: Party, b: Bot, dt: number, player: { x: number; y: number } | null) {
+    if (!this.frustum.intersectsSphere(S.set(A.set(s.x, b.z + 0.7, -s.y), 1))) return;
+    const [body, wheels, open, shut] = this.kit.bots, yaw = Math.atan2(s.hx, -s.hy);
+    M.makeRotationFromEuler(E.set(-b.pitch, yaw, 0, 'YXZ')).setPosition(s.x, b.z, -s.y);
+    this.add(body, M, 0xffffff);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) this.add(wheels, N.makeRotationX(b.phase).setPosition(x * WHEEL.x, WHEEL.r, z * WHEEL.z).premultiply(M), 0xffffff);
+    // its eyes follow you when you are near and in front
+    let look = 0;
+    if (player) { const ax = player.x - s.x, ay = player.y - s.y, d = Math.hypot(ax, ay), side = (ay * s.hx - ax * s.hy) / (d || 1); if (d < 8 && ax * s.hx + ay * s.hy > 0) look = side; }
+    b.gaze += (look - b.gaze) * Math.min(1, dt * 5);
+    this.add(b.blink < 0 ? shut : open, N.makeTranslation(b.gaze * 0.045, 0, 0).premultiply(M), 0xffffff);
+    this.add(this.kit.shade, N.makeRotationY(yaw).scale(A.set(0.95, 1, 1.25)).setPosition(s.x, b.z, -s.y));
   }
   private company(s: Party) {
     const k = this.kit, first = s.people[0], kid = s.people.find((p) => p.kid);
@@ -368,10 +431,25 @@ export class Pedestrians {
     return { parties: near.length, seen, shut, stuck: gone.filter((g) => g < seconds * 0.35).length, slowest: Math.min(...gone), moved: near.filter((s, i) => Math.hypot(s.x - from[i][0], s.y - from[i][1]) > 3).length };
   }
 
+  /** Test hook: let the robots work for `seconds`, and report any that hit a wall, leave the area or get stuck. */
+  patrol(seconds: number, step = 0.1) {
+    const from = this.robots.map((s) => [s.x, s.y]), far = this.robots.map(() => 0);
+    let shut = 0, off = 0, seen = 0;
+    this.near = this.robots;
+    for (let t = 0, n = 0; t < seconds; t += step, n++) this.robots.forEach((s, i) => {
+      this.walk(s, step, null); this.place(s, step);
+      if (n % 10) return;
+      seen++; far[i] = Math.max(far[i], Math.hypot(s.x - from[i][0], s.y - from[i][1]));
+      if (!this.open(s.x, s.y)) shut++;
+      if (!inPolygon([this.life.ring], s.x, s.y)) off++;
+    });
+    return { robots: this.robots.length, seen, shut, off, least: Math.min(...far) };
+  }
+
   /** How many are out near a place and what they have with them. */
   stats(home = true) {
     const out = this.parties.filter((s) => s.home === home && s.rank < this.hourly);
     return { parties: out.length, all: this.parties.length, withCompany: out.filter((s) => s.company.length).length, dogs: out.filter((s) => s.dog).length, strollers: out.filter((s) => s.company.includes('stroller')).length, kids: out.filter((s) => s.company.includes('kid')).length, faces: [...this.everyone()].filter((p) => p.fig).length };
   }
 }
-const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), N = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Sphere(), C = new T.Color(), UP = new T.Vector3(0, 1, 0);
+const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), N = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Sphere(), C = new T.Color(), UP = new T.Vector3(0, 1, 0), E = new T.Euler();

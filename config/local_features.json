@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -78,6 +78,18 @@
     "elsewhere": 0.35,
     "elsewhereSrc": "illustrative",
     "source": "Local knowledge",
+    "date": "2026-12-30"
+  },
+  "robots": {
+    "name": "Avride delivery robots",
+    "count": 16,
+    "hours": [
+      8,
+      23
+    ],
+    "note": "A resident says Avride's delivery robots roam the sidewalks, with a photograph of one.",
+    "illustrative": "how many there are, their hours, size, routes, speed and manners",
+    "source": "Local knowledge, with a photograph",
     "date": "2026-12-30"
   },
   "openFronts": [

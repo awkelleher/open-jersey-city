@@ -855,6 +855,7 @@ if (AREA.clock) {
 // ---------------------------------------------------------------- street life known locally
 const life = {
   people: (({ ring, withDogStrollerOrChild: share, ...p }) => ({ ...p, share, ring: ring.flatMap(([lon, lat]) => project(lon, lat)).map(r1) }))(LOCAL.people),
+  robots: LOCAL.robots,
   venues: LOCAL.openFronts.map((v) => {
     const b = buildings.find((o) => o.id === v.building), shop = b?.facade.shops?.find((s) => s.poi === v.poi);
     if (!shop) throw new Error(`${v.id}: no shop front of ${v.poi} on ${v.building}`);
@@ -990,9 +991,9 @@ const layers = [
     gaps: 'Only fences someone has described are drawn. The real gates may be elsewhere.',
   },
   {
-    id: 'street_life', title: 'People & open fronts', file: 'public/data/street_life.json', group: 'Context', source: 'Local knowledge, entered in config/local_features.json; fronts stand on OpenStreetMap outlines and people keep to its sidewalks', ...OSM,
-    snapshot: [life.people, ...life.venues].map((v) => v.date).sort().at(-1), featureCount: life.venues.length, provenance: 'community-verified+illustrative',
-    notes: `The people, dogs and strollers are illustrative: nobody shown is real, and how many are out is made up. A resident says about ${life.people.share * 100}% of people walking in ${life.people.area} have a dog, a stroller or a young child, and the model keeps to that. For open fronts, only what the config file describes is known; ${LOCAL.openFronts.map((v) => v.illustrative).join('; ')} are illustrative.`,
+    id: 'street_life', title: 'People, robots & open fronts', file: 'public/data/street_life.json', group: 'Context', source: 'Local knowledge, entered in config/local_features.json; fronts stand on OpenStreetMap outlines and people keep to its sidewalks', ...OSM,
+    snapshot: [life.people, life.robots, ...life.venues].map((v) => v.date).sort().at(-1), featureCount: life.venues.length, provenance: 'community-verified+illustrative',
+    notes: `The people, dogs and strollers are illustrative: nobody shown is real, and how many are out is made up. A resident says about ${life.people.share * 100}% of people walking in ${life.people.area} have a dog, a stroller or a young child, and the model keeps to that. ${life.robots.note} Their number and habits are made up. For open fronts, only what the config file describes is known; ${LOCAL.openFronts.map((v) => v.illustrative).join('; ')} are illustrative.`,
     gaps: `There is no count of pedestrians. ${life.people.area} is taken as ${life.people.areaWhy}. The share elsewhere (${life.people.elsewhere * 100}%) is made up.`,
   },
   {

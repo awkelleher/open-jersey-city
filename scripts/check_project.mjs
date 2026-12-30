@@ -308,6 +308,11 @@ if (AREA.backdrop) {
   const own = new Set(read('buildings.json').features.map((b) => b.osm?.id)), north = mid.filter(([, y]) => y > 0 && y < 3500).filter(([x]) => x < 1100), est = F.filter((f) => f.est);
   ok(north.length > 100 && est.length > 0 && est.length < F.length * .1 && !F.some((f) => own.has(f.id)), `Newport and Hoboken: ${north.length} shapes, none also in the model; ${est.length} heights from floor counts`);
   ok(dry(0, 0) && !dry(900, 0) && dry(2500, -300), 'both banks are land and the river between them is not');
+  if (AREA.backdrop.statue) {
+    const k = sky.statue, w = AREA.backdrop.statue;
+    ok(k && dry(k.x, k.y) && k.dir >= 0 && k.dir < 360 && F.some((f) => f.id === w.pedestal && f.z1 === k.base), 'the Statue of Liberty stands on her mapped pedestal');
+    ok(Math.abs(k.base + k.torch - w.groundToTorch) < 1, `the torch is ${(k.base + k.torch).toFixed(1)} m above the ground, published ${w.groundToTorch} m`);
+  }
   ok(fs.statSync(path.join(D, 'skyline.json')).size < 6e5, 'the skyline stays a small download');
 }
 if (AREA.clock) {

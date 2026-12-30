@@ -108,8 +108,11 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 ## Skyline
 
 - Outlines, heights and roof shapes are OpenStreetMap's: 20 m and taller in Lower Manhattan, 70 m and taller in Midtown, 10 m and taller on the Newport and Hoboken waterfront.
-- *Estimated*: on that waterfront a building with a floor count but no height gets the count × the metres per storey measured in the model, as buildings in the model do. That is 185 shapes, marked `est`. A building with neither is left out. Where a building is mapped in parts, the parts are drawn and the whole outline fills in only the lowest 20 m, pulled in 1.5 m so the two walls do not flicker.
-- Shapes that cannot be seen over the buildings in front of them from any of twelve viewpoints in `config/area.json`, five of them on the ferry routes, are left out: 4,181 of 6,862 are kept.
+- *Estimated*: there, and on Liberty and Ellis Islands, a building with a floor count but no height gets the count × the metres per storey measured in the model, as buildings in the model do. That is 186 shapes, marked `est`. A building with neither is left out. Where a building is mapped in parts, the parts are drawn and the whole outline fills in only the lowest 20 m, pulled in 1.5 m so the two walls do not flicker.
+- Shapes that cannot be seen over the buildings in front of them from any of twelve viewpoints in `config/area.json`, five of them on the ferry routes, are left out: 4,230 of 6,912 are kept.
+- On Liberty and Ellis Islands, 3 m and taller, with floor counts used in the same way. The museum on Ellis Island is one of those estimates.
+- **Statue of Liberty** (`src/liberty.ts`). Her place, the way she faces (150°), the fort and the pedestal are OpenStreetMap's. Her height to the head (33.86 m) and torch (46.05 m), and her face, arm, waist, crown rays and tablet, are the National Park Service's published sizes, in `config/area.json`. Pedestal and figure together come to 92.95 m; the published height is 92.99 m. The robe, the exact pose, colours and lights are *illustrative*, and she fades into the haze more slowly than the towers so that she can be found.
+- Her name shows on foot where no building in the model is in the way. Trees and buildings beyond the model are not checked.
 - Far land is drawn flat at 1.6 m, so buildings on high ground stand too low.
 - The largest height tag, One World Trade Center's, is checked against 541 m by `npm run verify`. City records give 472 m for Central Park Tower and 426 m for 432 Park Avenue, and OpenStreetMap agrees with both. OpenStreetMap heights often include a mast or crown that the city's roof heights leave out, such as the Empire State Building's.
 

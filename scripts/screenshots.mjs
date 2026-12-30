@@ -279,6 +279,8 @@ try {
   assert.match(await page.locator('#inspector').innerText(), /Colgate Clock/, 'clicking the clock opens its record');
   await page.evaluate(() => { document.querySelector('#inspector-close').click(); window.ob.setTime(630); });
   await shot('39-skyline', () => window.ob.walkAt(425, -60, 75, .1));
+  await page.waitForFunction(() => window.ob.lookout);
+  await shot('62-statue-of-liberty', () => { window.ob.walkAt(262, -372, 200, .02); window.ob.lookout.zoomed = true; });
   await shot('40-colgate-clock', () => window.ob.walkAt(352, -318, 250, .22));
   await shot('41-marina', () => window.ob.lookFrom(-400, -440, 26, -430, -250, 0));
   await shot('42-ferry', () => { const f = window.ob.ferries.positions().find((q) => !q.waiting && q.x < 1500 && q.x > 0) ?? window.ob.ferries.positions()[0], c = Math.cos(f.heading), s = Math.sin(f.heading); window.ob.lookFrom(f.x + c * 38 - s * 30, f.y + s * 38 + c * 30, 14, f.x, f.y, 2); });

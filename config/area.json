@@ -21,8 +21,14 @@
     "buildings": [
       { "name": "Lower Manhattan", "south": 40.6995, "west": -74.0205, "north": 40.7255, "east": -73.9955, "minHeight": 20 },
       { "name": "Midtown", "south": 40.7255, "west": -74.0125, "north": 40.769, "east": -73.965, "minHeight": 70 },
-      { "name": "Newport and Hoboken waterfront", "south": 40.7206, "west": -74.0425, "north": 40.7455, "east": -74.0215, "minHeight": 10, "levels": true }
+      { "name": "Newport and Hoboken waterfront", "south": 40.7206, "west": -74.0425, "north": 40.7455, "east": -74.0215, "minHeight": 10, "levels": true },
+      { "name": "Liberty and Ellis Islands", "south": 40.6870, "west": -74.0485, "north": 40.7012, "east": -74.0365, "minHeight": 3, "levels": true }
     ],
+    "statue": {
+      "name": "Statue of Liberty", "osm": "node/13306217080", "fort": "way/32965412", "pedestal": "way/229651146",
+      "head": 33.86, "torch": 46.05, "face": 5.26, "headWidth": 3.05, "waist": 10.67, "arm": 12.8, "armThick": 3.66, "ray": 2.74, "tablet": [7.19, 4.14, 0.61], "groundToTorch": 92.99,
+      "sizes": "https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm", "moreSizes": "https://www.nps.gov/parkhistory/online_books/hh/11/hh11k1.htm"
+    },
     "standIn": 20,
     "views": [[430, -60, 5], [430, -330, 5], [450, 430, 5], [0, 0, 60], [450, -100, 150], [300, 200, 400], [-600, -300, 400], [800, 700, 6], [1010, 1564, 6], [930, 2190, 6], [1560, 17, 6], [2590, -1640, 6]],
     "shore": { "south": 40.682, "west": -74.085, "north": 40.79, "east": -73.95 },

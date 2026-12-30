@@ -875,6 +875,16 @@ if (HISTORY) {
 // ---------------------------------------------------------------- the view across the river, and the clock
 const skyDocs = (AREA.backdrop?.buildings ?? []).map((_, i) => raw(`osm_skyline_${i + 1}.json`));
 const skyline = AREA.backdrop ? buildSkyline(AREA.backdrop.buildings.map((b, i) => ({ ...b, elements: skyDocs[i].elements })), M_PER_LEVEL, new Set(outlines.map(osmKey))) : null, shores = skyline ? buildShore(shoreDoc.elements) : [];
+let statue;
+if (skyline && AREA.backdrop.statue) {
+  const { osm, fort, pedestal, groundToTorch, sizes, moreSizes, ...k } = AREA.backdrop.statue, node = raw('osm_statue.json').elements[0], under = skyline.features.find((f) => f.id === pedestal), walls = skyline.features.find((f) => f.id === fort);
+  if (!under || !walls || !(+node.tags.direction >= 0)) throw new Error('The statue needs its fort, its pedestal and a direction in OpenStreetMap');
+  const mid = (c) => [0, 1].map((o) => c.filter((_, i) => i % 2 === o).reduce((s, v) => s + v, 0) / (c.length / 2)), ring = Array.from({ length: walls.c.length / 2 }, (_, i) => walls.c.slice(i * 2, i * 2 + 2));
+  const [x, y] = mid(under.c);
+  statue = { id: osm, x: +x.toFixed(1), y: +y.toFixed(1), base: under.z1, dir: +node.tags.direction, ...k };
+  // a fort and a pedestal have no rows of windows
+  for (const f of skyline.features) if (pointInRing(mid(f.c), ring)) f.bare = 1;
+}
 if (skyline) console.log(`  skyline: ${skyline.features.length} of ${skyline.considered} mapped shapes can be seen, ${shores.length} shorelines`);
 let clock;
 if (AREA.clock) {
@@ -927,7 +937,7 @@ W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, b
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
 W('objects.json', { count: objects.length, features: objects });
 W('places.json', { neighborhoods, pois, historic: [], clock });
-if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores });
+if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores, ...(statue ? { statue } : {}) });
 W('search.json', search);
 W('tour.json', tour);
 if (history) W('history.json', history);
@@ -1044,7 +1054,7 @@ const layers = [
   ...(!skyline ? [] : [{
     id: 'skyline', title: `${AREA.backdrop.name} skyline & far shores`, file: 'public/data/skyline.json', group: 'Context', source: 'OpenStreetMap building, building:part and natural=coastline', ...OSM,
     snapshot: fetchedDate(skyDocs[0]), featureCount: skyline.features.length, provenance: 'measured+estimated+illustrative', breakdown: { considered: skyline.considered, estimatedHeights: skyline.features.filter((f) => f.est).length, steppedBuildings: skyline.stepped, shorelines: shores.length },
-    notes: `Outlines, heights and roof shapes are as mapped by volunteers. ${AREA.backdrop.buildings.map((b) => `${b.name}: ${b.minHeight} m and taller${b.levels ? `, where OpenStreetMap has no height its floor count × ${M_PER_LEVEL} m (estimated)` : ''}`).join('; ')}. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.`,
+    notes: `Outlines, heights and roof shapes are as mapped by volunteers. ${AREA.backdrop.buildings.map((b) => `${b.name}: ${b.minHeight} m and taller${b.levels ? `, where OpenStreetMap has no height its floor count × ${M_PER_LEVEL} m (estimated)` : ''}`).join('; ')}.${statue ? ` The Statue of Liberty stands on her mapped pedestal and faces the mapped way; her height, head, arm, tablet and torch have the National Park Service's published sizes (${AREA.backdrop.statue.sizes}), and the rest of the figure is illustrative.` : ''} Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.`,
     gaps: `Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Newport and Hoboken show only buildings with a recorded height or floor count, so many are missing, Hoboken Terminal among them. Liberty State Park and Brooklyn are bare land.`,
   }]),
   {

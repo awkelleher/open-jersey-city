@@ -175,8 +175,16 @@ export interface ClockFacts { id: string; x: number; y: number; ground: number; 
 
 /** Far-off towers. z0, z1: metres above ground; r: 1 pointed, 2 domed, 3 sloping roof, rh metres high; dir: compass direction a slope faces. */
 export interface SkylineData {
-  features: { id: string; z0: number; z1: number; c: number[]; r?: number; rh?: number; dir?: number; col?: string; glass?: number; /** height worked out from a floor count */ est?: number; name?: string }[];
+  features: { id: string; z0: number; z1: number; c: number[]; r?: number; rh?: number; dir?: number; col?: string; glass?: number; /** no windows */ bare?: number; /** height worked out from a floor count */ est?: number; name?: string }[];
   shores: number[][];
+  statue?: StatueFacts;
+}
+
+/** The Statue of Liberty: place, base height and direction from OpenStreetMap, sizes in metres from the National Park Service. */
+export interface StatueFacts {
+  id: string; name: string; x: number; y: number; /** top of the pedestal above the ground */ base: number; /** the way she faces, degrees clockwise from north */ dir: number;
+  /** heels to the top of the head, and to the tip of the torch */ head: number; torch: number;
+  face: number; headWidth: number; waist: number; arm: number; armThick: number; ray: number; tablet: [number, number, number];
 }
 
 /** history.json: the history walk. `up` is how far above level to look, in degrees. */

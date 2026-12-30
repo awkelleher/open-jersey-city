@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T19:33:38.744Z",
+  "generated": "2026-12-30T20:02:00.108Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -42,7 +42,7 @@
     "objects": 237,
     "historyStops": 9,
     "groundImagery": 1,
-    "skyline": 4181,
+    "skyline": 4230,
     "ferriesRunning": 5,
     "neighborhoods": 2,
     "pois": 210,
@@ -277,15 +277,15 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2026-12-29",
-      "featureCount": 4181,
+      "featureCount": 4230,
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
-        "considered": 6862,
-        "estimatedHeights": 185,
+        "considered": 6912,
+        "estimatedHeights": 186,
         "steppedBuildings": 233,
         "shorelines": 12
       },
-      "notes": "Outlines, heights and roof shapes are as mapped by volunteers. Lower Manhattan: 20 m and taller; Midtown: 70 m and taller; Newport and Hoboken waterfront: 10 m and taller, where OpenStreetMap has no height its floor count × 4.23 m (estimated). Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.",
+      "notes": "Outlines, heights and roof shapes are as mapped by volunteers. Lower Manhattan: 20 m and taller; Midtown: 70 m and taller; Newport and Hoboken waterfront: 10 m and taller, where OpenStreetMap has no height its floor count × 4.23 m (estimated); Liberty and Ellis Islands: 3 m and taller, where OpenStreetMap has no height its floor count × 4.23 m (estimated). The Statue of Liberty stands on her mapped pedestal and faces the mapped way; her height, head, arm, tablet and torch have the National Park Service's published sizes (https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm), and the rest of the figure is illustrative. Windows, lights, haze and any colour OpenStreetMap does not record are illustrative.",
       "gaps": "Far land is drawn flat, so buildings on high ground stand a little too low. Shapes hidden from every viewpoint in config/area.json are left out. Nothing outside the modelled area can be opened. Newport and Hoboken show only buildings with a recorded height or floor count, so many are missing, Hoboken Terminal among them. Liberty State Park and Brooklyn are bare land.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },

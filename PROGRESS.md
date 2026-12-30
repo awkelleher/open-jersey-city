@@ -166,3 +166,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Paving up to the houses on every street, about 1,660 illustrative parked cars and trees shaped by species, in place of the one test block.
 - [x] Parking tags from OpenStreetMap are read for the few streets that have them.
 - [x] Distant cars use a plain shape. Loading on a simulated slow phone takes about 0.4 s longer than in the build before the photo walls (14.2 s against 13.8 s).
+
+## 2026-12-30: Statue of Liberty
+
+- [x] She stands in the harbor on her mapped pedestal, at her published size, with Liberty and Ellis Islands' buildings.
+- [x] Her name shows on foot where there is a clear view. Tap it to look closer.

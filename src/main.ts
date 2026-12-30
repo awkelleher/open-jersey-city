@@ -23,7 +23,8 @@ import { TreeLayer } from './trees';
 import { buildPaving } from './paving';
 import { ParkedCars, parkingPlan } from './parking';
 import { Pace } from './pace';
-import { Backdrop } from './backdrop';
+import { Backdrop, LAND } from './backdrop';
+import { Lookout } from './lookout';
 import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { Waterfront } from './waterfront';
@@ -200,7 +201,7 @@ async function main() {
       ...(world.life ? [{ key: 'people' as const, name: 'People, dogs & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
       ...(STREET_DETAIL ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
-      ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
+      ...(n.skyline ? [{ key: 'skyline' as const, name: 'Skyline and Statue of Liberty', sw: '#8fa6b2', count: undefined }] : []),
     ];
     $('#layer-list').innerHTML = LAYERS.map((l) => `<label class="layer"><input type="checkbox" data-layer="${l.key}" ${layerState[l.key] ? 'checked' : ''}/><span class="sw" style="background:${l.sw}"></span><span class="name">${l.name}</span><span class="count">${l.count?.toLocaleString() ?? '…'}</span></label>`).join('');
   }
@@ -540,7 +541,7 @@ async function main() {
     else if (!ride.start(mode as RideKind, spot[0], spot[1], heading, false, true)) toast(ride.lastError);
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
-  let nearby: NearbyPlaces | null = null;
+  let nearby: NearbyPlaces | null = null, lookout: Lookout | null = null;
   let fences: Fences | null = null, people: Pedestrians | null = null;
   const garages: Garage[] = [];
   let historyWalk: HistoryWalk | null = null, monument: THREE.Group | null = null;
@@ -1163,6 +1164,7 @@ async function main() {
     buildings?.updateLod(camera.position);
     trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet',mode==='jet');
     parked?.update(camera.position);
+    lookout?.update(mode === 'walk' && layerState.skyline && $('#inspector').hidden && $('#modal').hidden && !document.body.matches('.touch.story-open'), camera, window.innerWidth, window.innerHeight);
     camera.updateMatrixWorld();
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
     atmosphere.render();
@@ -1288,6 +1290,7 @@ async function main() {
     get paving() { return paving; },
     garages,
     get backdrop() { return backdrop; },
+    get lookout() { return lookout; },
     minimap,
     goTo,
     aerial: () => !!terrain?.aerialReady(),
@@ -1577,6 +1580,7 @@ async function main() {
         backdrop = new Backdrop(world, sky, terrain.extent);
         minimap.beyond(sky.shores, (ferries?.halts ?? []).filter((h) => land.outside(h.x, h.y)));
         scene.add(backdrop.group);
+        if (sky.statue) lookout = new Lookout($('#eats'), sky.statue, LAND, footprints);
         applyLook();
         await nextFrame();
       } catch (err) { console.warn('The skyline could not be loaded.', err); }

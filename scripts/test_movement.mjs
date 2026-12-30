@@ -766,8 +766,33 @@ async function streetDetail() {
   await page.close();
 }
 
+/** The Statue of Liberty: named where she can be seen, a closer look, and the way back. */
+async function statue() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  await page.waitForFunction(() => window.ob.lookout);
+  const pill = page.locator('.eat.far'), fov = () => page.evaluate(() => ob._three.camera.fov);
+  await page.evaluate(() => ob.walkAt(262, -372, 200, .02));
+  await pill.waitFor();
+  const wide = await fov();
+  await pill.click();
+  await page.waitForFunction(() => ob.lookout.zoomed && ob._three.camera.fov < 10);
+  const tall = await page.evaluate(() => { const c = ob._three.camera, s = ob.backdrop.statue.position, at = (up) => s.clone().setY(s.y + up).project(c).y; return (at(46) - at(0)) / 2; });
+  assert(tall > .1 && tall < .6, `she fills a good part of the closer look: ${tall}`);
+  await page.keyboard.press('KeyW');
+  await page.waitForFunction((v) => ob._three.camera.fov === v, wide);
+  await pill.click();
+  await page.waitForFunction(() => ob.lookout.zoomed);
+  await page.evaluate(() => ob.setMode('atlas'));
+  await page.waitForFunction(() => !ob.lookout.zoomed && ob._three.camera.fov === 42);
+  await page.evaluate(() => ob.walkAt(-60, 20, 197, .02));
+  await page.waitForTimeout(400);
+  assert(await pill.isHidden(), 'no name over her when buildings are in the way');
+  console.log('Statue of Liberty passed: named, closer look and back');
+  await page.close();
+}
+
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

@@ -86,6 +86,7 @@ Concrete runs from the curb to the houses, cars are parked along the curbs and n
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
 | Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up by 2026-12-30 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
 | Manhattan skyline, Newport and Hoboken, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
+| Statue of Liberty | Place, pedestal and direction from OpenStreetMap; sizes from the [National Park Service](https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm) | ODbL 1.0; facts |
 | History walk | Library of Congress, American Battlefield Trust, FBI, historical markers and others, listed at each stop. Written for this project in [`config/history_tour.json`](config/history_tour.json) | Facts only. Five old pictures with no known restrictions, credited in [the notices](public/THIRD-PARTY-LICENSES.txt) |
 | Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
 | Trees | [Jersey City tree inventory](https://data.jerseycitynj.gov/), Office of Sustainability, 2020 to 2021, plus OpenStreetMap | City open data. The portal's [general terms](https://data.jerseycitynj.gov/terms/terms-and-conditions/) allow reuse with credit |

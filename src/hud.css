@@ -215,6 +215,7 @@ body:has(#mini.big) .help { display: none; }
 .eat b { display: block; font-size: 14px; font-weight: 700; }
 .eat small { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #6b655c; }
 .eat.none svg { background: #8a857c; }
+.eat.far svg { background: #4b8a78; }
 .eat:hover { background: #fff3e6; }
 .eat:focus-visible { outline: 3px solid #1a6fe0; outline-offset: 2px; }
 .eat kbd { display: none; padding: 1px 6px; border: 1px solid #cfc8ba; border-radius: 5px; background: #f4efe6; color: #4c4a46; font: 600 11px var(--sans); }

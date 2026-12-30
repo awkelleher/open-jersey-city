@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import type { SkylineData, World } from './data';
 import { pairs } from './data';
 import { ENV, GLSL_COMMON, farHaze } from './env';
+import { liberty } from './liberty';
 import { waterMaterial } from './waterfront';
 
-const LAND = 1.6; // height of the far shore, NAVD88 metres
+export const LAND = 1.6; // height of the far shore, NAVD88 metres
 const REACH = 14000; // how far the river is drawn
 /** Used where OpenStreetMap records no colour. */
 const STONE = ['#b9a88f', '#a8937c', '#c9bda6', '#9a8574', '#b3aca0', '#8f8a84', '#a4755c', '#cfc6b6'], GLASS = ['#7f98a8', '#6d8798', '#8fa6b2', '#5f7a8c', '#93a4ab'];
@@ -30,7 +31,7 @@ export function towers(features: SkylineData['features']) {
     c.set(f.col ?? (glass ? GLASS : STONE)[Math.floor(hash * 97) % (glass ? GLASS : STONE).length]);
     // Mapped colours are often pure white or black; far off, everything is softer.
     c.lerp(new THREE.Color('#a39b90'), f.col ? .3 : .1);
-    rgb = [c.r * 255, c.g * 255, c.b * 255, glass ? 255 : 0];
+    rgb = [c.r * 255, c.g * 255, c.b * 255, glass ? 255 : f.bare ? 128 : 0];
     const lo = LAND + f.z0, hi = LAND + f.z1, eave = hi - (f.rh ?? 0), cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n;
     const a = (f.dir ?? 0) * Math.PI / 180, dx = Math.sin(a), dy = Math.cos(a), slope = ring.map(([x, y]) => x * dx + y * dy), s0 = Math.min(...slope), s1 = Math.max(...slope);
     const top = (i: number) => (f.r === 3 ? hi - f.rh! * (slope[i] - s0) / (s1 - s0 || 1) : eave);
@@ -57,6 +58,7 @@ export function towers(features: SkylineData['features']) {
 export class Backdrop {
   group = new THREE.Group();
   readonly towers: THREE.Mesh;
+  readonly statue?: THREE.Mesh;
   private shore: THREE.Mesh;
   private river: THREE.Mesh;
   private flat = farHaze(new THREE.MeshLambertMaterial({ color: '#9fc3d3', polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 40 }));
@@ -101,7 +103,7 @@ if (vFar.x > ${x0.toFixed(1)} && vFar.x < ${x1.toFixed(1)} && -vFar.z > ${y0.toF
       fragmentHead: `uniform float uNearest, uPlain, uNight, uSnow; uniform vec3 uSkyCol; varying vec4 vCol; varying vec3 vN;\n${GLSL_COMMON}`,
       colour: `
 vec3 tone = vCol.rgb * vCol.rgb;
-float wall = 1. - step(.5, abs(vN.y)), glass = vCol.a, lit = 0.;
+float bare = step(.3, vCol.a) * step(vCol.a, .7), wall = (1. - step(.5, abs(vN.y))) * (1. - bare), glass = step(.7, vCol.a), lit = 0.;
 vec2 cell = vec2(dot(vFar.xz, vec2(-vN.z, vN.x)) / 3.4, vFar.y / 3.9);
 float px = max(length(dFdx(cell)), length(dFdy(cell))), fine = 1. - smoothstep(.3, .75, px);
 {
@@ -115,12 +117,13 @@ float px = max(length(dFdx(cell)), length(dFdy(cell))), fine = 1. - smoothstep(.
   lit = mix(many, some * pane, fine) * wall;
 }
 diffuseColor.rgb = mix(tone, mix(tone, vec3(.62, .60, .55), .45), uPlain);
-vec3 glow = mix(vec3(1., .72, .42), vec3(.85, .92, 1.), step(.6, obH21(floor(cell / vec2(14., 30.))))) * lit * uNight * .8;`,
+vec3 glow = mix(vec3(1., .72, .42), vec3(.85, .92, 1.), step(.6, obH21(floor(cell / vec2(14., 30.))))) * lit * uNight * .8 + tone * bare * uNight * .3;`,
       light: 'totalEmissiveRadiance += glow;',
     });
     this.towers = new THREE.Mesh(towers(sky.features), m);
     this.towers.name = 'skyline';
     this.group.add(this.river, this.shore, this.towers);
+    if (sky.statue) this.group.add(this.statue = liberty(sky.statue, LAND, this.nearest));
     // Always drawn: the camera stands in the middle of it.
     for (const o of this.group.children) { o.frustumCulled = false; o.matrixAutoUpdate = false; o.raycast = () => {}; }
     this.setLook(false);
@@ -131,6 +134,7 @@ vec3 glow = mix(vec3(1., .72, .42), vec3(.85, .92, 1.), step(.6, obH21(floor(cel
   /** `street`: walking, riding or flying. `target`: distance to what the map view is centred on. */
   update(street: boolean, target: number, showTowers: boolean) {
     this.towers.visible = showTowers;
+    if (this.statue) this.statue.visible = showTowers;
     this.plain.value = street ? 0 : 1;
     this.nearest.value = street ? 0 : target * 1.05;
     this.land.color.set(street ? '#8d917d' : '#e4ddd0').lerp(new THREE.Color('#dfe3e6'), ENV.uSnow.value * .8);

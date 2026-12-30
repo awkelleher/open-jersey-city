@@ -110,6 +110,7 @@ async function skyline() {
     const box = `(${b.south},${b.west},${b.north},${b.east})`, at = b.levels ? `[~"^(height|building:levels)$"~"."]${box}` : `[height]${box}(if:number(t["height"])>=${b.minHeight})`;
     await overpass(`osm_skyline_${i + 1}.json`, `[out:json][timeout:180];(way[building]${at};rel[building]${at};way["building:part"]${at};rel["building:part"]${at};);out geom;`);
   }
+  if (AREA.backdrop.statue) await overpass('osm_statue.json', `[out:json][timeout:60];node(${AREA.backdrop.statue.osm.split('/')[1]});out;`);
   await overpass('osm_shoreline.json', `[out:json][timeout:180];way[natural=coastline](${s.south},${s.west},${s.north},${s.east});out geom;`);
 }
 

@@ -31,7 +31,7 @@ interface Correctable {
 export interface Facade {
   kind: 'rowhouse' | 'tenement' | 'apartment' | 'loft' | 'townhouse' | 'midrise' | 'slab' | 'homes' | 'glass' | 'office' | 'civic' | 'church' | 'garage' | 'shop' | 'shed';
   kindSrc: Provenance; kindWhy: string;
-  wall: 'brick' | 'brownstone' | 'stone' | 'stucco' | 'siding' | 'concrete' | 'glass' | 'metal';
+  wall: 'brick' | 'brownstone' | 'stone' | 'stucco' | 'siding' | 'concrete' | 'glass' | 'metal' | 'panel';
   wallSrc: Provenance; wallWhy: string;
   floors: number; floorsSrc: Provenance; floorsWhy: string;
   style?: 'greek' | 'italianate' | 'tenement';
@@ -48,7 +48,7 @@ export interface Facade {
 export interface Roof { shape: 'mansard' | 'pyramid'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {
-  ring: [number, number][]; z: [number, number]; kind?: Facade['kind']; wall: Facade['wall']; colour: string;
+  ring: [number, number][]; z: [number, number]; kind?: Facade['kind']; /** no windows or doors, even at street level */ bare?: boolean; wall: Facade['wall']; colour: string;
   /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
   /** windows with sizes of their own, in metres; `first` is the height of the lowest floor and `floor` the step to the next */
   windows?: { style: 'sash' | 'grid'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown' };
@@ -62,7 +62,7 @@ export const KIND_LABELS: Record<Facade['kind'], string> = {
   midrise: 'Modern mid-rise', slab: 'Postwar tower', homes: 'Glass residential tower', glass: 'Glass office tower', office: 'Office block',
   civic: 'Civic building', church: 'Place of worship', garage: 'Garage', shop: 'Single-storey shop', shed: 'Small structure',
 };
-export const WALL_LABELS: Record<Facade['wall'], string> = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
+export const WALL_LABELS: Record<Facade['wall'], string> = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', panel: 'Metal panels', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
 
 export interface Building extends Correctable {
   /** a roof on posts with no walls, such as a station canopy */
@@ -170,6 +170,7 @@ export interface TransitData {
 
 export interface Poi extends Correctable {
   name: string; cat: string; x: number; y: number; g: number; landmark?: boolean; kind?: string; addr?: string;
+  /** a photograph it was drawn from, and what is measured */ drawnFrom?: string; drawnWhy?: string;
   website?: string; wikidata?: string; wikipedia?: string; heritage?: string;
   /** The restaurant's own menu page. `linkSrc`: site opened and checked, found by searching the site's own domain, or the restaurant's page on the ordering service Toast. */
   menu?: string; linkSrc?: 'opened' | 'search' | 'toast';
@@ -186,9 +187,17 @@ export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
   pois: Poi[];
   historic: Poi[];
-  clock?: ClockFacts;
+  clock?: ClockFacts; landmarks?: { katyn?: MemorialFacts; 'path-front'?: StationFront };
 }
 /** The Colgate Clock: place, size and direction measured from lidar, dial and hands from published sizes. */
+/** Sizes in metres, heights above `ground`, lines as [x, y, x, y, ...] */
+export interface MemorialFacts { id: string; x: number; y: number; ground: number; /** the way he faces, degrees anticlockwise from east */ facing: number; wide: number; deep: number; /** top of the pedestal */ base: number; top: number; wall: number[]; wallHeight: number; seats: number[][]; seatHeight: number }
+/** Positions run along `line`, which has the plaza on its left. */
+export interface StationFront {
+  id: string; ground: number; line: number[]; drum: number; revolving: number[]; doors: [number, number][]; windows: [number, number][];
+  canopy: { from: number; to: number; /** height at the wall */ wall: number; /** height at the outer edge */ edge: number; out: number };
+  glass: { from: number; to: number; low: number; high: number; deep: number }; billboard: { from: number; to: number; z: [number, number] };
+}
 export interface ClockFacts { id: string; x: number; y: number; ground: number; width: number; top: number; facing: number; dial: number; minuteHand: number; hourHand: number }
 
 /** Far-off towers. z0, z1: metres above ground; r: 1 pointed, 2 domed, 3 sloping roof, rh metres high; dir: compass direction a slope faces. */

@@ -329,7 +329,7 @@ for (const e of hw.elements) {
   else if (t.highway === 'footway' && t.footway === 'crossing') kind = 'crossing';
   else if (t.highway === 'cycleway' || (t.highway === 'path' && t.bicycle === 'designated')) kind = 'cycleway';
   else if (['footway', 'path', 'steps', 'bridleway', 'track'].includes(t.highway) && t.highway !== 'track') kind = t.highway === 'steps' ? 'steps' : 'path';
-  else if (t.highway === 'pedestrian') kind = 'pedestrian';
+  else if (t.highway === 'pedestrian' || t.motor_vehicle === 'no') kind = 'pedestrian'; // a street closed to cars
   else if (ROAD_W[t.highway]) kind = 'road';
   else continue;
   const lanes = parseInt(t.lanes) || undefined;
@@ -985,6 +985,20 @@ if (AREA.clock) {
   clock = { id: poi.id, ...Object.fromEntries(['x', 'y', 'ground', 'width', 'top', 'facing'].map((k) => [k, seen[k]])), dial: AREA.clock.dial, minuteHand: AREA.clock.minuteHand, hourHand: AREA.clock.hourHand };
 }
 
+// Landmarks a resident photographed: the outlines are in config/local_features.json, in degrees.
+const toLocal = (line) => line.flatMap(([lon, lat]) => project(lon, lat)).map((v) => Math.round(v * 100) / 100);
+const landmarks = Object.fromEntries((LOCAL.landmarks ?? []).map(({ at, osm, building, line, wall, seats, ...k }) => {
+  if (building) {
+    const b = buildings.find((q) => q.id === building);
+    if (!b) throw new Error(`config/local_features.json landmarks: no building ${building}`);
+    return [k.id, { ...k, id: building, ground: b.gnd, line: toLocal(line) }];
+  }
+  const poi = pois.find((p) => p.id === `osm-${osm.replace('/', '-')}`), [x, y] = toLocal([at]);
+  if (!poi) throw new Error(`config/local_features.json landmarks: ${osm} is not among the mapped places`);
+  Object.assign(poi, { drawnFrom: k.source, drawnWhy: k.why });
+  return [k.id, { ...k, id: poi.id, x, y, ground: poi.g, wall: toLocal(wall), seats: seats.map(toLocal) }];
+}));
+
 // ---------------------------------------------------------------- street life known locally
 const life = {
   people: (({ ring, withDogStrollerOrChild: share, ...p }) => ({ ...p, share, ring: ring.flatMap(([lon, lat]) => project(lon, lat)).map(r1) }))(LOCAL.people),
@@ -1028,7 +1042,7 @@ W('landcover.json', { count: landcover.length, features: landcover, waterways: [
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
 W('objects.json', { count: objects.length, features: objects });
-W('places.json', { neighborhoods, pois, historic: [], clock });
+W('places.json', { neighborhoods, pois, historic: [], clock, landmarks });
 if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores, ...(statue ? { statue } : {}) });
 W('search.json', search);
 W('tour.json', tour);

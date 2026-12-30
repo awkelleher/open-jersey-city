@@ -259,7 +259,7 @@ async function rides() {
 
   // as a person would: walk to the stop, press B, look round, change seat, get off
   await page.evaluate(() => { ob.setMode('atlas'); ob.setWeather('rain'); ob.walkTo(ob.world.transit.stations.find((s) => s.name === 'Essex Street').id); });
-  await page.waitForSelector('#boarding button[data-act=board]');
+  await page.locator('#boarding', { hasText: 'Essex Street' }).locator('button[data-act=board]').first().waitFor(); // not the card of the stop before
   assert.match(await page.locator('#boarding').innerText(), /Essex Street[\s\S]*times are not[\s\S]*Harborside[\s\S]*Marin/);
   await page.keyboard.press('b');
   await page.waitForFunction(() => ob.passenger.aboard?.carrier === ob.trams);
@@ -856,6 +856,25 @@ async function traffic() {
   await page.close();
 }
 
+/** Exchange Place plaza: you cannot walk through the name wall, and it is free of cars. */
+async function plaza() {
+  const page = await open();
+  await page.waitForFunction(() => ob.parked && ob.driving?.cars?.length !== 0);
+  await page.evaluate(() => { ob.walkAt(365, 142.3, 100, 0); });
+  await page.waitForTimeout(400);
+  const k = await page.evaluate(() => ob.world.places.landmarks.katyn);
+  await page.keyboard.down('w'); await page.waitForTimeout(2600); await page.keyboard.up('w');
+  const at = await page.evaluate(() => [ob._three.camera.position.x, -ob._three.camera.position.z]);
+  assert(at[0] > 367 && at[0] < k.wall[2] + 1, `the name wall stops you: ${at}`);
+  const seen = await page.evaluate(() => ['katyn-memorial', 'path-front'].map((n) => !!ob._three.scene.getObjectByName(n)?.visible));
+  assert(seen.every(Boolean), 'the memorial and the station front are drawn');
+  // no car, parked or moving, on the part that is closed to them
+  const cars = await page.evaluate(() => { let n = 0; for (let x = 368; x < 394; x += .5) for (let y = 128; y < 153; y += .5) if (ob.parked.blocked(x, y) || ob.driving.blocked(x, y)) n++; return n; });
+  assert.equal(cars, 0, 'no cars on the plaza');
+  console.log('plaza passed: the memorial stops you, no cars around it');
+  await page.close();
+}
+
 /** The Statue of Liberty: named where she can be seen, a closer look, and the way back. */
 async function statue() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
@@ -882,7 +901,7 @@ async function statue() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

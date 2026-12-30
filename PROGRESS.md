@@ -199,3 +199,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Corner tower with a pointed slate roof at its measured 21.0 m, slate slopes with vents and chimneys, arched windows and red doors.
 - [x] It had been one flat block of 15.8 m with five storeys; the photograph shows four in the tower.
 - [ ] The back and the courtyard are not in the photograph.
+
+## 2026-12-30: Exchange Place plaza from a resident's photographs
+
+- [x] The Katyn Memorial stands in its plaza, with its curved name wall and seats.
+- [x] The PATH station has its metal panels, sloping glass, canopy, revolving doors and signs. It had been a brick block.
+- [x] The plaza end of Exchange Place is closed to cars, as the map says. Parked cars had been drawn around the memorial.
+- [ ] The tall light poles, flagpoles, flower beds and umbrellas on the plaza are not drawn.
+- [ ] The other three sides of the station, and the elevator across the plaza, have not been photographed.

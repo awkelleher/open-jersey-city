@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T21:32:00.681Z",
+  "generated": "2026-12-30T21:43:02.271Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -8,16 +8,16 @@
     "buildingsVerified": 0,
     "buildingsStepped": 121,
     "buildingsForReview": 18,
-    "wallsRecorded": 412,
+    "wallsRecorded": 413,
     "storeysRecorded": 472,
     "shopsMapped": 138,
     "shopfrontsEstimated": 41,
     "parcels": 651,
-    "roads": 322,
+    "roads": 319,
     "sidewalks": 138,
     "crossings": 246,
     "cycleways": 2,
-    "paths": 167,
+    "paths": 170,
     "roadsWithBikeFacility": 61,
     "namedStreets": 31,
     "landcover": 94,
@@ -124,7 +124,7 @@
       "featureCount": 584,
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
-        "wallsRecorded": 412,
+        "wallsRecorded": 413,
         "storeysRecorded": 472,
         "shopsMapped": 138,
         "shopfrontsEstimated": 41
@@ -161,8 +161,8 @@
       "featureCount": 875,
       "provenance": "measured+estimated",
       "breakdown": {
-        "pedestrian": 40,
-        "road": 322,
+        "pedestrian": 43,
+        "road": 319,
         "sidewalk": 138,
         "path": 124,
         "crossing": 246,

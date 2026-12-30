@@ -132,6 +132,16 @@ ok(buildings.every((f) => !f.use || f.useSource) && buildings.every((f) => !f.ad
   ok(own.every((f) => f.outline.src === 'estimated' && f.outline.why && f.outline.source && f.parcel === f.id.replace('bldg-lot-', 'parcel-') && f.hProv === 'measured'), `buildings drawn from a tax lot say so and have a lidar roof (${own.length})`); }
 for (const r of AREA.review) ok(buildings.some((f) => f.osm.id === r.osm && f.review === r.why), `review note shown: ${r.osm}`);
 for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id === g.osm && Math.abs(f.h - f.osm.height) < .1 && Math.max(...f.tiers.map((q) => q.h)) === f.h && f.hProv === 'estimated' && f.survey.p99 < f.h), `tower half built in the lidar is drawn at its mapped height: ${g.osm}`);
+{
+  const L = JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).landmarks ?? [], drawn = read('places.json').landmarks ?? {};
+  ok(L.every((q) => q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && q.why && drawn[q.id]), `landmarks from photographs have a source, a date and a reason: ${L.length}`);
+  const k = drawn.katyn, p = read('places.json').pois.find((q) => q.id === k?.id);
+  if (k) ok(p?.drawnFrom && Math.hypot(p.x - k.x, p.y - k.y) < 2 && k.top > k.base && k.top < 11 && pts(k.wall).every(([x, y]) => Math.hypot(x - k.x, y - k.y) < 12), `the Katyn Memorial stands at its mapped place (${k.top} m tall)`);
+  const s = drawn['path-front'], b = buildings.find((q) => q.id === s?.id);
+  if (s) ok(b && pts(s.line).every(([x, y]) => edgeDist(pts(b.rings[0]), x, y) < .5) && s.glass.high <= b.h && [...s.doors, ...s.windows].every(([u, v]) => v > u), 'the PATH front lies along the wall of its building');
+  const closed = JSON.parse(fs.readFileSync('public/data/roads.json', 'utf8')).features.filter((r) => ['osm-way-328834448', 'osm-way-333171739', 'osm-way-539095156'].includes(r.id.split('~')[0]));
+  ok(closed.length && closed.every((r) => r.kind === 'pedestrian'), `streets closed to cars on the map carry none: ${closed.length} pieces of Exchange Place`);
+}
 for (const g of AREA.lidarSteps ?? []) {
   const f = buildings.find((q) => q.osm.id === g.osm), area = (r) => Math.abs(pts(r).reduce((s, [x, y], i, l) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0) / 2);
   ok(f && g.towers.every((t) => f.tiers.some((q) => q.h === t.h && area(q.rings[0]) > 500)) && (!g.eave || f.tiers.some((q) => q.z0 === 0 && q.h === g.eave)) && g.steps.every((s) => f.tiers.some((q) => q.h === s.h)), `steps read from the lidar by hand are drawn: ${g.replaces}`);

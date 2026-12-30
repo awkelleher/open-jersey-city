@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'trackBeds' are stretches of light rail set in paving, between two points on the line; the rest has ties in gravel. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named. 'buildings' are ones missing from OpenStreetMap: each is drawn from the outline of its tax lot, only where the lidar shows a roof over that lot. 'fronts' describe how a building looks from a resident's own photograph: walls inside each 'ring', between two heights above the ground, get that material and window pattern; the first zone that fits wins.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'trackBeds' are stretches of light rail set in paving, between two points on the line; the rest has ties in gravel. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named. 'landmarks' are drawn from photographs, with sizes in metres; positions along a front run from the first end of its line. 'buildings' are ones missing from OpenStreetMap: each is drawn from the outline of its tax lot, only where the lidar shows a roof over that lot. 'fronts' describe how a building looks from a resident's own photograph: walls inside each 'ring', between two heights above the ground, get that material and window pattern; the first zone that fits wins.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -332,6 +332,47 @@
       "date": "2026-12-30"
     }
   ],
+  "landmarks": [
+    {
+      "id": "katyn",
+      "osm": "node/2652324730",
+      "date": "2026-12-30",
+      "source": "A resident's photograph from Exchange Place plaza",
+      "at": [-74.0329857, 40.7162558],
+      "facing": 171.3,
+      "wide": 1.8,
+      "deep": 1.6,
+      "base": 5.4,
+      "top": 9.0,
+      "wallHeight": 1.5,
+      "seatHeight": 0.8,
+      "wall": [[-74.0330959, 40.716237], [-74.0331012, 40.7162514], [-74.0331018, 40.7162666], [-74.0330977, 40.7162846], [-74.0330876, 40.7163044]],
+      "seats": [
+        [[-74.033039, 40.7163178], [-74.0330129, 40.7163286], [-74.0329786, 40.7163331], [-74.0329489, 40.7163313], [-74.0329252, 40.716325]],
+        [[-74.033058, 40.7162181], [-74.0330367, 40.7162028], [-74.0330082, 40.716193], [-74.0329798, 40.7161876], [-74.0329537, 40.7161849]]
+      ],
+      "why": "Place, the pedestal (5.4 m) and the highest return on the figure (9.0 m) are measured from the lidar. The curved wall and seats are traced from the 2025 aerial photo. The height of the name wall, 1.5 m, is worked out from the photograph. The figure is a plain likeness made of simple shapes after its outline in the photograph; the eagle and the panel on the pedestal are simplified. The tall poles, the flagpoles and the flower beds beside it are not drawn."
+    },
+    {
+      "id": "path-front",
+      "building": "bldg-w74268320",
+      "date": "2026-12-30",
+      "source": "A resident's photograph from Exchange Place plaza",
+      "line": [[-74.0325638, 40.7166116], [-74.0325175, 40.7168389]],
+      "drum": 2.1,
+      "revolving": [1.95, 4.25, 6.55, 8.85, 21.9, 24.2, 26.5],
+      "doors": [[11.8, 13.4], [17.0, 18.6]],
+      "windows": [[10.1, 11.7], [13.5, 15.2], [15.2, 16.9], [18.7, 20.7], [27.7, 29.6]],
+      "canopy": { "from": -0.4, "to": 29.8, "wall": 3.8, "edge": 3.3, "out": 3.1 },
+      "glass": { "from": 11.35, "to": 18.4, "low": 5.6, "high": 9.95, "deep": 6.2 },
+      "billboard": {
+        "from": 0.9,
+        "to": 9.9,
+        "z": [5.85, 9.7]
+      },
+      "why": "The canopy, the sloping glass, the walls and the tower are measured from the lidar. Doors, windows and signs are placed along the front from the photograph, to about half a metre. North of the third revolving door, and on the other three sides, nothing was seen and the look is carried on. The billboard is left plain, because what it shows changes and belongs to the advertiser."
+    }
+  ],
   "fronts": [
     {
       "id": "front-70-greene",
@@ -519,6 +560,64 @@
           "top": 21,
           "inset": -0.15,
           "colour": "#4b4c55"
+        }
+      ]
+    },
+    {
+      "id": "front-path",
+      "building": "bldg-w74268320",
+      "name": "Exchange Place PATH station",
+      "date": "2026-12-30",
+      "source": "A resident's photograph from Exchange Place plaza",
+      "why": "Grey and mauve metal panels, a canopy, revolving doors and red-framed glass on the plaza side. The other three sides are not in the photograph and are drawn to match.",
+      "zones": [
+        {
+          "name": "behind the doors",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [0, 3.8],
+          "wall": "panel",
+          "colour": "#3a2529",
+          "bare": true
+        },
+        {
+          "name": "lower band",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [3.8, 5.6],
+          "wall": "panel",
+          "colour": "#6d6366",
+          "bare": true
+        },
+        {
+          "name": "panels",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [5.6, 10],
+          "wall": "panel",
+          "colour": "#8a9298",
+          "bare": true
+        },
+        {
+          "name": "upper band",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [10, 11.7],
+          "wall": "panel",
+          "colour": "#6d6366",
+          "bare": true
+        },
+        {
+          "name": "tower",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [11.7, 18],
+          "wall": "panel",
+          "colour": "#8a9298",
+          "bare": true
+        },
+        {
+          "name": "tower band",
+          "ring": [[-74.0326171, 40.7165451], [-74.0321667, 40.7165271], [-74.032143, 40.7169314], [-74.0325934, 40.7169404]],
+          "z": [18, 19.8],
+          "wall": "panel",
+          "colour": "#6d6366",
+          "bare": true
         }
       ]
     }

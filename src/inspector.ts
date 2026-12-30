@@ -249,6 +249,7 @@ export function renderInspector(sel: Selection, world: World): string {
         ${closedNote(p)}${soonNote(p)}
         ${p.baseline?.name ? `<p class="src-note">On the map as ${esc(p.baseline.name)}.</p>` : ''}
         ${p.local ? `<p class="src-note">Not on the map. ${esc(p.local.placed)}</p>` : ''}
+        ${p.drawnFrom ? `<p class="src-note">Drawn from: ${esc(p.drawnFrom)}. ${esc(p.drawnWhy)}</p>` : ''}
         ${linkButtons(p) ? `<div class="links">${linkButtons(p)}</div>` : ''}
         ${p.linkSrc ? `<p class="src-note">${{ opened: 'Site opened and checked', search: 'Found by searching the business’s own site, which turns away automated checks', toast: 'No working site of its own was found. The menu is the restaurant’s page on Toast, an ordering service, found by search' }[p.linkSrc]}, ${esc(world.meta.linksChecked)}. Menus change, so ask the restaurant if it matters.</p>` : isFood(p) && !p.closed ? `<p class="src-note">No website or menu of its own was found, ${esc(world.meta.linksChecked)}.</p>` : ''}
         ${section('Details', kv([

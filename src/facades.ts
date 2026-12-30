@@ -14,7 +14,7 @@ type Ring = [number, number][];
 /** One prism of a building, in data coordinates and metres above sea level. */
 export interface Block { rings: Ring[]; bottom: number; top: number }
 
-const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7 };
+const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7, panel: 8 };
 const ROOF = 10, TRIM = 11;
 const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, PALE = 256, ROUND = 512, SEGMENT = 1024, FRAME: Record<string, number> = { green: 2048, red: 4096, brown: 6144 };
 
@@ -294,12 +294,12 @@ export class FacadeLayer {
       const u0 = spans[i - 1], u1 = spans[i], um = (u0 + u1) / 2, here = zones.filter((z) => within([z.ring], w.ax + w.dx * um, w.ay + w.dy * um)), at = (h: number) => here.find((z) => h > z.z[0] && h < z.z[1]);
       const levels = order([k.ground, ...here.flatMap((z) => z.z)], k.lo, k.hi);
       for (let j = 1; j < levels.length; j++) {
-        const z0 = levels[j - 1], z1 = levels[j], z = at((z0 + z1) / 2), c = z ? this.tmp.set(z.colour).clone() : colour, own = z?.windows, onStreet = !own && z1 <= k.ground + .01;
+        const z0 = levels[j - 1], z1 = levels[j], z = at((z0 + z1) / 2), c = z ? this.tmp.set(z.colour).clone() : colour, own = z?.windows, onStreet = !own && !z?.bare && z1 <= k.ground + .01;
         const p: Pattern = own ? { style: own.style === 'sash' ? SASH : LOFT, bay: own.bay ?? 9, wide: 1, sill: own.sill / own.floor, tall: own.height / own.floor, max: own.width } : z && !onStreet ? PATTERN[z.kind ?? 'shed'] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED && !own, run = whole ? w.run : u1 - u0, bays = own?.count ?? Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = z && !onStreet ? (whole ? w.u : -u0) : w.u;
         const ww = z && !onStreet ? Math.min(bw * (own ? .8 : p.wide), p.max) : k.ww, top = z ? Math.min(k.eave, zones.reduce((h, o) => (o.wall === z.wall && here.includes(o) && o.z[0] <= h && o.z[1] > h ? o.z[1] : h), z.z[1])) : k.eave;
         const draw = (a: number, b: number, flag: number) => {
           if (b - a < .01) return;
-          const fh = own?.floor ?? k.floor, A = [MAT[z?.wall ?? this.buildings[bi].facade.wall], fh, own?.first ?? k.first, own ? z!.z[1] + .3 : top], B = [bi, k.flags | flag | (z?.pale ? PALE : 0) | (own ? (own.arch === 'round' ? ROUND : own.arch ? SEGMENT : 0) + (FRAME[own.frame ?? ''] ?? 0) : 0) | ((p.style === PUNCHED || own) && run < 1.7 ? BLANK : 0), p.style, bw], W = [ww, p.sill * fh, p.tall * fh, k.below];
+          const fh = own?.floor ?? k.floor, A = [MAT[z?.wall ?? this.buildings[bi].facade.wall], fh, own?.first ?? k.first, own ? z!.z[1] + .3 : top], B = [bi, (z?.bare ? 0 : k.flags) | flag | (z?.pale ? PALE : 0) | (own ? (own.arch === 'round' ? ROUND : own.arch ? SEGMENT : 0) + (FRAME[own.frame ?? ''] ?? 0) : 0) | (z?.bare || ((p.style === PUNCHED || own) && run < 1.7) ? BLANK : 0), p.style, bw], W = [ww, p.sill * fh, p.tall * fh, k.below];
           const v = (u: number, h: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, g + h, nx, ny, 0, from + u, h, A, B, W, c);
           v(a, z0); v(b, z0); v(b, z1); v(a, z0); v(b, z1); v(a, z1);
         };
@@ -563,7 +563,7 @@ if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(c
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v6-' + photoKey : 'jc-facade-v5';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v8-' + photoKey : 'jc-facade-v7';
   return mat;
 }
 
@@ -743,6 +743,7 @@ Surface surface() {
 #endif
   if (m > 5.5) rough = .35;
   wall *= .92 + .12 * obNoise(uv * vec2(.3, .8) + seed * 13.0);
+  if (m > 7.5) { float x = abs(fract(uv.x / 1.9 + .5) - .5) * 1.9; wall *= 1.0 - .5 * (1.0 - smoothstep(.014, .014 + fw.x, x)) * vis(fw.x, .15); rough = .5; } // joints between panels
   vec3 trim = m < 1.5 ? vec3(.21, .125, .09) : m > 4.5 ? vec3(.42, .41, .39) : vec3(.55, .50, .42);
 
   // raised basement and water table in the trim stone

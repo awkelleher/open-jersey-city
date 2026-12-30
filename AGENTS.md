@@ -51,6 +51,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/transit.ts`: platforms, canopies, wires, PATH entrances, route lines and the illustrative trams.
 - `src/backdrop.ts`: the skyline, far shores and river beyond the model. `scripts/lib/skyline.mjs` picks and shapes its data.
 - `src/liberty.ts`: the Statue of Liberty. `src/lookout.ts`: her name on screen and the closer look.
+- `src/landmarks.ts`: the Katyn Memorial and the front of the Exchange Place PATH station, from `landmarks` in `config/local_features.json`. Leave advertising blank.
 - `src/clock.ts`: the Colgate Clock. `src/boats.ts`: moored and moving boats, and `FerryRuns`, the ferries' rules without graphics.
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.

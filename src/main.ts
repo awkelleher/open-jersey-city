@@ -28,6 +28,7 @@ import { Backdrop, LAND } from './backdrop';
 import { Lookout } from './lookout';
 import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
+import { KatynMemorial, PathFront } from './landmarks';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
 import { Garage } from './garage';
@@ -114,7 +115,7 @@ async function main() {
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -179,7 +180,7 @@ async function main() {
     world.places.pois.forEach((p, i) => {
       const st = CAT_STYLE[p.cat] || CAT_STYLE.amenity;
       if (!p.landmark && p.cat !== 'business') return;
-      specs.push({ text: p.name, cls: 'poi', dot: st[2], x: p.x, y: p.g + (p.id === world.places.clock?.id ? 30 : 8), z: -p.y, priority: st[0], maxDist: st[1], minDist: p.cat === 'business' ? 55 : 0, layer: 'landmarks', onClick: () => select({ kind: 'poi', index: i, f: p }, true) });
+      specs.push({ text: p.name, cls: 'poi', dot: st[2], x: p.x, y: p.g + (p.id === world.places.clock?.id ? 30 : p.id === world.places.landmarks?.katyn?.id ? 11 : 8), z: -p.y, priority: st[0], maxDist: st[1], minDist: p.cat === 'business' ? 55 : 0, layer: 'landmarks', onClick: () => select({ kind: 'poi', index: i, f: p }, true) });
     });
     labels = new LabelLayer($('#labels'), specs);
   }
@@ -224,7 +225,7 @@ async function main() {
     if (trams) trams.group.visible = layerState.transit || passenger.aboard?.carrier === trams;
     if (boats) boats.group.visible = layerState.boats;
     if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
-    if (clock) clock.group.visible = layerState.buildings;
+    for (const q of [clock, katyn, pathFront]) if (q) q.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
     if (fences) fences.group.visible = layerState.parks;
     showGarages();
@@ -827,6 +828,7 @@ async function main() {
     if (trees && layerState.trees) targets.push(trees.crowns);
     if (stops && layerState.transit) targets.push(...stops.pickables);
     if (clock && layerState.buildings) targets.push(...clock.pickables);
+    if (katyn && layerState.buildings) targets.push(...katyn.pickables);
     if (fences && layerState.parks) targets.push(...fences.pickables);
     if (monument && layerState.buildings) targets.push(...monument.children);
     if (layerState.streets) targets.push(streets.streets);
@@ -1514,6 +1516,9 @@ async function main() {
     if (world.places.clock) clock ??= new ColgateClock(world.places.clock);
     scene.add(objects.group, stops.group, stations.group, trams!.group, boats.group, ferries.group);
     if (clock) scene.add(clock.group);
+    const known = world.places.landmarks;
+    if (known?.katyn && !katyn) { katyn = new KatynMemorial(known.katyn, ground); footprints.clutter.push(katyn.blocked); scene.add(katyn.group); }
+    if (known?.['path-front'] && !pathFront) { pathFront = new PathFront(known['path-front']); scene.add(pathFront.group); }
     if (world.history && !historyWalk) {
       monument = battleMonument(world.history.monument);
       historyWalk = new HistoryWalk(world.history, ground, {

@@ -45,6 +45,11 @@ export class Footways {
     this.main = [...size].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
     this.group = group;
   }
+  /** Some mapped paths run under a building that is solid here. They are used only when there is no other way. */
+  private free(s: Seg, from: number, to: number) {
+    for (let d = from + .5; d < to; d += 1) if (!this.open(s.ax + s.hx * d, s.ay + s.hy * d)) return false;
+    return true;
+  }
   private corners() {
     const at = new Map<string, number[]>(), known = (x: number, y: number) => {
       const cx = Math.round(x), cy = Math.round(y);
@@ -77,7 +82,7 @@ export class Footways {
     }
     for (const [s, list] of this.cuts) {
       list.sort((a, b) => a[0] - b[0]);
-      for (let i = 1; i < list.length; i++) if (list[i][1] !== list[i - 1][1]) this.join(list[i - 1][1], list[i][1], (list[i][0] - list[i - 1][0]) * this.effort(s), s.ri);
+      for (let i = 1; i < list.length; i++) if (list[i][1] !== list[i - 1][1]) this.join(list[i - 1][1], list[i][1], (list[i][0] - list[i - 1][0]) * this.effort(s) * (this.only || this.free(s, list[i - 1][0], list[i][0]) ? 1 : 12), s.ri);
     }
   }
   private effort(s: Seg) { return EFFORT[this.net.roads[s.ri].kind] ?? 1.5; }

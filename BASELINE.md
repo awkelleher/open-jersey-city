@@ -29,6 +29,16 @@ Both are *estimated* and flagged for review. They are entered in `lidarGaps` in 
 - The steps of the podium along Greene and Grand streets are read from the same returns: the 90th percentile inside each step, from 27.5 to 38.1 m.
 - It is entered in `lidarSteps` in `config/area.json`. Every other tower mapped as a part of a larger outline was compared with what is drawn, and no other named tower had this fault.
 
+## Landmarks from photographs
+
+The Katyn Memorial and the front of the Exchange Place PATH station are listed under `landmarks` in `config/local_features.json`. `src/landmarks.ts` draws them.
+
+- *Measured* from the lidar: the memorial's place, its pedestal (5.4 m) and the highest return on the figure (9.0 m); the station's canopy, sloping glass, walls (11.7 m) and tower (19.8 m).
+- *Traced* from the 2025 aerial photo: the memorial's curved name wall and seats, and the edges of the station's glass.
+- *Estimated* from a resident's photographs: the height of the name wall, 1.5 m, and where the station's doors, windows and signs stand along its front, to about half a metre.
+- *Illustrative*: the figure, a plain likeness of simple shapes after its outline in the photograph, and the eagle and panel on its pedestal. The three sides of the station that were not photographed are drawn to match.
+- The station's billboard is left plain. What it shows changes, and the picture belongs to the advertiser.
+
 ## Sloping roofs
 
 The plain rule draws flat blocks. The Grand View, 61 Grand Street, has slate slopes and a tower with a pointed roof, so its steps are also entered in `lidarSteps`.
@@ -83,7 +93,7 @@ All values in metres. An asterisk marks a height the published list itself estim
 
 ## Streets
 
-Width comes from the OpenStreetMap width tag, or an *estimate* from class and lanes. Where sidewalks are mapped on both sides, the drawn street is narrowed to the gap between them. It is never widened.
+Width comes from the OpenStreetMap width tag, or an *estimate* from class and lanes. Where sidewalks are mapped on both sides, the drawn street is narrowed to the gap between them. It is never widened. A street tagged `motor_vehicle=no` is drawn as paving for people, and no cars are put on it. That is the case for the plaza end of Exchange Place.
 
 ## Use and year built
 

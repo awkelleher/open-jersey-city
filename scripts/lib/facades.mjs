@@ -13,7 +13,7 @@ export const KINDS = {
   midrise: 'Modern mid-rise', slab: 'Postwar tower', homes: 'Glass residential tower', glass: 'Glass office tower', office: 'Office block',
   civic: 'Civic building', church: 'Place of worship', garage: 'Garage', shop: 'Single-storey shop', shed: 'Small structure',
 };
-export const WALLS = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
+export const WALLS = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', siding: 'Siding on a wood frame', concrete: 'Concrete', panel: 'Metal panels', glass: 'Glass', metal: 'Metal' };
 
 /** Typical floor-to-floor height by kind, used only when no storey count is on record. */
 const FLOOR_M = { rowhouse: 3.3, tenement: 3.2, apartment: 3.2, loft: 4, townhouse: 3, midrise: 3.2, slab: 3, homes: 3.1, glass: 4.2, office: 4, civic: 4.2, church: 6, garage: 3.2, shop: 4, shed: 4 };

@@ -108,6 +108,8 @@ export interface Tree extends Correctable {
   x: number; y: number; g: number;
   dbh?: number; dbhSuspect?: boolean; common?: string; sci?: string; genus?: string; planted?: number; condition?: string; site?: string;
   park?: boolean; wires?: boolean; address?: string; src: 'city' | 'osm'; leafType?: string; surveyed?: string;
+  /** metres it was moved, to stand on the bank instead of in the water */
+  moved?: number;
 }
 
 export type BikeSideKind = 'track' | 'buffered' | 'lane' | 'shared';

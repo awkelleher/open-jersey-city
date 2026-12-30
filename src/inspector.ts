@@ -162,7 +162,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="insp-kind">${t.park ? 'Park tree' : 'Street tree'}</div>
         <h2 class="insp-title">${esc(t.common || t.sci || 'Tree')}</h2>
         <p class="insp-sub"><em>${esc(t.sci || '')}</em></p>
-        <div class="badges">${t.src === 'city' ? badge('measured', 'City tree inventory') : badge('measured', 'OpenStreetMap')}${badge('illustrative', 'Crown shape illustrative')}${t.verified ? badge('verified', 'Community-verified') : ''}</div>
+        <div class="badges">${t.src === 'city' ? badge('measured', 'City tree inventory') : badge('measured', 'OpenStreetMap')}${t.moved ? badge('estimated', `Moved ${num(t.moved, 1)} m onto the bank`) : ''}${badge('illustrative', 'Crown shape illustrative')}${t.verified ? badge('verified', 'Community-verified') : ''}</div>
         ${section('Inventory record', kv([
           ['Trunk diameter', t.dbh ? `${esc(t.dbh)} in DBH <small>(${num(t.dbh * 2.54)} cm)</small>${t.dbhSuspect ? ' <span class="badge estimated">unusually large: please verify</span>' : ''}` : undefined],
           ['Condition', esc(t.condition)],

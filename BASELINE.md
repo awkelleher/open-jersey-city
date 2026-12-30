@@ -122,7 +122,7 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 
 ## Trees
 
-Position, species, trunk width and condition are as surveyed. Stumps are left out. An OpenStreetMap tree is added only if no city tree is within 4 m. In street view, trees that stand in a drawn roadway or inside a building outline are hidden.
+Position, species, trunk width and condition are as surveyed. Stumps are left out. An OpenStreetMap tree is added only if no city tree is within 4 m. A tree mapped up to 3 m outside the shoreline is drawn 1 m inside it, and its record says so (*estimated*). In street view, trees that stand in a drawn roadway or inside a building outline are hidden.
 
 ## Ground imagery
 

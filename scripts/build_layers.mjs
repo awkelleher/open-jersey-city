@@ -574,8 +574,28 @@ for (const e of osmTrees.elements.filter((q) => q.type === 'node' && q.tags?.nat
   const [x, y] = project(e.lon, e.lat);
   if (!nearTree(x, y, 4)) addTree({ id: `tree-osm-${e.id}`, x: r1(x), y: r1(y), g: deckAt(x, y), leafType: e.tags.leaf_type, src: 'osm' });
 }
+// A tree mapped a little outside the shoreline stands on the bank, not in front of the sea wall.
+const BANK = 1, OFFSHORE = 3; // metres
+const pairsOf = (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]));
+const waters = landcover.filter((l) => l.kind === 'water').map((l) => l.rings.map(pairsOf));
+const afloat = (x, y) => waters.some((w) => pointInPolygon([x, y], w)) && !stages.some((s) => pointInPolygon([x, y], s.rings));
+let ashore = 0;
+for (const t of trees) {
+  if (!afloat(t.x, t.y)) continue;
+  let near = { d: Infinity };
+  for (const ring of waters.flat()) ring.forEach(([ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length], q = Math.max(0, Math.min(1, ((t.x - ax) * (bx - ax) + (t.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1e-9)));
+    const x = ax + (bx - ax) * q, y = ay + (by - ay) * q, d = Math.hypot(x - t.x, y - t.y);
+    if (d < near.d) near = { d, x, y };
+  });
+  if (near.d > OFFSHORE || near.d < 1e-6) continue;
+  const x = r1(near.x + (near.x - t.x) / near.d * BANK), y = r1(near.y + (near.y - t.y) / near.d * BANK);
+  if (afloat(x, y)) continue;
+  Object.assign(t, { moved: r1(Math.hypot(x - t.x, y - t.y)), x, y, g: deckAt(x, y) });
+  ashore++;
+}
 const treeRows = osmTrees.elements.filter((q) => q.type === 'way').map((e) => ({ id: `osm-way-${e.id}`, c: flat(lineOf(e)) }));
-console.log(`  trees: ${cityCount} city, ${trees.length - cityCount} more from OpenStreetMap, ${stumps} stumps left out`);
+console.log(`  trees: ${cityCount} city, ${trees.length - cityCount} more from OpenStreetMap, ${stumps} stumps left out, ${ashore} moved ashore`);
 
 // ---------------------------------------------------------------- mapped street furniture
 const furniture = raw('osm_furniture.json');
@@ -899,7 +919,7 @@ const layers = [
   {
     id: 'trees', title: 'Trees', file: 'public/data/trees.json', group: 'Trees', source: 'Jersey City Office of Sustainability tree inventory; OpenStreetMap natural=tree', sourceUrl: AREA.sources.trees.page, license: 'City inventory: NO LICENSE STATED by the publisher; OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors',
     snapshot: AREA.sources.trees.surveyed, featureCount: trees.length, provenance: 'measured+illustrative', breakdown: { city: cityCount, openStreetMap: trees.length - cityCount, stumpsSkipped: stumps },
-    notes: 'Position, species, trunk width and condition are as surveyed. Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.',
+    notes: `Position, species, trunk width and condition are as surveyed, except that ${ashore} mapped just outside the shoreline ${ashore === 1 ? 'is' : 'are'} drawn 1 m inside it (estimated). Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.`,
     gaps: 'The city surveyed street trees in 2020 and 2021. Later planting and removal are not shown, and many park and private trees are missing.',
   },
   {

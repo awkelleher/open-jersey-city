@@ -254,6 +254,8 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(share(all, (f) => f.deckSrc === 'measured') > 0.9, `decks measured: ${(share(all, (f) => f.deckSrc === 'measured') * 100).toFixed(0)}%`);
   ok(lc.docks.every((f) => ['osm', 'estimated'].includes(f.wSrc) && f.w > 0.5 && f.w < 10), 'dock widths are plausible and labelled');
   const swept = [...transit.stations, ...transit.busStops, ...trees.features, ...objects].filter((f) => wet(f.x, f.y) && !pierAt(f.x, f.y));
+  const wading = trees.features.filter((f) => wet(f.x, f.y) && !pierAt(f.x, f.y));
+  ok(!wading.length, `no tree stands in the water: ${wading.length}${few(wading)}`);
   ok(swept.length <= EXPECT.afloatMax, `things standing in open water: ${swept.length}${few(swept)}`);
 }
 
@@ -301,7 +303,7 @@ ok((AREA.ferriesRunning ?? []).every((id) => transit.ferries.some((f) => f.id ==
 {
   const T = trees.features, city = T.filter((t) => t.src === 'city');
   ok(city.length >= EXPECT.treesMin, `city trees: ${city.length} ≥ ${EXPECT.treesMin}`);
-  const FIELDS = ['id', 'x', 'y', 'g', 'dbh', 'common', 'sci', 'genus', 'condition', 'site', 'wires', 'address', 'surveyed', 'src', 'leafType', 'verified', 'corrections', 'baseline', 'note'];
+  const FIELDS = ['id', 'x', 'y', 'g', 'dbh', 'common', 'sci', 'genus', 'condition', 'site', 'wires', 'address', 'surveyed', 'moved', 'src', 'leafType', 'verified', 'corrections', 'baseline', 'note'];
   const extra = [...new Set(T.flatMap((t) => Object.keys(t)))].filter((k) => !FIELDS.includes(k));
   ok(!extra.length, `trees carry only tree facts, no surveyor names or comments${few(extra)}`);
   const cache = path.join(ROOT, 'data', 'raw', 'city_trees.json');

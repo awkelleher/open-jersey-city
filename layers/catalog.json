@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T21:46:01.865Z",
+  "generated": "2026-12-30T15:01:38.130Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -272,7 +272,7 @@
         "openStreetMap": 187,
         "stumpsSkipped": 34
       },
-      "notes": "Position, species, trunk width and condition are as surveyed. Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.",
+      "notes": "Position, species, trunk width and condition are as surveyed, except that 1 mapped just outside the shoreline is drawn 1 m inside it (estimated). Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.",
       "gaps": "The city surveyed street trees in 2020 and 2021. Later planting and removal are not shown, and many park and private trees are missing.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },

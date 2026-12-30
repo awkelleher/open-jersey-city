@@ -1,46 +1,111 @@
-// The test block's ground: concrete from the mapped sidewalk up to the house fronts, in place of the
-// stretched aerial photo, and cars along the curbs. Where the houses and sidewalks stand is mapped;
-// the slabs, their wear and every car are illustrative.
+// The ground between the sidewalk and the house fronts: concrete up to the walls, in place of the
+// stretched aerial photo. Where the houses and sidewalks stand is mapped; that the strip is concrete,
+// its slabs and their wear are illustrative. Mapped lawns and parks, and open ground, keep the photo.
 import * as THREE from 'three';
-import { BLOCK } from './block';
-import { carContact, contactPlane } from './contact';
+import { nextFrame, type World } from './data';
 import type { Footprints } from './footprints';
 import { ribbonMaterial, roadMaterial } from './linear';
-import { carLamps, carShapes, mergeGeos } from './ride';
+import type { RoadNet } from './roadnet';
 
 type Ground = (x: number, y: number) => number;
-const rand = (n: number, salt: number) => { const s = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** A straight piece of sidewalk and the side of it the houses are on: 1 is left of a → b. */
+export interface Walk { ax: number; ay: number; bx: number; by: number; halfW: number; side: number }
 
-/** `street`: height of the drawn street and sidewalks. */
-export function buildPaving(street: Ground, ground: Ground, footprints: Footprints) {
-  const pos: number[] = [], uv: number[] = [], info: number[] = [], STEP = 0.5, ROWS = 6;
-  const n = Math.floor((BLOCK.long - 5) / STEP), FROM = 9;
-  for (const side of [1, -1]) {
-    const edge: number[] = [], wall: number[] = [];
+/** How far from the sidewalk the fronts may stand, how wide an opening between houses is still paved, how far round a corner, and the sampling. */
+const REACH = 6.5, OPENING = 14, GAP = 5, STEP = 1, ROWS = 3;
+const GREEN = new Set(['park', 'grass', 'garden', 'pitch', 'playground', 'recreation', 'cemetery', 'wood', 'scrub', 'water', 'pier']);
+
+function onGreen(world: World) {
+  const areas = world.landcover.filter((l) => GREEN.has(l.kind)).map((l) => {
+    const r = l.rings[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+    return { r, x0, y0, x1, y1 };
+  });
+  return (x: number, y: number) => areas.some(({ r, x0, y0, x1, y1 }) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+    let inside = false;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
+    return inside;
+  });
+}
+
+/** `street`: height of the drawn street and sidewalks. `extra`: sidewalks that are drawn but not mapped. */
+export async function buildPaving(world: World, net: RoadNet, extra: Walk[], street: Ground, ground: Ground, footprints: Footprints) {
+  const walks: Walk[] = [...extra], roads = net.roads, green = onGreen(world);
+  for (const s of net.segs) {
+    if (roads[s.ri].kind !== 'sidewalk' || roads[s.ri].bridge) continue;
+    const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+    const near = net.nearest(mx, my, 18, (q) => q.drive && Math.abs(q.hx * s.hx + q.hy * s.hy) > .79);
+    if (near) walks.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, halfW: s.halfW, side: s.hx * (near.py - s.ay) - s.hy * (near.px - s.ax) > 0 ? -1 : 1 });
+  }
+  const pos: number[] = [], uv: number[] = [], info: number[] = [], idx: number[] = [];
+  let start = performance.now(), slab = 0;
+  for (const w of walks) {
+    if (performance.now() - start > 24) { await nextFrame(); start = performance.now(); }
+    const len = Math.hypot(w.bx - w.ax, w.by - w.ay);
+    if (len < .6) continue;
+    const hx = (w.bx - w.ax) / len, hy = (w.by - w.ay) / len, ox = -hy * w.side, oy = hx * w.side;
+    const n = Math.max(1, Math.round(len / STEP)), at = (i: number, v: number): [number, number] => { const d = i / n * len; return [w.ax + hx * d + ox * (w.halfW + v), w.ay + hy * d + oy * (w.halfW + v)]; };
+    // how far out the wall is at each step; -1 where there is none, or another street or a lawn comes first
+    const wall: number[] = [];
     for (let i = 0; i <= n; i++) {
-      const u = FROM + i * STEP;
-      let last = 0, hit = 0;
-      for (let v = 4.6; v < 8.4; v += 0.05) { const [x, y] = BLOCK.at(u, v * side); if (street(x, y) > ground(x, y) + 0.34) last = v; }
-      for (let v = 7; v < 15 && !hit; v += 0.1) { const [x, y] = BLOCK.at(u, v * side); if (footprints.at(x, y) >= 0) hit = v; }
-      edge.push(last > 0 && last < 8 ? last : 0); wall.push(hit);
-    }
-    const found = edge.filter(Boolean).sort((a, b) => a - b), usual = found[found.length >> 1] ?? 6.8;
-    const fronts = wall.filter(Boolean).sort((a, b) => a - b), line = fronts[fronts.length >> 1] ?? 11.8;
-    // Falls from the sidewalk to a little above the measured ground at the houses.
-    const point = (u: number, v: number, v0: number) => {
-      const [x, y] = BLOCK.at(u, v * side), [ex, ey] = BLOCK.at(u, (v0 - 0.12) * side), t = Math.min(1, Math.max(0, (v - v0) / (line - v0)));
-      const g = ground(x, y);
-      return [x, Math.max(g + 0.05, (street(ex, ey) + 0.012) * (1 - t) + (g + 0.17) * t), -y];
-    };
-    for (let i = 0; i < n; i++) {
-      const u0 = FROM + i * STEP, u1 = u0 + STEP, a = (edge[i] || usual) - 0.2, b = (edge[i + 1] || usual) - 0.2;
-      const far = Math.max(wall[i] || line, wall[i + 1] || line) + 0.35;
-      for (let k = 0; k < ROWS; k++) {
-        const at = (u: number, v0: number, q: number): [number[], number] => { const v = v0 + (far - v0) * q / ROWS; return [point(u, v, v0), v]; };
-        const P = at(u0, a, k), Q = at(u1, b, k), R = at(u1, b, k + 1), S = at(u0, a, k + 1);
-        const quad: [[number[], number], number][] = side > 0 ? [[P, u0], [Q, u1], [R, u1], [P, u0], [R, u1], [S, u0]] : [[P, u0], [R, u1], [Q, u1], [P, u0], [S, u0], [R, u1]];
-        for (const [[p, v], u] of quad) { pos.push(...p); uv.push(u, v); info.push(11, 1000, line, side); }
+      const solid = (v: number) => footprints.at(...at(i, v)) >= 0, last = wall[i - 1] ?? -1;
+      let hit = -1;
+      // most fronts line up with the one before
+      if (last > .3 && solid(last + .06) && !solid(last - .06)) hit = last;
+      else {
+        for (let v = 0; v <= REACH; v += .8) if (solid(v)) { hit = v; break; }
+        if (hit > 0) { let lo = Math.max(0, hit - .8); for (let k = 0; k < 4; k++) { const mid = (lo + hit) / 2; if (solid(mid)) hit = mid; else lo = mid; } }
       }
+      if (hit > .15) for (const v of [hit * .5, hit - .1]) {
+        const [x, y] = at(i, v);
+        if (green(x, y) || net.nearest(x, y, 12, (q) => (q.drive || roads[q.ri].kind === 'sidewalk') && Math.abs(q.hx * hx + q.hy * hy) < .8, (q, _, d) => d < q.halfW)) { hit = -1; break; }
+      }
+      wall.push(hit);
+    }
+    // in front of an opening between houses the paving is as deep as at the nearer of the two
+    for (let i = 1; i < wall.length; i++) if (wall[i] < 0 && wall[i - 1] >= 0) {
+      let j = i; while (j < wall.length && wall[j] < 0) j++;
+      if (j < wall.length && (j - i) / n * len <= OPENING) {
+        const deep = Math.min(wall[i - 1], wall[j]);
+        for (let k = i; k < j; k++) { const [x, y] = at(k, deep * .5), [p, q] = at(k, deep); if (!green(x, y) && !green(p, q) && street(x, y) < ground(x, y) + .2) wall[k] = deep; }
+      }
+      i = j;
+    }
+    // round the corner of a block, as far as the next sidewalk; only from the streets running east and west, so it is laid once
+    let before = 0;
+    if (Math.abs(hx) > Math.abs(hy)) for (const end of [0, 1]) {
+      // the sidewalk may run on past the corner of the last house
+      const step = len / n, reach = Math.floor(GAP / step), known = wall.map((v, i) => v > .3 ? i : -1).filter((i) => i >= 0), from = end ? known[known.length - 1] : known[0], out: number[] = [];
+      if (from === undefined || (end ? n - from : from) > reach) continue;
+      const deep = wall[from];
+      for (let k = 1; k <= reach; k++) {
+        const i = end ? from + k : from - k;
+        if ([.3, deep * .5, deep].some((v) => { const [x, y] = at(i, v); return street(x, y) > ground(x, y) + .2 || footprints.at(x, y) >= 0 || green(x, y); })) break;
+        if (i >= 0 && i <= n) wall[i] = deep; else out.push(deep);
+      }
+      if (end) wall.push(...out); else { wall.unshift(...out); before = out.length; }
+    }
+    const known = wall.filter((v) => v > 0).sort((a, b) => a - b), line = known[known.length >> 1];
+    if (line === undefined) continue;
+    slab++;
+    let row = -1;
+    for (let i = 0; i < wall.length; i++) {
+      const joined = wall[i] >= 0 && (wall[i - 1] >= 0 || wall[i + 1] >= 0);
+      if (!joined) { row = -1; continue; }
+      // under the wall itself, and as deep as the neighbours, so no corner is left bare
+      const far = Math.max(wall[i], wall[i - 1] ?? 0, wall[i + 1] ?? 0) + .35, first = pos.length / 3, along = (i - before) / n * len;
+      const [ex, ey] = at(i - before, -.12), top = street(ex, ey) + .012;
+      for (let k = 0; k <= ROWS; k++) {
+        const v = -.2 + (far + .2) * k / ROWS, [x, y] = at(i - before, v), g = ground(x, y), t = Math.min(1, Math.max(0, v / Math.max(.3, wall[i])));
+        // falls from the sidewalk to a little above the measured ground at the houses
+        pos.push(x, Math.max(g + .05, top * (1 - t) + (g + .17) * t), -y); uv.push(along, v); info.push(11, 1000, Math.max(.3, wall[i]), slab % 7);
+      }
+      if (row >= 0) for (let k = 0; k < ROWS; k++) {
+        const a = row + k, b = first + k;
+        if (w.side > 0) idx.push(a, b, b + 1, a, b + 1, a + 1); else idx.push(a, b + 1, b, a, a + 1, b + 1);
+      }
+      row = first;
     }
   }
   const g = new THREE.BufferGeometry(), count = pos.length / 3, colour = new THREE.Color('#9d998f'), col = new Float32Array(pos.length);
@@ -50,92 +115,9 @@ export function buildPaving(street: Ground, ground: Ground, footprints: Footprin
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aRUv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('aRInfo', new THREE.Float32BufferAttribute(info, 4));
+  g.setIndex(idx);
   const flat = ribbonMaterial(-2), real = roadMaterial(-2), mesh = new THREE.Mesh(g, flat as THREE.Material);
   mesh.name = 'paving';
   mesh.receiveShadow = true;
   return { mesh, setRealistic(on: boolean) { mesh.material = on ? real : flat; } };
-}
-
-const PAINT = ['#0d0e10', '#17191c', '#e4e4e1', '#d5d6d4', '#8b8f92', '#5c6166', '#a9adb0', '#23324a', '#5a1719', '#2d3a34', '#b9b2a2', '#31455c'];
-/** Three body shapes from one: a saloon, a taller crossover and a short hatchback. */
-const SHAPES = [
-  { tall: 1, long: 1, rear: 0 },
-  { tall: 1.13, long: 1.02, rear: 0.46 },
-  { tall: 1.04, long: 0.88, rear: 0.4 },
-];
-
-export class ParkedCars {
-  group = new THREE.Group();
-  readonly cars: { u: number; v: number; long: number }[] = [];
-
-  constructor(surface: Ground) {
-    this.group.name = 'parked-cars';
-    const spots: { kind: number; u: number; v: number; paint: string }[] = [];
-    // Clear of the corners, and a few gaps. Sussex Street is one-way, so they all face the same way.
-    for (const side of [1, -1]) for (let u = 18, i = 0; u < BLOCK.long - 15; u += 5.5 + rand(i, side + 3) * 0.7, i++) {
-      if (rand(i, side + 8) < 0.13) continue;
-      const r = rand(i, side + 5), kind = r < 0.36 ? 0 : r < 0.8 ? 1 : 2;
-      spots.push({ kind, u: u + rand(i, side) * 0.25, v: side * (3.9 + rand(i, side + 11) * 0.12), paint: PAINT[Math.floor(rand(i, side + 20) * PAINT.length)] });
-      this.cars.push({ u, v: side * 3.95, long: 4.6 * SHAPES[kind].long });
-    }
-    const shape = carShapes(), lamps = [carLamps(1), carLamps(-1)];
-    const tint = (g: THREE.BufferGeometry, hex: string) => {
-      const q = g.index ? g.toNonIndexed() : g.clone(), c = new THREE.Color(hex), n = q.getAttribute('position').count, a = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-      for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
-      return q.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    };
-    const join = (list: THREE.BufferGeometry[]) => {
-      const out = mergeGeos(list), col: number[] = [];
-      for (const g of list) col.push(...(g.getAttribute('color').array as Float32Array));
-      return out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    };
-    const parts = [tint(shape.trim, '#17181a'), tint(lamps[0].housing, '#3b3e42'), tint(lamps[1].housing, '#2a0f0e'), tint(lamps[0].lens, '#dfe4e5'), tint(lamps[1].lens, '#6d1512')];
-    for (const x of [-1, 1]) for (const z of [-1.38, 1.38]) {
-      parts.push(tint(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18).rotateZ(Math.PI / 2).translate(x * 0.82, 0.33, z), '#121213'));
-      parts.push(tint(new THREE.CylinderGeometry(0.225, 0.225, 0.02, 18).rotateZ(Math.PI / 2).translate(x * 0.938, 0.33, z), '#3a3c3f'));
-      for (let j = 0; j < 5; j++) { const a = j * Math.PI * 0.4; parts.push(tint(new THREE.BoxGeometry(0.022, 0.2, 0.055).translate(0, 0.11, 0).rotateX(a).translate(x * 0.948, 0.33, z), '#a9adb0')); }
-    }
-    for (const end of [-1, 1]) parts.push(tint(new THREE.BoxGeometry(0.47, 0.145, 0.036).translate(0, 0.536, 2.305 * end), '#cfcdbf'));
-    const detail = join(parts), glass = shape.glass.index ? shape.glass.toNonIndexed() : shape.glass;
-    const bend = (g: THREE.BufferGeometry, s: (typeof SHAPES)[number]) => {
-      const q = g.clone(), p = q.getAttribute('position');
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i), z = p.getZ(i), back = THREE.MathUtils.smoothstep(-z, 0.35, 1.22);
-        const wheel = Math.abs(Math.abs(z) - 1.38) < 0.4 && y < 0.72;
-        p.setZ(i, (z - (s.rear * back * THREE.MathUtils.smoothstep(y, 0.85, 1.46))) * s.long);
-        p.setY(i, wheel || y < 0.72 ? y : 0.72 + (y - 0.72) * (1 + (s.tall - 1) * 2.2));
-      }
-      return q;
-    };
-    const paint = new THREE.MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
-    const dull = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
-    const pane = new THREE.MeshStandardMaterial({ color: '#10161b', roughness: 0.08, metalness: 0.55, envMapIntensity: 1.5 });
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-    const shade = new THREE.InstancedMesh(contactPlane(2.7, 5.5, 0.03), carContact(), spots.length);
-    let k = 0;
-    SHAPES.forEach((s, kind) => {
-      const mine = spots.filter((p) => p.kind === kind);
-      const meshes = [[shape.body, paint], [glass, pane], [detail, dull]].map(([g, mat]) => new THREE.InstancedMesh(bend(g as THREE.BufferGeometry, s), mat as THREE.Material, mine.length));
-      mine.forEach((p, i) => {
-        const [x, y] = BLOCK.at(p.u, p.v), h = (d: number) => surface(...BLOCK.at(p.u - d, p.v)), front = h(1.38), back = h(-1.38);
-        e.set(-Math.atan2(front - back, 2.76), Math.atan2(-BLOCK.dx, BLOCK.dy) + (rand(i, kind + 40) - 0.5) * 0.03, 0);
-        m.compose(new THREE.Vector3(x, (front + back) / 2 + 0.005, -y), q.setFromEuler(e), one);
-        for (const o of meshes) o.setMatrixAt(i, m);
-        meshes[0].setColorAt(i, c.set(p.paint));
-        shade.setMatrixAt(k++, m);
-      });
-      for (const o of meshes) { o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); }
-      this.group.add(...meshes);
-    });
-    shade.computeBoundingSphere();
-    this.group.add(shade);
-  }
-
-  /** Is (x, y) inside a parked car? */
-  blocked(x: number, y: number) {
-    if (!this.group.visible || !BLOCK.has(x, y, 5.2)) return false;
-    const [u, v] = BLOCK.local(x, y);
-    return this.cars.some((c) => Math.abs(u - c.u) < c.long / 2 && Math.abs(v - c.v) < 0.95);
-  }
 }

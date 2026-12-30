@@ -20,8 +20,8 @@ import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from '
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
 import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
-import { BLOCK } from './block';
-import { buildPaving, ParkedCars } from './paving';
+import { buildPaving } from './paving';
+import { ParkedCars, parkingPlan } from './parking';
 import { Pace } from './pace';
 import { Backdrop } from './backdrop';
 import { Boats, Ferries } from './boats';
@@ -42,7 +42,7 @@ import { RideControls, brakingDecel, type RideKind } from './ride';
 import { Atmosphere, WEATHER, QUALITY, type Weather, type Quality } from './atmosphere';
 import { TrafficSim, DAYS, MONTHS } from './traffic';
 import { loadPhotos, PHOTO } from './photos';
-import { CONFIG } from './config';
+import { CONFIG, STREET_DETAIL } from './config';
 import { SearchIndex } from './search';
 import { renderInspector, correctionTemplate, selectionCentre, type Selection } from './inspector';
 
@@ -110,7 +110,7 @@ async function main() {
 
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
-  let paving: ReturnType<typeof buildPaving> | undefined, parked: ParkedCars | undefined;
+  let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
   let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
@@ -198,7 +198,7 @@ async function main() {
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
       ...(world.life ? [{ key: 'people' as const, name: 'People, dogs & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
-      ...(BLOCK.on ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
+      ...(STREET_DETAIL ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
     ];
@@ -208,7 +208,7 @@ async function main() {
   function applyLayers() {
     if (infill) infill.mesh.visible = layerState.streets;
     if (paving) paving.mesh.visible = layerState.streets;
-    if (parked) parked.group.visible = layerState.cars && layerState.streets;
+    if (parked) { parked.group.visible = layerState.cars && layerState.streets; parked.refresh(); }
     (massing ?? buildings.group).visible = layerState.buildings;
     (roadSketch ?? streets.streets).visible = layerState.streets;
     if (parcelLines) parcelLines.visible = layerState.parcels;
@@ -362,6 +362,7 @@ async function main() {
       camera.position.set(x, ground(x, y) + 1.7, -y);
       camera.lookAt(x + seg.hx * 30, ground(x, y) + 3, -(y + seg.hy * 30));
       trees?.updateLod(camera.position, true);
+      parked?.update(camera.position);
       objects?.update(camera.position, true, 1.7);
       people?.update(0.02, camera, x, y, 720, true, null);
       camera.updateMatrixWorld();
@@ -384,6 +385,8 @@ async function main() {
     atmosphere.setQuality(q, size);
     if (traffic) traffic.cap = QUALITY[q].traffic;
     if (people) { people.cap = PEOPLE_CAP[q]; people.range = PEOPLE_RANGE[q]; }
+    if (trees) { trees.quality = q; trees.refresh(); }
+    if (parked) { parked.quality = q; parked.refresh(); }
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
@@ -1159,6 +1162,7 @@ async function main() {
     if (stops) stops.markers.visible = !close;
     buildings?.updateLod(camera.position);
     trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet',mode==='jet');
+    parked?.update(camera.position);
     camera.updateMatrixWorld();
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
     atmosphere.render();
@@ -1408,10 +1412,13 @@ async function main() {
       scene.add(buildings.group);
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
-    if (BLOCK.on && !paving) {
+    if (STREET_DETAIL && !paving) {
       const street = riderSurface([streets.streets, infill.mesh], ground);
-      paving = buildPaving(street, ground, footprints);
-      parked = new ParkedCars(street);
+      paving = await buildPaving(world, roadNet, infill.walks, street, ground, footprints);
+      await nextFrame();
+      const laid = riderSurface([streets.streets, infill.mesh, paving.mesh], ground);
+      parked = new ParkedCars(parkingPlan(world, roadNet, laid, ground, footprints), laid);
+      parked.quality = atmosphere.quality;
       footprints.clutter.push((x, y) => parked!.blocked(x, y));
       scene.add(paving.mesh, parked.group);
       applyLook();
@@ -1449,7 +1456,8 @@ async function main() {
 
   async function refineTrees() {
     if (!trees) {
-      trees = new TreeLayer(world, streets.streets, streets.bike, footprints, streetSurface);
+      trees = new TreeLayer(world, streets.streets, streets.bike, footprints, streetSurface, roadNet);
+      trees.quality = atmosphere.quality;
       scene.add(trees.group);
     }
     world.trees.forEach((f, index) => idIndex.set(f.id, { kind: 'tree', index, f }));

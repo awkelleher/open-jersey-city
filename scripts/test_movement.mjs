@@ -413,13 +413,16 @@ async function history() {
       const path = h.path, bad = [];
       for (let k = 2; k < path.length; k += 2) for (let q = 0, d = Math.hypot(path[k] - path[k - 2], path[k + 1] - path[k - 1]); q < d; q++) {
         const x = path[k - 2] + (path[k] - path[k - 2]) * q / d, y = path[k - 1] + (path[k + 1] - path[k - 1]) * q / d;
-        if (ob.footprints.inside(x, y) || ob.land.wet(x, y)) bad.push([Math.round(x), Math.round(y)]);
+        if (ob.footprints.inside(x, y) || ob.parked.blocked(x, y) || ob.land.wet(x, y)) bad.push([Math.round(x), Math.round(y)]);
       }
       let k = 2, t = 0;
       ob.walk.keys.add('KeyW');
       for (; t < 900 && Math.hypot(cam.x - to.x, -cam.z - to.y) > 12; t += 1 / 30) {
         while (k < path.length - 2 && Math.hypot(path[k] - cam.x, path[k + 1] + cam.z) < 1.2) k += 2;
-        ob.walk.yaw = -Math.atan2(path[k] - cam.x, path[k + 1] + cam.z);
+        // follow the dots: aim at the line 3 m on, not at a corner far away past the parked cars
+        const ax = path[k - 2], ay = path[k - 1], len = Math.hypot(path[k] - ax, path[k + 1] - ay) || 1, hx = (path[k] - ax) / len, hy = (path[k + 1] - ay) / len;
+        const on = Math.min(len, Math.max(0, (cam.x - ax) * hx + (-cam.z - ay) * hy) + 3);
+        ob.walk.yaw = -Math.atan2(ax + hx * on - cam.x, ay + hy * on + cam.z);
         ob.walk.update(1 / 30);
       }
       ob.walk.keys.clear();
@@ -428,7 +431,7 @@ async function history() {
     return out;
   });
   for (const l of legs) {
-    assert.deepEqual(l.bad, [], `the way to "${l.to}" crosses a wall or water`);
+    assert.deepEqual(l.bad, [], `the way to "${l.to}" crosses a wall, a parked car or water`);
     assert(l.left <= 12, `walking to "${l.to}" gets stuck at ${l.stuck}, ${Math.round(l.left)} m short`);
     assert(l.metres < l.straight * 2 + 30, `the way to "${l.to}" is a detour: ${l.metres} m for ${Math.round(l.straight)} m`);
   }
@@ -696,7 +699,8 @@ async function walls() {
   await page.close();
 }
 
-async function testBlock() {
+/** Paving, parked cars and tree shapes: closely on one block of Sussex Street, then over the whole area. */
+async function streetDetail() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
   const r = await page.evaluate(async () => {
     const out = {}, cam = ob._three.camera, frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
@@ -704,16 +708,29 @@ async function testBlock() {
     const at = (u, v) => [A[0] + d[0] * u - d[1] * v, A[1] + d[1] * u + d[0] * v], across = Math.atan2(-d[1], d[0]) * 180 / Math.PI;
     const walk = (u, v, heading, seconds) => { ob.walkAt(...at(u, v), heading); ob.walk.keys.add('KeyW'); let worst = 0, y = cam.position.y; for (let i = 0; i < seconds * 60; i++) { ob.walk.update(1 / 60); worst = Math.max(worst, Math.abs(cam.position.y - y)); y = cam.position.y; } ob.walk.keys.clear(); const x = cam.position.x - A[0], q = -cam.position.z - A[1]; return { v: q * d[0] - x * d[1], u: x * d[0] + q * d[1], worst }; };
     ob.walkAt(...at(60, 0), 99); await frames(20);
-    const cars = ob.parked.cars; out.cars = cars.length;
+    const all = ob.parked.cars, cars = all.map((c) => { const x = c.x - A[0], y = c.y - A[1]; return { u: x * d[0] + y * d[1], v: -x * d[1] + y * d[0] }; }).filter((c) => c.u > 0 && c.u < L && Math.abs(c.v) < 6);
+    out.cars = cars.length;
     // every car is solid from the roadway, clear of the crossings, on the road and off the sidewalks
     out.through = cars.filter((c) => Math.abs(walk(c.u, 0, across + (c.v > 0 ? 0 : 180), 1.4).v) > 3.1).map((c) => c.u);
-    out.badly = cars.filter((c) => c.u < 14 || c.u > L - 10 || Math.abs(c.v) + .95 > 5).length;
+    out.badly = cars.filter((c) => c.u < 14 || c.u > L - 10).map((c) => [+c.u.toFixed(1), +c.v.toFixed(2)]);
     // a walker can still get between them, and up to the houses without a jolt
     out.gaps = [1, -1].map((s) => { let n = 0; for (let u = 20; u < L - 16; u += .35) if (Math.abs(walk(u, 0, across + (s > 0 ? 0 : 180), 1.5).v) > 5.5) n++; return n; });
     out.jolt = Math.max(...[30, 55, 90, 115].flatMap((u) => [1, -1].map((s) => walk(u, s * 6, across + (s > 0 ? 0 : 180), 1).worst)));
     // the paving covers the ground between the sidewalk and the walls
+    // (the lot at the Washington Street corner is open ground and keeps its photo)
     out.bare = 0; out.tested = 0;
-    for (let u = 22; u < L - 12; u += 2) for (const s of [1, -1]) for (let v = 7; v < 10; v += .5) { const [x, y] = at(u, v * s); if (ob.footprints.at(x, y) >= 0) continue; out.tested++; if (ob.paving.mesh && ob.walk.surface(x, y) < ob.groundAt(x, y) + .04) out.bare++; }
+    for (let u = 22; u < L - 12; u += 2) for (const s of [1, -1]) for (let v = 7; v < 10; v += .5) { const [x, y] = at(u, v * s); if (ob.footprints.at(x, y) >= 0 || s > 0 && u < 43) continue; out.tested++; if (ob.paving.mesh && ob.walk.surface(x, y) < ob.groundAt(x, y) + .04) out.bare++; }
+    // everywhere: on the street, solid, off buildings, tracks and crossings, one car to a place, and nobody walks through them
+    const R = ob.world.roads, seg = (x, y, c) => { let m = 1e9; for (let i = 0; i + 3 < c.length; i += 2) { const dx = c[i + 2] - c[i], dy = c[i + 3] - c[i + 1], t = Math.max(0, Math.min(1, ((x - c[i]) * dx + (y - c[i + 1]) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(c[i] + dx * t - x, c[i + 1] + dy * t - y)); } return m; };
+    const crossings = R.filter((r) => r.kind === 'crossing'), tracks = ob.world.transit.rails.filter((r) => r.kind === 'light_rail' && !r.tunnel), corner = (c, a, b) => [c.x + c.hx * a - c.hy * b, c.y + c.hy * a + c.hx * b];
+    out.all = all.length;
+    out.wrong = all.filter((c, i) => !ob.parked.blocked(c.x, c.y) || !ob.footprints.wall(c.x, c.y) || [[2.3, .9], [2.3, -.9], [-2.3, .9], [-2.3, -.9]].some(([a, b]) => { const [x, y] = corner(c, a, b); return ob.footprints.at(x, y) >= 0; }) ||
+      crossings.some((r) => seg(c.x, c.y, r.c) < 2.4) || tracks.some((r) => seg(c.x, c.y, r.c) < 2.4) || all.some((o, j) => j > i && Math.hypot(o.x - c.x, o.y - c.y) < 1.8)).map((c) => [Math.round(c.x), Math.round(c.y), R[c.ri].name]);
+    out.kerb = all.filter((c) => { const mid = ob.walk.surface(c.x, c.y); return [[2.2, .95], [2.2, -.95], [-2.2, .95], [-2.2, -.95]].some(([a, b]) => ob.walk.surface(...corner(c, a, b)) > mid + .11 + .06 * Math.abs(a)); }).map((c) => [Math.round(c.x), Math.round(c.y), R[c.ri].name]);
+    out.banned = all.filter((c) => { const r = R[c.ri], left = r.c.length && (() => { let best = 1e9, side = 0; for (let i = 0; i + 3 < r.c.length; i += 2) { const m = seg(c.x, c.y, r.c.slice(i, i + 4)); if (m < best) { best = m; side = (r.c[i + 2] - r.c[i]) * (c.y - r.c[i + 1]) - (r.c[i + 3] - r.c[i + 1]) * (c.x - r.c[i]); } } return side > 0; })(); return (left ? r.parkL : r.parkR) === 'no'; }).length;
+    // up to the houses along other streets, without a jolt and on concrete
+    out.steps = [[84, -20], [-26, -20], [-60, 175], [-120, -128], [-60, 100], [-150, -30]].map(([x, y]) => { let worst = 0; for (const h of [0, 90, 180, 270]) { ob.walkAt(x, y, h); ob.walk.keys.add('KeyW'); let z = cam.position.y; for (let i = 0; i < 240; i++) { ob.walk.update(1 / 60); worst = Math.max(worst, Math.abs(cam.position.y - z)); z = cam.position.y; } ob.walk.keys.clear(); } return +worst.toFixed(3); });
+    ob.walkAt(...at(60, 0), 99); await frames(20);
     const kinds = ob.trees.group.getObjectByName('species-trees'), own = kinds.children.reduce((n, m) => n + m.count, 0) / 2;
     out.trees = own; out.shown = kinds.visible;
     // a block tree can still be picked and inspected, on foot and in the air
@@ -724,7 +741,10 @@ async function testBlock() {
     ob.setMode('atlas'); await frames(5); out.atlas = kinds.visible;
     return out;
   });
-  assert(r.cars > 25 && !r.through.length && !r.badly, `parked cars are solid and well placed: ${JSON.stringify([r.cars, r.through, r.badly])}`);
+  assert(r.cars > 25 && !r.through.length && !r.badly.length, `parked cars are solid and well placed: ${JSON.stringify([r.cars, r.through, r.badly])}`);
+  assert(r.all > 1200 && !r.wrong.length && !r.banned, `parked cars are well placed everywhere: ${JSON.stringify([r.all, r.wrong.length, r.wrong.slice(0, 8), r.banned])}`);
+  assert(!r.kerb.length, `no parked car stands on a sidewalk: ${JSON.stringify([r.kerb.length, r.kerb.slice(0, 8)])}`);
+  assert(r.steps.every((n) => n < .25), `no jolts on the other streets: ${r.steps}`);
   assert(r.gaps.every((n) => n > 8), `you can walk between the cars: ${r.gaps}`);
   assert(r.jolt < 0.12, `no jolt walking up to the houses: ${r.jolt}`);
   assert(r.tested > 200 && r.bare === 0, `paving reaches the houses: ${JSON.stringify([r.bare, r.tested])}`);
@@ -742,12 +762,12 @@ async function testBlock() {
   await old.waitForFunction(() => window.ob?.ready);
   assert(await old.evaluate(() => !ob.parked && !ob.paving && !ob.trees.group.getObjectByName('species-trees')), '?block=off shows the street as it was');
   await old.close();
-  console.log(`test block passed: ${r.cars} parked cars, ${r.trees} trees, ${r.tested} spots of paving`);
+  console.log(`street detail passed: ${r.all} parked cars (${r.cars} on the Sussex block), ${r.trees} shaped trees around it, ${r.tested} spots of paving`);
   await page.close();
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, testBlock, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

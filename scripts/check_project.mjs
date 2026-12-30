@@ -181,6 +181,8 @@ ok(share(buildings, (f) => f.parcel) > 0.85 && buildings.every((f) => !f.parcel 
 // ---------------------------------------------------------------- roads & land cover
 const badR = roads.filter((r) => !r.c || r.c.length < 4 || !finite(r.w) || r.w <= 0 || r.w > 40);
 ok(!badR.length, `roads schema valid (${badR.length} bad)${few(badR)}`);
+const parkTags = roads.filter((r) => r.parkL || r.parkR);
+ok(parkTags.length > 0 && parkTags.every((r) => r.kind === 'road' && [r.parkL, r.parkR].every((v) => v === undefined || v === 'lane' || v === 'no')), `parking tags are read from OpenStreetMap (${parkTags.length} streets)`);
 ok(roads.every((r) => pts(r.c).every(([x, y]) => inArea(x, y, AREA.contextMargin + 1))), 'roads are clipped to the area and its margin');
 for (const name of EXPECT.streets) ok(roads.some((r) => r.name === name), `street present: ${name}`);
 for (const name of EXPECT.water) ok(lc.features.some((f) => f.kind === 'water' && f.name === name), `water present: ${name}`);

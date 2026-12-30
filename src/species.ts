@@ -174,9 +174,7 @@ function grow(h: Habit, seed: number) {
   return { wood: wood.map(geometry), leaves: leaves.map(geometry) };
 }
 
-const NEAR = 75;
-
-/** The block's trees, drawn at two levels of detail. */
+/** Trees with a shape of their own, drawn at two levels of detail around the camera. */
 export class SpeciesTrees {
   group = new THREE.Group();
   private sets: { trees: number[]; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] }[] = [];
@@ -202,13 +200,15 @@ export class SpeciesTrees {
     });
   }
 
-  update(cam: THREE.Vector3, selected: number) {
+  /** `shown`: the trees to draw; those within `close` metres get every leaf. */
+  update(cam: THREE.Vector3, selected: number, shown: Set<number>, close: number) {
     const red = new THREE.Color('#ff7a4d'), plain = new THREE.Color(1, 1, 1);
     for (const s of this.sets) {
       let near = 0, far = 0;
       for (const i of s.trees) {
-        const t = this.trees[i], p = this.place.get(i)!, close = Math.hypot(cam.x - t.x, cam.z + t.y, cam.y - t.g) < NEAR, k = close ? near++ : far++;
-        (close ? s.near : s.far).forEach((o, j) => { o.setMatrixAt(k, p.m); o.setColorAt(k, i === selected ? red : j ? p.tint : plain); });
+        if (!shown.has(i)) continue;
+        const t = this.trees[i], p = this.place.get(i)!, by = Math.hypot(cam.x - t.x, cam.z + t.y, cam.y - t.g) < close, k = by ? near++ : far++;
+        (by ? s.near : s.far).forEach((o, j) => { o.setMatrixAt(k, p.m); o.setColorAt(k, i === selected ? red : j ? p.tint : plain); });
       }
       for (const [list, n] of [[s.near, near], [s.far, far]] as const) for (const o of list) { o.count = n; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
     }

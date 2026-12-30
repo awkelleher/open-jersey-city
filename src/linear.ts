@@ -605,7 +605,7 @@ export function buildStops(world: World, heights: Map<object, number>, net: Road
 // Footprints arrive one refinement stage after roads. Keep inferred walks
 // separate so the mapped network can already be displayed during download.
 export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import('./footprints').Footprints) {
-  const rb = new RibbonBuilder(ground);
+  const rb = new RibbonBuilder(ground), walks: import('./paving').Walk[] = [];
   const thematic = new THREE.Color(ROAD_COLOURS.sidewalk), real = new THREE.Color(REAL_COLOURS.sidewalk);
   let start = performance.now();
   for (const s of net.segs) {
@@ -632,6 +632,8 @@ export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import
         if (!clear && run >= 0) {
           const point = (k: number) => [s.ax + s.hx*k*step, s.ay + s.hy*k*step];
           rb.add([...point(run), ...point(i)], width, .40, thematic, s.ri, off, undefined, real, [1,width/2,0,0]);
+          const [ax, ay] = point(run), [bx, by] = point(i);
+          walks.push({ ax: ax - off*s.hy, ay: ay + off*s.hx, bx: bx - off*s.hy, by: by + off*s.hx, halfW: width/2, side });
           run = -1;
         }
       }
@@ -639,7 +641,7 @@ export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import
   }
   const flat = ribbonMaterial(-2), concrete = roadMaterial(-2);
   const mesh = rb.build(flat, 'Estimated sidewalks');
-  return { mesh, setRealistic(on: boolean) {
+  return { mesh, walks, setRealistic(on: boolean) {
     mesh.material = on ? concrete : flat;
     const colours = mesh.geometry.userData.colours;
     mesh.geometry.setAttribute('color', on ? colours.real : colours.thematic);

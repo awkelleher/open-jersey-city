@@ -112,7 +112,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] `?block=off` shows it as it was.
 - [x] The ground no longer drops away under points that fall exactly on the seam between two pieces of paving.
 - [x] Only the block uses the slower wall shader, and only at street level. Loading on a simulated slow phone takes about 15.3 s, against 13.6 s without the block.
-- [x] The walls are rolled out to the rest of the area (see below). The paving, parked cars and tree shapes are not.
+- [x] The walls are rolled out to the rest of the area (see below). So are the paving, parked cars and tree shapes.
 
 ## 2026-12-30: delivery robots
 
@@ -157,6 +157,12 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] three.js, which is part of the build, added to the notices.
 - [x] README rewritten for visitors. Corrections and notes open an issue on GitHub. Shared links have a preview picture.
 - [x] `.github/workflows/publish.yml` publishes to GitHub Pages, only when started by hand. `npm run test:publish` rehearses it.
-- [ ] Not published. The repository is still private.
+- [ ] Not published. The repository is public; the first publish is waiting at GitHub.
 - [ ] Not tried on a real phone.
 - [ ] Old versions of the screenshots make a full clone about 0.9 GB. `--depth 1` avoids it.
+
+## 2026-12-30: the Sussex Street look everywhere
+
+- [x] Paving up to the houses on every street, about 1,660 illustrative parked cars and trees shaped by species, in place of the one test block.
+- [x] Parking tags from OpenStreetMap are read for the few streets that have them.
+- [x] Distant cars use a plain shape. Loading on a simulated slow phone takes about 0.4 s longer than in the build before the photo walls (14.2 s against 13.8 s).

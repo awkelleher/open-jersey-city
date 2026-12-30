@@ -7,7 +7,9 @@ const EDGE = 1e-4;
 export function riderSurface(ribbons: Mesh[], terrain: (x: number, y: number) => number) {
   const cell = (x: number) => Math.floor(x / 16);
   const layers = ribbons.map(mesh => {
-    const p = mesh.geometry.getAttribute('position');
+    const all = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+    // corner i of the triangles, whether or not they share their points
+    const p = index ? { count: index.count, getX: (i: number) => all.getX(index.getX(i)), getY: (i: number) => all.getY(index.getX(i)), getZ: (i: number) => all.getZ(index.getX(i)) } : all;
     const grid = new Map<number, number[]>();
     for (let i = 0; i < p.count; i += 3) {
       const a = p.getX(i), b = p.getX(i + 1), c = p.getX(i + 2);

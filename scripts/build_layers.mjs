@@ -343,6 +343,8 @@ for (const e of hw.elements) {
     if (/shared_lane|share_busway|shoulder/.test(v)) return 'shared';
     return undefined;
   };
+  // parking=* in the stored direction, where volunteers have mapped it
+  const parkTag = (side) => { const v = t[`parking:${t.oneway === '-1' ? (side === 'left' ? 'right' : 'left') : side}`] ?? t['parking:both']; return v === 'no' ? 'no' : /^(lane|street_side|on_kerb|half_on_kerb)$/.test(v ?? '') ? 'lane' : undefined; };
   let sL, sR;
   const plain = t.cycleway, both = t['cycleway:both'];
   if (both) { sL = sideKind(both, 'left'); sR = sideKind(both, 'right'); }
@@ -374,6 +376,7 @@ for (const e of hw.elements) {
     id: `osm-way-${e.id}${piece ? `~${piece + 1}` : ''}`, kind, hw: t.highway, name: t.name, ref: t.ref,
     w: r1(width), wSrc: widthSource, osmWidthSuspect, lanes, oneway, maxspeed: t.maxspeed, surface: t.surface,
     bike: bike.length ? [...new Set(bike)].join(', ') : undefined, bikeKind: kind === 'road' ? bikeKind : undefined, bikeContra,
+    ...(kind === 'road' ? { parkL: parkTag('left'), parkR: parkTag('right') } : {}),
     bikeL: kind === 'road' ? sL : undefined, bikeR: kind === 'road' ? sR : undefined, bikeLDir: kind === 'road' && sL ? dL : undefined, bikeRDir: kind === 'road' && sR ? dR : undefined,
     bridge: t.bridge === 'yes' || undefined, tunnel: t.tunnel === 'yes' || undefined, layer: t.layer ? parseInt(t.layer) : undefined,
     c: flat(pts),

@@ -807,7 +807,8 @@ export function gripLabel(g: number) {
 
 /** A car silhouette (illustrative): lofted body with a bonnet and boot, a glass cabin, dark trim and wheel arches.
  * Shared by the player car and the traffic cars. Local frame: +z forward, y up, wheels on y = 0. */
-export function carShapes() {
+/** `plain`: the same outline with few triangles, for cars in the distance. */
+export function carShapes(plain = false) {
   // Sweep rounded cross sections along the wheelbase. Shared vertices give
   // continuous highlights over the bonnet, belt line and swept windscreen.
   type Row = [number,number,number][];
@@ -828,8 +829,9 @@ export function carShapes() {
   const body:Row[]=[], cabin:Row[]=[], roof:Row[]=[];
   const smooth=THREE.MathUtils.smoothstep;
   const stations=[-2.27,-2.23,-2.14,-1.94,-1.79,-.97,-.65,0,.65,.97,1.79,1.94,2.14,2.23,2.27];
-  for(const z of [-1.38,1.38]) for(let i=0;i<=12;i++) stations.push(z+.39*Math.cos(i*Math.PI/12));
-  for(const z of stations.sort((a,b)=>a-b)){
+  for(const z of [-1.38,1.38]) for(let i=0;i<=12;i+=plain?3:1) stations.push(z+.39*Math.cos(i*Math.PI/12));
+  const few=<T>(list:T[])=>plain ? list.filter((_,i)=>i%2===0) : list;
+  for(const z of (plain ? stations.filter(z=>![-2.23,2.23,-1.94,1.94,-.65,.65].includes(z)) : stations).sort((a,b)=>a-b)){
     const end=smooth(Math.abs(z),1.78,2.35);
     const w=.915-.194*end, h=.99-.035*z-.124*end;
     const arch=Math.abs(Math.abs(z)-1.38);
@@ -838,12 +840,12 @@ export function carShapes() {
     for(const [x,t] of [[-.92,0],[-.986,.09],[-1,.58],[-.984,.79],[-.944,.92],[-.8,.98],[0,1],[.8,.98],[.944,.92],[.984,.79],[1,.58],[.986,.09],[.92,0]]){
       row.push([x*w,low+(h-low)*t,z]);
     }
-    body.push(row);
+    body.push(few(row));
   }
   const trim:THREE.BufferGeometry[]=[], paint=[loft(body,true)];
   const rail=[-1.78,-1.62,-1.43,-1.22,-1.04,-.85,-.54,-.21,.09,.28,.44,.63,.87,1.1,1.25];
   const pillars:THREE.Vector3[][]=[[],[]];
-  for(const z of rail){
+  for(const z of few(rail)){
     const base=.92-.04*z;
     const rise=.594-Math.pow(Math.max(0,Math.abs(z+.26)-.33),1.55)*.443;
     const top=base+Math.max(.012,rise), w=.808-.24*(top-base);
@@ -852,6 +854,7 @@ export function carShapes() {
     for(const [i,side] of [-1,1].entries()) pillars[i].push(new THREE.Vector3(side*w,top-.013,z));
   }
   paint.push(loft(roof));
+  if(plain) return {body:mergeGeos(paint),glass:loft(cabin),trim:mergeGeos([])};
   // Shallow shut lines and lower door crease follow the body, not the wheel openings.
   for(const side of [-1,1]){
     const seam = (points:number[][],radius:number) => trim.push(new THREE.TubeGeometry(

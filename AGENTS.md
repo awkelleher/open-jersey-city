@@ -54,7 +54,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.
 - `src/roadFit.ts`: narrows drawn streets to the gap between mapped sidewalks (estimated; see `BASELINE.md`).
-- `src/block.ts`: where the test block is (`testBlock` in `src/config.ts`; `?block=off` turns it off). `src/paving.ts`: its paving and parked cars. `src/species.ts`: its trees, one of six habits by genus.
+- `src/paving.ts`: concrete from the sidewalks to the houses. `src/parking.ts`: where parked cars may stand, and the cars. `src/species.ts`: the trees near you, one of six habits by genus. `?block=off` leaves all three out. Cars and trees are detailed only near the camera, by quality level (`RANGE` in `src/parking.ts` and `src/trees.ts`): keep it so, or phones slow down.
 - `src/photos.ts`: the photo textures on every wall at street level (`?photo=off` shows them drawn; `scripts/python/photo_textures.py` makes the files). They are used under the `FINE_LOOK` flag in `src/facades.ts`. That shader leaves out what a distant wall cannot show, and stoop railings are built only near you: keep it so, or phones slow down.
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.
 - `src/hud.css`: HUD colour tokens, Atlas tool rail and phone layout; loads after the other stylesheets.

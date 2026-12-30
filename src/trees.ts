@@ -2,7 +2,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import type { Tree, World } from './data';
 import { ENV } from './env';
-import { BLOCK } from './block';
+import { STREET_DETAIL } from './config';
+import type { RoadNet } from './roadnet';
 import { SpeciesTrees } from './species';
 
 // Crown geometry is ILLUSTRATIVE: the inventory records trunk diameter (DBH,
@@ -171,32 +172,40 @@ function treeBed(){
   return new THREE.MeshStandardMaterial({map,roughness:.95});
 }
 
+/** Metres to which trees have every leaf, and a shape of their own at all. */
+const RANGE = { low: [30, 70], medium: [50, 115], high: [75, 165] };
+
 export class TreeLayer {
+  quality: keyof typeof RANGE = 'high';
   group = new THREE.Group();
   crowns: THREE.InstancedMesh;
   trunks: THREE.InstancedMesh;
   selected = -1;
   private baseColours: THREE.Color[] = [];
 
-  /** trees on the test block, which have a shape of their own at street level */
+  /** trees that have a shape of their own near the camera */
   private grown:SpeciesTrees|undefined;
   private own=new Set<number>();
   private sites:ReturnType<typeof treeSites>;
   private pits:THREE.InstancedMesh;
 
   trees:Tree[];
-  constructor(world:World, streets:THREE.Mesh, bike:THREE.Mesh, footprints:import('./footprints').Footprints, floor:(x:number,y:number)=>number) {
+  constructor(world:World, streets:THREE.Mesh, bike:THREE.Mesh, footprints:import('./footprints').Footprints, floor:(x:number,y:number)=>number, net:RoadNet) {
     const trees=this.trees=world.trees;
     this.sites=treeSites(world,[streets,bike]);
     trees.forEach((tree,i)=>{
       if(footprints.inside(tree.x,tree.y)) this.sites.blocked.add(i);
     });
-    const mine=trees.map((_,i)=>i).filter(i=>BLOCK.has(trees[i].x,trees[i].y) && !this.sites.blocked.has(i));
-    // Pits in the new paving, square to the street.
-    const along=new THREE.Vector3(BLOCK.dx,0,-BLOCK.dy), up=new THREE.Vector3(0,1,0), out=new THREE.Vector3().crossVectors(along,up);
-    for(const i of mine) if(!this.sites.beds.has(i) || Math.abs(BLOCK.local(trees[i].x,trees[i].y)[1])>6.3){
-      const {x,y}=trees[i];
-      this.sites.beds.set(i,new THREE.Matrix4().makeBasis(along,up,out).scale(new THREE.Vector3(1.4,1,1.1)).setPosition(x,floor(x,y)+.03,-y));
+    const mine=STREET_DETAIL ? trees.map((_,i)=>i).filter(i=>!this.sites.blocked.has(i)) : [];
+    // Pits in the paving beside the sidewalk, square to the street.
+    const up=new THREE.Vector3(0,1,0);
+    for(const i of mine) if(!this.sites.beds.has(i)){
+      const {x,y,g}=trees[i], z=floor(x,y);
+      if(z-g<.045) continue;
+      const s=net.nearest(x,y,16,q=>net.roads[q.ri].kind==='sidewalk'||q.drive)?.seg;
+      if(!s) continue;
+      const along=new THREE.Vector3(s.hx,0,-s.hy), out=new THREE.Vector3().crossVectors(along,up);
+      this.sites.beds.set(i,new THREE.Matrix4().makeBasis(along,up,out).scale(new THREE.Vector3(1.4,1,1.1)).setPosition(x,z+.03,-y));
     }
     if(mine.length){
       this.grown=new SpeciesTrees(trees,mine,treeForm,(x,y)=>floor(x,y));
@@ -320,28 +329,34 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
   private farCrowns:THREE.InstancedMesh;
   private localTrunks:THREE.InstancedMesh;
 
-  /** Takes the block's trees out of the simple crowns, or puts them back. They can still be picked. */
-  private hidden=false;
-  private hideOwn(on:boolean){
-    if(on===this.hidden || !this.own.size) return;
-    this.hidden=on;
+  /** Takes the trees drawn with a shape of their own out of the simple crowns, and puts the others back. They can still be picked. */
+  private gone=new Set<number>();
+  private hideOwn(now:Set<number>){
+    if(!now.size && !this.gone.size) return;
+    const before=this.gone; this.gone=now;
     for(const mesh of [this.crowns,this.trunks]){
       const a=mesh.instanceMatrix.array as Float32Array;
       const full=(mesh.userData.full??=a.slice()) as Float32Array;
-      const set=(gone:boolean)=>{ for(const i of this.own) for(let k=0;k<12;k++) a[i*16+k]=gone?0:full[i*16+k]; };
-      set(on); mesh.instanceMatrix.needsUpdate=true;
-      mesh.raycast=(ray,hits)=>{ if(this.hidden) set(false); THREE.InstancedMesh.prototype.raycast.call(mesh,ray,hits); if(this.hidden) set(true); };
+      const set=(list:Iterable<number>,out:boolean)=>{ for(const i of list) for(let k=0;k<12;k++) a[i*16+k]=out?0:full[i*16+k]; };
+      set(before,false); set(now,true); mesh.instanceMatrix.needsUpdate=true;
+      if(!mesh.userData.picks){
+        mesh.userData.picks=true;
+        mesh.raycast=(ray,hits)=>{ set(this.gone,false); THREE.InstancedMesh.prototype.raycast.call(mesh,ray,hits); set(this.gone,true); };
+      }
     }
   }
 
-  /** `jet`: flying, where only the block's trees are drawn as at street level */
+  /** Draw again at the next update, wherever the camera is. */
+  refresh(){ this.last.x=Infinity; }
+
+  /** `jet`: flying, where only the trees close by are drawn as at street level */
   updateLod(cam: THREE.Vector3, street:boolean, jet=false) {
     // Keep the inventory meshes intact for atlas rendering and instance-ID picking.
     if(this.crowns.visible===street) this.last.x=Infinity;
     this.crowns.visible=this.trunks.visible=!street;
     this.localCrowns.visible=this.farCrowns.visible=this.localTrunks.visible=street;
     if(this.grown && this.grown.group.visible!==(street||jet)){ this.grown.group.visible=street||jet; this.last.x=Infinity; }
-    this.hideOwn(jet);
+    if(!jet) this.hideOwn(new Set());
     if (this.last.distanceToSquared(cam)<36) return;
     this.last.copy(cam);
     let k=0;
@@ -351,16 +366,16 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
       m.compose(a.clone().lerp(b,.5),new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),new THREE.Vector3(r,length,r));
       this.limbs.setMatrixAt(k++,m);
     };
-    if(street||jet) this.grown?.update(cam,this.selected);
+    const [full,shaped]=RANGE[this.quality], own=new Set<number>();
     let near=0, far=0, local=0, beds=0;
     const tint=new THREE.Color();
-    for (const i of this.nearby(cam, street ? 650 : 155)) {
+    for (const i of this.nearby(cam, street ? 650 : 170)) {
       const t=this.trees[i];
       const dist2=(cam.x-t.x)**2+(cam.z+t.y)**2+(cam.y-t.g)**2;
       if(street && this.sites.blocked.has(i)) continue;
       const bed=this.sites.beds.get(i);
       if(street && bed && dist2<105**2) this.pits.setMatrixAt(beds++,bed);
-      if((street||jet) && this.own.has(i)) continue;
+      if((street||jet) && dist2<shaped**2 && this.own.has(i)){ own.add(i); continue; }
       if(street && dist2<650**2){
         this.crowns.getMatrixAt(i,m);
         const close=dist2<80**2, mesh=close?this.localCrowns:this.farCrowns, slot=close?near++:far++;
@@ -387,6 +402,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
         for(const sign of [-1,1]) limb(fork,centre.clone().add(new THREE.Vector3(.61*Math.cos(angle+sign*.43),.05+j*.074,.61*Math.sin(angle+sign*.43)).multiplyScalar(r)),width*.43);
       }
     }
+    if(street||jet) this.grown?.update(cam,this.selected,own,full);
+    if(jet) this.hideOwn(own);
     if(street){
       this.localCrowns.count=near; this.farCrowns.count=far; this.localTrunks.count=local;
       for(const mesh of [this.localCrowns,this.farCrowns,this.localTrunks]){

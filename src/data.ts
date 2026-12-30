@@ -118,6 +118,8 @@ export type BikeSideKind = 'track' | 'buffered' | 'lane' | 'shared';
 export interface Road extends Correctable {
   // Runtime estimates derived from projected parking candidates.
   parkLeft?: boolean; parkRight?: boolean;
+  /** parking tagged in OpenStreetMap, left and right of the stored direction */
+  parkL?: 'lane' | 'no'; parkR?: 'lane' | 'no';
   /** width in the data when the viewer drew the street narrower to fit its mapped sidewalks (roadFit.ts) */
   wTag?: number;
   kind: 'road' | 'sidewalk' | 'crossing' | 'cycleway' | 'path' | 'steps' | 'pedestrian';

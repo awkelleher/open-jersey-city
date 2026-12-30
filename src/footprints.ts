@@ -12,6 +12,10 @@ export class Footprints {
   /** optional roof-height sampler, set by BuildingLayer once roofs exist */
   roofAt: ((bi: number, x: number, y: number) => number) | null = null;
 
+  /** Rooms you can walk into, by building, and things that stand in the way outside. */
+  rooms = new Map<number, { free: (x: number, y: number) => boolean }>();
+  clutter: ((x: number, y: number) => boolean)[] = [];
+
   constructor(public buildings: Building[]) {
     buildings.forEach((b, i) => {
       const r = pairs(b.rings[0]);
@@ -56,9 +60,11 @@ export class Footprints {
     return this.at(x, y) >= 0;
   }
 
-  /** Is (x, y) inside a wall for someone at street level? Courtyards and ground-level tiers are open. */
-  wall(x: number, y: number) {
+  /** Is (x, y) inside a wall for someone at street level? Courtyards and ground-level tiers are open, and so are some rooms on foot. */
+  wall(x: number, y: number, onFoot = false) {
+    if (this.clutter.some((c) => c(x, y))) return true;
     const i = this.at(x, y);
+    if (onFoot && i >= 0 && this.rooms.get(i)?.free(x, y)) return false;
     return i >= 0 && (!this.roofAt || this.roofAt(i, x, y) > this.buildings[i].gnd + 1);
   }
 

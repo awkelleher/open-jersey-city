@@ -39,7 +39,7 @@ export class WalkControls {
   }
 
   private barrier(x: number, y: number): typeof this.stopped {
-    const wall = this.fp.wall(x, y) || this.fp.wall(x + REACH, y) || this.fp.wall(x - REACH, y) || this.fp.wall(x, y + REACH) || this.fp.wall(x, y - REACH);
+    const wall = [[0, 0], [REACH, 0], [-REACH, 0], [0, REACH], [0, -REACH]].some(([dx, dy]) => this.fp.wall(x + dx, y + dy, true));
     return wall || this.land.fenced(x, y) ? 'wall' : this.land.outside(x, y) ? 'edge' : this.land.wet(x, y) ? 'water' : '';
   }
 

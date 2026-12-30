@@ -10,14 +10,15 @@ const GAP = 20;
 
 export class Footways {
   private points: [number, number][] = [];
-  private links: { to: number; cost: number }[][] = [];
+  private links: { to: number; cost: number; /** index of the road it runs along; none across a gap */ road?: number }[][] = [];
   /** the corners along each segment, by distance from its start */
   private cuts = new Map<Seg, [number, number][]>();
   private group: Int32Array;
   private main = 0;
 
-  /** `open` says whether a person could stand at a point. */
-  constructor(private net: RoadNet, private open: (x: number, y: number) => boolean) {
+  /** `open` says whether a person could stand at a point. `only` keeps to some kinds of way, and then only small gaps are crossed. */
+  constructor(private net: RoadNet, private open: (x: number, y: number) => boolean, private only?: Set<string>) {
+    const reach = only ? 3 : GAP;
     const P = this.points;
     this.corners();
     let group = this.groups();
@@ -29,7 +30,7 @@ export class Footways {
       const near: [number, number][] = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of grid.get(`${cell(x) + a},${cell(y) + b}`) ?? []) {
         const d = Math.hypot(P[j][0] - x, P[j][1] - y);
-        if (group[j] !== group[i] && d < GAP) near.push([d, j]);
+        if (group[j] !== group[i] && d < reach) near.push([d, j]);
       }
       const joined = new Set<number>();
       for (const [d, j] of near.sort((a, b) => a[0] - b[0])) {
@@ -76,12 +77,18 @@ export class Footways {
     }
     for (const [s, list] of this.cuts) {
       list.sort((a, b) => a[0] - b[0]);
-      for (let i = 1; i < list.length; i++) if (list[i][1] !== list[i - 1][1]) this.join(list[i - 1][1], list[i][1], (list[i][0] - list[i - 1][0]) * this.effort(s));
+      for (let i = 1; i < list.length; i++) if (list[i][1] !== list[i - 1][1]) this.join(list[i - 1][1], list[i][1], (list[i][0] - list[i - 1][0]) * this.effort(s), s.ri);
     }
   }
   private effort(s: Seg) { return EFFORT[this.net.roads[s.ri].kind] ?? 1.5; }
-  private usable(s: Seg) { const r = this.net.roads[s.ri]; return !r.tunnel && !/motorway|trunk/.test(r.hw); }
-  private join(a: number, b: number, cost: number) { this.links[a].push({ to: b, cost }); this.links[b].push({ to: a, cost }); }
+  private usable(s: Seg) { const r = this.net.roads[s.ri]; return !r.tunnel && !/motorway|trunk/.test(r.hw) && (!this.only || this.only.has(r.kind)); }
+  private join(a: number, b: number, cost: number, road?: number) { this.links[a].push({ to: b, cost, road }); this.links[b].push({ to: a, cost, road }); }
+  /** Every corner and what it leads to, for people who are just out walking. Parts shorter than `least` metres are left out. */
+  network(least: number) {
+    const P = this.points, len = (a: number, b: number) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), total = new Map<number, number>();
+    this.links.forEach((l, a) => l.forEach((q) => total.set(this.group[a], (total.get(this.group[a]) ?? 0) + len(a, q.to) / 2)));
+    return { points: P, links: this.links.map((l, a) => ((total.get(this.group[a]) ?? 0) < least ? [] : l.filter((q, i) => q.to !== a && l.findIndex((o) => o.to === q.to) === i).map((q) => ({ to: q.to, road: q.road, len: len(a, q.to) })))) };
+  }
   private clear(ax: number, ay: number, bx: number, by: number) {
     const d = Math.hypot(bx - ax, by - ay);
     for (let q = 0.5; q < d; q++) if (!this.open(ax + ((bx - ax) * q) / d, ay + ((by - ay) * q) / d)) return false;

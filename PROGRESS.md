@@ -98,3 +98,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] A 4 ft iron fence around the Morris Canal Basin, 492 m, from local knowledge. It is solid on foot and by bike.
 - [x] Shift is three times as fast on foot, by bike and with the jet pack, and the help line says so. On a phone, push the stick past its rim.
+
+## 2026-12-30: street life
+
+- [x] People walk the mapped sidewalks. Nine groups in ten in Paulus Hook have a dog, a stroller or a young child, from local knowledge.
+- [x] The Lobster Garage has its garage door, a bar you can walk into and picnic tables out front.
+- [x] The unused walker code from Open Brookline is gone, and with it a download of unused figures.
+- [ ] The bar's real layout, the number of tables and the opening hours are not known.

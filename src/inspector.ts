@@ -82,6 +82,12 @@ function placesHere(b: Building, world: World) {
   return list.map((p) => `<div class="place-row"><div><a href="#" data-goto="${esc(p.id)}">${esc(p.name)}</a> <small>${esc(p.kind?.replace(/_/g, ' '))}</small></div><div class="links">${linkButtons(p)}</div>${closedNote(p)}</div>`).join('');
 }
 
+/** A front that opens onto the street, as described by someone who knows it. */
+function openFront(b: Building, world: World) {
+  const v = world.life?.venues.find((q) => q.building === b.id);
+  return v ? section('Open front', `<p>${esc(v.about)}</p>`, `Local knowledge, ${esc(v.date)}. Illustrative: ${esc(v.illustrative)}.`) : '';
+}
+
 /** Links to Zillow for this building. */
 function forSale(b: Building, world: World) {
   const home = zillowHome(b, world.meta), out = (url: string, label: string, cls: string) => `<a${cls} href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens zillow.com">${label}</a>`;
@@ -106,6 +112,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
         <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
         ${section('Places here', placesHere(b, world), 'Names from OpenStreetMap. Menu and Website open the business’s own page.')}
+        ${openFront(b, world)}
         ${b.open ? '' : forSale(b, world)}
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
         ${section('Form', kv([

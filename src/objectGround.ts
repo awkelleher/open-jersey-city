@@ -1,16 +1,9 @@
 import * as THREE from 'three';
 import { pierDecks, type World, type StreetObject } from './data';
 
-import { assignLocals } from './localPlacement';
-
 export class ObjectHeights extends Map<object, number> {
-  locals:ReturnType<typeof assignLocals>;
   benchSupport=new Map<StreetObject,{x:number,drop:number}>();
   slope=new Map<StreetObject,number>();
-  constructor(objects:StreetObject[]) {
-    super();
-    this.locals=assignLocals(objects);
-  }
 }
 
 // Sample the same triangles the viewer draws, including raised sidewalk ribbons.
@@ -19,19 +12,14 @@ export function objectGround(world: World, ground: (x:number,y:number)=>number, 
   const key = (x:number,y:number) => Math.floor(x/12)*100000+Math.floor(y/12);
   const cells = new Map<number, {x:number;y:number}[]>();
   const anchors = [...world.objects,...world.transit.busStops];
-  const heights = new ObjectHeights(world.objects);
+  const heights = new ObjectHeights();
   const contacts=new Map<StreetObject,{x:number,y:number}[]>();
   const probes = world.objects.flatMap(o=>{
-    const local=heights.locals.get(o);
-    if(o.kind==='bench'||o.kind==='rack'||o.kind==='bike'||local) {
-      const a=local?.angle??o.angle;
-      // Bench legs, rack rails and bike wheels span local X. Shoes and pram wheels run along local Z.
+    if(o.kind==='bench'||o.kind==='rack'||o.kind==='bike') {
+      const a=o.angle;
+      // Bench legs, rack rails and bike wheels span local X.
       const half=o.kind==='bike' ? .53 : o.kind==='rack' ? .72 : .873;
-      const span=local?.name==='person_parent_stroller'?[0,1.29]:local?[-.3,.3]:[-half,half];
-      const pts=span.map(d=>({
-        x:o.x+d*(local?Math.sin(a):Math.cos(a)),
-        y:o.y+d*(local?-Math.cos(a):Math.sin(a))
-      }));
+      const pts=[-half,half].map(d=>({x:o.x+d*Math.cos(a),y:o.y+d*Math.sin(a)}));
       contacts.set(o,pts);
       return pts;
     }
@@ -85,7 +73,7 @@ export function objectGround(world: World, ground: (x:number,y:number)=>number, 
       continue;
     }
     heights.slope.set(o,Math.atan(grade));
-    if(!heights.locals.has(o)) heights.set(o,(ha+hb)/2);
+    heights.set(o,(ha+hb)/2);
   }
   return heights;
 }

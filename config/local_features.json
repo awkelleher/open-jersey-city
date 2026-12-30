@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -11,6 +11,115 @@
       "from": "tree-osm-9834706094",
       "to": "osm-node-6579162051",
       "shore": "osm-relation-2788561",
+      "source": "Local knowledge",
+      "date": "2026-12-30"
+    }
+  ],
+  "people": {
+    "area": "Paulus Hook",
+    "areaSrc": "estimated",
+    "areaWhy": "south of Montgomery Street and east of Marin Boulevard, down to the water: the usual description, not an official line",
+    "ring": [
+      [
+        -74.042596,
+        40.717354
+      ],
+      [
+        -74.040653,
+        40.717165
+      ],
+      [
+        -74.039041,
+        40.716994
+      ],
+      [
+        -74.037381,
+        40.716797
+      ],
+      [
+        -74.035722,
+        40.716599
+      ],
+      [
+        -74.034537,
+        40.716473
+      ],
+      [
+        -74.032522,
+        40.71624
+      ],
+      [
+        -74.03193,
+        40.709969
+      ],
+      [
+        -74.043663,
+        40.709969
+      ],
+      [
+        -74.043213,
+        40.713203
+      ],
+      [
+        -74.042975,
+        40.714371
+      ],
+      [
+        -74.04281,
+        40.715117
+      ],
+      [
+        -74.04249,
+        40.71659
+      ]
+    ],
+    "withDogStrollerOrChild": 0.9,
+    "note": "A resident's estimate: about 90% of the people walking around Paulus Hook have a dog, a stroller or a young child with them.",
+    "elsewhere": 0.35,
+    "elsewhereSrc": "illustrative",
+    "source": "Local knowledge",
+    "date": "2026-12-30"
+  },
+  "openFronts": [
+    {
+      "id": "front-lobster-garage",
+      "building": "bldg-w1076697341",
+      "poi": "osm-way-1076697341",
+      "name": "Lobster Garage",
+      "about": "A real garage door. When it is open, the old garage behind it is a bar, with picnic tables along the sidewalk right outside.",
+      "door": {
+        "width": 4.3,
+        "height": 2.65
+      },
+      "room": {
+        "width": 5.8,
+        "depth": 7.2,
+        "height": 3.35,
+        "bar": {
+          "back": 5.3,
+          "length": 4.2,
+          "stools": 5
+        }
+      },
+      "tables": [
+        {
+          "along": -3.45,
+          "out": 1.5
+        },
+        {
+          "along": -5.75,
+          "out": 1.5
+        },
+        {
+          "along": 3.4,
+          "out": 1.55
+        }
+      ],
+      "hours": [
+        11,
+        24
+      ],
+      "illustrative": "door and room sizes, the bar's layout and fittings, the number and position of the tables, opening hours and customers",
       "source": "Local knowledge",
       "date": "2026-12-30"
     }

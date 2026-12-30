@@ -181,6 +181,23 @@ export interface HistoryStop {
 }
 export interface HistoryData { checked: string; monument: { x: number; y: number; ground: number; height: number; /** [height, width] pairs */ widths: [number, number][] }; stops: HistoryStop[] }
 
+/** street_life.json: who is out walking, and places whose front opens onto the street. */
+export interface Venue {
+  id: string; building: string; poi: string; name: string; about: string; illustrative: string; source: string; date: string;
+  /** middle of the front wall, and the way out from it */
+  front: { x: number; y: number; nx: number; ny: number };
+  door: { width: number; height: number };
+  room: { width: number; depth: number; height: number; bar: { back: number; length: number; stools: number } };
+  /** pavement between the wall and the mapped sidewalk: its ends along the front, and how far out it runs at each */
+  apron: { along: [number, number]; out: [number, number] };
+  tables: { along: number; out: number }[];
+  hours: [number, number];
+}
+export interface StreetLife {
+  people: { area: string; areaSrc: Provenance; areaWhy: string; ring: number[]; share: number; elsewhere: number; elsewhereSrc: Provenance; note: string; source: string; date: string };
+  venues: Venue[];
+}
+
 /** fences.json: fences no dataset records. `pieces` are lines with an opening between each. */
 export interface Fence {
   id: string; name: string; material: string; height: number; heightSrc: Provenance; heightWhy: string; source: string; date: string;
@@ -223,7 +240,7 @@ export interface TrafficData {
 
 export interface StreetObject {
   id: string;
-  kind: 'bench'|'picnic'|'mailbox'|'lamp'|'hydrant'|'signal'|'fountain'|'bin'|'bike'|'rack'|'station'|'shelter'|'person';
+  kind: 'bench'|'picnic'|'mailbox'|'lamp'|'hydrant'|'signal'|'fountain'|'bin'|'bike'|'rack'|'station'|'shelter';
   x: number; y: number; angle: number; reach?: number;
   provenance: 'measured'|'illustrative';
   sourceId?: string;
@@ -243,6 +260,7 @@ export interface World {
   waterways: Waterway[];
   docks: Dock[];
   fences: Fence[];
+  life: StreetLife | null;
   /** Made-up courses for boats under way: centre, half-lengths and tilt of an oval, and metres a second. */
   courses: { sail: boolean; x: number; y: number; a: number; b: number; tilt: number; v: number }[];
   waterLevel: number;
@@ -330,7 +348,7 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], courses: [], waterLevel: 0,
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], life: null, courses: [], waterLevel: 0,
     transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
     traffic: null, history: null,
@@ -345,6 +363,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (world.meta.counts.trafficWays) names.push('traffic');
   if (world.meta.counts.historyStops) names.push('history');
   if (world.meta.counts.fences) names.push('fences');
+  if (world.meta.counts.openFronts !== undefined) names.push('street_life');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
   Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, courses: got.landcover.courses, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
@@ -353,6 +372,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (got.traffic) world.traffic = got.traffic;
   if (got.history) world.history = got.history;
   if (got.fences) world.fences = got.fences.fences;
+  if (got.street_life) world.life = got.street_life;
 }
 
 export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' | 'trees' | 'objects', onProgress?: Progress) {

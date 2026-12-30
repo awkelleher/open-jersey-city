@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T15:16:08.532Z",
+  "generated": "2026-12-30T15:40:56.909Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -53,7 +53,8 @@
     "searchEntries": 967,
     "searchAddresses": 668,
     "corrections": 0,
-    "fences": 1
+    "fences": 1,
+    "openFronts": 1
   },
   "layers": [
     {
@@ -210,6 +211,21 @@
       "estimated": "Heights are as described, not measured. The line is drawn 0.3 m inside the mapped shoreline.",
       "notes": "Pickets, rails, posts and colour are illustrative. Openings are placed where a mapped dock or path meets the shore.",
       "gaps": "Only fences someone has described are drawn. The real gates may be elsewhere.",
+      "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
+    },
+    {
+      "id": "street_life",
+      "title": "People & open fronts",
+      "file": "public/data/street_life.json",
+      "group": "Context",
+      "source": "Local knowledge, entered in config/local_features.json; fronts stand on OpenStreetMap outlines and people keep to its sidewalks",
+      "sourceUrl": "https://www.openstreetmap.org/copyright",
+      "license": "ODbL-1.0 © OpenStreetMap contributors",
+      "snapshot": "2026-12-30",
+      "featureCount": 1,
+      "provenance": "community-verified+illustrative",
+      "notes": "The people, dogs and strollers are illustrative: nobody shown is real, and how many are out is made up. A resident says about 90% of people walking in Paulus Hook have a dog, a stroller or a young child, and the model keeps to that. For open fronts, only what the config file describes is known; door and room sizes, the bar's layout and fittings, the number and position of the tables, opening hours and customers are illustrative.",
+      "gaps": "There is no count of pedestrians. Paulus Hook is taken as south of Montgomery Street and east of Marin Boulevard, down to the water: the usual description, not an official line. The share elsewhere (35%) is made up.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

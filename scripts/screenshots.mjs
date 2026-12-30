@@ -306,6 +306,14 @@ try {
   await shot('50-history-way', () => { window.ob.walkAt(-60, -150, 100); document.querySelector('#story [data-act=back]').click(); });
   await page.evaluate(() => { window.ob.history.end(); window.ob.setMode('atlas'); });
   await shot('51-waterfront-fence', () => { window.ob.setMode('atlas'); window.ob.walkAt(-318, -284, 165); });
+  await shot('52-lobster-garage', () => { window.ob.setTime(14 * 60); window.ob.walkAt(-75, -123, 3, 0.02); });
+  await shot('53-lobster-garage-bar', () => window.ob.walkAt(-75.6, -113.6, 2, -0.03));
+  // step in front of the nearest family on a sidewalk
+  await shot('54-sidewalk-company', () => {
+    window.ob.walkAt(-60, -117.5, 280);
+    const s = window.ob.people.parties.filter((q) => q.home && q.company.includes('kid') && q.dog).sort((a, b) => Math.hypot(a.x + 60, a.y + 60) - Math.hypot(b.x + 60, b.y + 60))[0];
+    window.ob.walkAt(s.x + s.hx * 6 + s.hy * 0.9, s.y + s.hy * 6 - s.hx * 0.9, Math.atan2(-s.hx, -s.hy) * 180 / Math.PI - 8, -0.08);
+  });
   await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only
   for (const k of Object.keys(await page.evaluate(() => window.ob.layerState()))) for (const on of [false, true]) await page.evaluate(([k, on]) => window.ob.setLayer(k, on), [k, on]);

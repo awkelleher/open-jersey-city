@@ -26,6 +26,8 @@ import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
+import { Garage } from './garage';
+import { Pedestrians } from './pedestrians';
 import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
@@ -48,10 +50,12 @@ export type Mode = 'atlas' | 'walk' | 'bike' | 'drive' | 'jet' | 'xray';
 const RIDE_MODES: Mode[] = ['bike', 'drive', 'jet'];
 const isRide = (m: Mode) => RIDE_MODES.includes(m);
 const isStreet = (m: Mode) => m === 'walk' || isRide(m);
-type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'boats' | 'skyline';
+type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'boats' | 'skyline' | 'people';
 
 /** animated pedestrians within 75 m: fewer on phones and fanless laptops */
-const PEOPLE_CAP: Record<Quality, number> = { low: 10, medium: 16, high: 18 };
+const PEOPLE_CAP: Record<Quality, number> = { low: 9, medium: 18, high: 26 };
+/** how far off walkers are drawn, in metres */
+const PEOPLE_RANGE: Record<Quality, number> = { low: 110, medium: 170, high: 220 };
 
 async function main() {
   function meter(id: 'loading' | 'refine', value: number) {
@@ -175,7 +179,7 @@ async function main() {
   }
 
   // ------------------------------------------------------------ layer toggles
-  const layerState: Record<LayerKey, boolean> = { objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, boats: true, skyline: true };
+  const layerState: Record<LayerKey, boolean> = { people: true, objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, boats: true, skyline: true };
   function renderLayers() {
     const n = world.meta.counts;
     const LAYERS: { key: LayerKey; name: string; sw: string; count: number | undefined }[] = [
@@ -189,6 +193,7 @@ async function main() {
       ...(n.trees ? [{ key: 'trees' as const, name: 'Trees', sw: '#7d9b58', count: n.trees }] : []),
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
+      ...(world.life ? [{ key: 'people' as const, name: 'People & dogs (illustrative)', sw: '#b5652f', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
     ];
@@ -212,6 +217,7 @@ async function main() {
     if (clock) clock.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
     if (fences) fences.group.visible = layerState.parks;
+    showGarages();
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
       labels.hiddenLayers.clear();
@@ -263,8 +269,10 @@ async function main() {
     html += `<div style="margin-top:8px;border-top:1px solid var(--rule);padding-top:8px">${STREET_LEGEND.map(([l, c]) => `<div class="legend-row"><i style="background:${c}"></i>${l}</div>`).join('')}${world.meta.counts.stops ? `<div class="legend-row"><i style="background:${RAIL_COLOUR}"></i>Rail</div>` : ''}<div class="legend-row"><i style="background:${LANDCOVER_COLORS.park}"></i>Park / open space</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.pier}"></i>Pier</div><div class="legend-row"><i style="background:${LANDCOVER_COLORS.water}"></i>Water</div></div>`;
     $('#legend').innerHTML = html;
   }
+  function showGarages() { for (const g of garages) g.group.visible = layerState.buildings && !!buildings?.realistic; }
   function applyLook() {
     const real = !!buildings?.realistic;
+    showGarages();
     // The ground ends 350 m past the area, so the map view keeps its plain sky.
     atmosphere.setRealistic(real && isStreet(mode));
     terrain?.setGround(real && terrain.aerialReady());
@@ -345,6 +353,7 @@ async function main() {
       camera.lookAt(x + seg.hx * 30, ground(x, y) + 3, -(y + seg.hy * 30));
       trees?.updateLod(camera.position, true);
       objects?.update(camera.position, true, 1.7);
+      people?.update(0.02, camera, x, y, 720, true, null);
       camera.updateMatrixWorld();
     }
     return () => { camera.position.copy(at); camera.quaternion.copy(turn); camera.updateMatrixWorld(); };
@@ -364,7 +373,7 @@ async function main() {
     scale = size;
     atmosphere.setQuality(q, size);
     if (traffic) traffic.cap = QUALITY[q].traffic;
-    objects?.setPeopleCap(PEOPLE_CAP[q]);
+    if (people) { people.cap = PEOPLE_CAP[q]; people.range = PEOPLE_RANGE[q]; }
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
@@ -519,7 +528,8 @@ async function main() {
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
   let nearby: NearbyPlaces | null = null;
-  let fences: Fences | null = null;
+  let fences: Fences | null = null, people: Pedestrians | null = null;
+  const garages: Garage[] = [];
   let historyWalk: HistoryWalk | null = null, monument: THREE.Group | null = null;
   const passenger = new Passenger(() => walk, () => [trams, ferries].filter((c): c is NonNullable<typeof c> => !!c), {
     enterWalk: () => { if (mode !== 'walk') setMode('walk'); select(null); pace.settle(); },
@@ -1120,7 +1130,9 @@ async function main() {
     const gCam = ground(camera.position.x, -camera.position.z);
     const tfx = isStreet(mode) ? camera.position.x : controls.target.x, tfy = isStreet(mode) ? -camera.position.z : -controls.target.z;
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
-    objects?.tick(dt);
+    for (const g of garages) g.update(minutes);
+    { const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
+      people?.update(dt, camera, px, py, minutes, layerState.people && layerState.streets && mode !== 'xray', (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null); }
     clock?.update(minutes);
     backdrop?.update(isStreet(mode), dist, layerState.skyline);
     if (traffic) {
@@ -1255,6 +1267,8 @@ async function main() {
     passenger,
     get history() { return historyWalk; },
     get clock() { return clock; },
+    get people() { return people; },
+    garages,
     get backdrop() { return backdrop; },
     minimap,
     goTo,
@@ -1368,7 +1382,7 @@ async function main() {
     }
     await nextFrame();
     advance(56);
-    buildings ??= await BuildingLayer.create(world.buildings, footprints);
+    buildings ??= await BuildingLayer.create(world.buildings, footprints, world.life?.venues);
     buildings.recolour(colour);
     applyLook();
     if (massing) {
@@ -1380,7 +1394,15 @@ async function main() {
       scene.add(buildings.group);
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
-    const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    if (!garages.length) for (const v of world.life?.venues ?? []) {
+      const g = new Garage(v, drawn), bi = world.buildings.findIndex((b) => b.id === v.building);
+      garages.push(g);
+      footprints.rooms.set(bi, g);
+      footprints.clutter.push((x, y) => g.blocked(x, y));
+      scene.add(g.group);
+    }
+    const surface = (x: number, y: number, lift = 0) => { for (const g of garages) { const z = g.floorAt(x, y); if (z !== undefined) return z; } return drawn(x, y, lift); };
     land ??= new Land(world.landcover, world.boundary, roadNet, world.fences);
     walk ??= new WalkControls(camera, canvas, surface, footprints, land);
     ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface, land, world.boundary);
@@ -1418,9 +1440,18 @@ async function main() {
   async function refineObjects() {
     const heights = objectGround(world, ground, [streets.streets, streets.bike]);
     await nextFrame();
-    objects ??= new StreetObjects(world.objects, heights, streetSurface, world.roads);
-    objects.setPeopleCap(PEOPLE_CAP[atmosphere.quality]);
+    objects ??= new StreetObjects(world.objects, heights);
     stops ??= buildStops(world, heights, roadNet, streetSurface);
+    if (!people && world.life) {
+      const things = [...world.trees.map((t) => ({ x: t.x, y: t.y, r: 0.3 })), ...world.objects.map((o) => ({ x: o.x, y: o.y, r: o.kind === 'bench' || o.kind === 'station' ? 0.9 : 0.35 })),
+        ...garages.flatMap((g) => g.venue.tables.map((t) => { const [x, y] = g.at(t.along, t.out); return { x, y, r: 1.1 }; }))];
+      people = new Pedestrians(roadNet, standable, streetSurface, world.life.people, things);
+      people.cap = PEOPLE_CAP[atmosphere.quality]; people.range = PEOPLE_RANGE[atmosphere.quality];
+      for (const g of garages) g.seats().forEach((s) => people!.seat(s));
+      scene.add(people.group);
+      // on a slow connection they arrive after everything else is ready, and get their shaders then
+      void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });
+    }
     if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); }
     boats ??= new Boats(world);
     ferries ??= new Ferries(world);
@@ -1522,6 +1553,7 @@ async function main() {
     showStage('Preparing street view');
     // the ground photo is part of street view, but a missing one must not hold things up
     if (world.meta.counts.groundImagery) for (let i = 0; i < 40 && !terrain.aerialReady(); i++) await new Promise((next) => setTimeout(next, 100));
+    if (people) await Promise.race([people.load(), new Promise((next) => setTimeout(next, 600))]);
     if (!isStreet(mode)) {
       const took = await atmosphere.prewarm(standOnStreet);
       if (took) rehearsal = Math.round(took);

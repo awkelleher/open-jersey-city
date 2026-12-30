@@ -607,8 +607,43 @@ async function desktop() {
   await page.close();
 }
 
+// people on the sidewalks, and a bar you can walk into
+async function streetLife() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  await page.waitForFunction(() => ob.people?.wardrobe.looks.length === 9);
+  const r = await page.evaluate(async () => {
+    const P = ob.people, cam = ob._three.camera, G = ob.garages[0], out = {}, frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
+    ob.setTime(14 * 60); ob.walkAt(-76, -121, 3); await frames(40);
+    const share = () => { const s = P.stats(true); return [s.parties, s.withCompany / s.parties]; };
+    out.day = share();
+    out.faces = P.stats().faces;
+    const drawn = () => P.group.children.filter((m) => m.isInstancedMesh && m.visible).reduce((n, m) => n + m.count, 0);
+    out.drawn = drawn();
+    out.walks = [[-75, -110], [150, 60], [-300, 0], [200, -250]].map(([x, y]) => P.rehearse(30, x, y, 0.1));
+    ob.setTime(3 * 60); await frames(5); out.night = share();
+    ob.setTime(14 * 60); ob.setLayer('people', false); await frames(3); out.hidden = P.group.visible; ob.setLayer('people', true);
+    // walk straight in from the street, up to the bar
+    const go = (along, from, heading, seconds) => { const [x, y] = G.at(along, from), n = G.venue.front; ob.walkAt(x, y, Math.atan2(-n.nx, -n.ny) * 180 / Math.PI + heading); ob.walk.keys.add('KeyW'); for (let i = 0; i < seconds * 60; i++) ob.walk.update(1 / 60); ob.walk.keys.clear(); const [u, v] = [cam.position.x - n.x, -cam.position.z - n.y]; return { out: u * n.nx + v * n.ny, height: cam.position.y - ob.walk.eye - G.floor }; };
+    G.update(14 * 60); out.inside = go(0, 6, 0, 4);
+    out.table = go(-3.45, 4, 0, 3);
+    G.update(9 * 60); out.shut = go(0, 6, 0, 4);
+    G.update(14 * 60); out.wall = go(5.4, 2.4, 0, 3);
+    ob.setMode('atlas'); ob.select(G.venue.building, false);
+    out.record = document.querySelector('#inspector').innerText;
+    return out;
+  });
+  assert(r.day[1] === 0.9 && r.day[0] > 300 && r.night[0] < r.day[0] / 5 && Math.abs(r.night[1] - 0.9) < 0.05, `nine in ten have company, by day and night: ${JSON.stringify([r.day, r.night])}`);
+  assert(r.drawn > 20 && r.faces > 3 && r.hidden === false, `people are drawn and can be switched off: ${JSON.stringify([r.drawn, r.faces, r.hidden])}`);
+  for (const w of r.walks) assert(w.parties > 10 && w.stuck === 0 && w.shut / w.seen < 0.01, `walkers keep moving and out of walls: ${JSON.stringify(w)}`);
+  assert(r.inside.out < -3 && r.inside.out > -5.3 && Math.abs(r.inside.height) < 0.1, `you can walk in as far as the bar: ${JSON.stringify(r.inside)}`);
+  assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall])}`);
+  assert(/garage door/.test(r.record) && /Local knowledge/i.test(r.record) && /Illustrative/i.test(r.record), 'the record says where the open front comes from');
+  console.log(`street life passed: ${r.day[0]} parties by day, ${r.night[0]} at 3 am; the bar stops you ${(-r.inside.out).toFixed(1)} m inside`);
+  await page.close();
+}
+
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

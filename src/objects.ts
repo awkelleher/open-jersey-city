@@ -1,8 +1,8 @@
 import { objectSeed } from './localPlacement';
 import type { ObjectHeights } from './objectGround';
-import { BlenderModels, AnimatedPeople } from './blenderModels';
+import { BlenderModels } from './blenderModels';
 import * as T from 'three';
-import type { StreetObject, Road } from './data';
+import type { StreetObject } from './data';
 import { ENV } from './env';
 
 const iron=0x293939, steel=0x879799, wood=0xad6538, dark=0x20222a, blue=0x174780;
@@ -44,42 +44,21 @@ export class StreetObjects {
   });
   private last=new V(Infinity,0,0);
   private models=new BlenderModels(this.group,()=>this.last.setScalar(Infinity));
-  /** rigged, animated pedestrians near the camera; the rest stay static instances */
-  readonly people:AnimatedPeople;
-  constructor(private objects:StreetObject[],private heights:ObjectHeights,ground:(x:number,y:number)=>number,roads:Road[]) {
-    const ways=new Map<string,number[]>();
-    for(const r of roads) if(r.kind!=='road' && r.kind!=='cycleway') ways.set(r.id,r.c);
-    this.people=new AnimatedPeople(ground,ways,()=>this.last.setScalar(Infinity));
-    this.group.add(this.people.group);
-  }
+  constructor(private objects:StreetObject[],private heights:ObjectHeights) {}
   replace(items:StreetObject[],heights:ObjectHeights){
     this.objects=items;this.heights=heights;this.last.setScalar(Infinity);
   }
-  setPeopleCap(n:number) { if(this.people.cap!==n) { this.people.cap=n; this.last.setScalar(Infinity); } }
-  /** per frame: walkers move and every visible character animates */
-  tick(dt:number) { if(this.group.visible) this.people.tick(dt); }
-
   update(pos:T.Vector3,enabled:boolean,alt:number) {
     this.group.visible=enabled&&alt<110;
     if(!this.group.visible) return;
     this.glow.emissiveIntensity=ENV.uNight.value*2;
     if(this.last.distanceToSquared(pos)<16) return;
     this.last.copy(pos);
-    this.people.load();
     this.models.reset();
     for(const b of this.batches) b.count=0;
-    const near:{o:StreetObject,d:number}[]=[];
-    for(const o of this.objects) {
-      if(o.kind!=='person') continue;
-      const d=(o.x-pos.x)**2+(o.y+pos.z)**2;
-      if(d<this.people.radius**2) near.push({o,d});
-    }
-    near.sort((a,b)=>a.d-b.d);
-    this.people.assign(near.map(n=>n.o),this.heights);
     for(const o of this.objects) {
       const d=(o.x-pos.x)**2+(o.y+pos.z)**2;
-      if(d>(o.kind==='person'?85:145)**2) continue;
-      if(this.people.active.has(o)) continue; // drawn by its animated character
+      if(d>145**2) continue;
       this.model(o);
     }
     this.models.finish();
@@ -131,14 +110,6 @@ export class StreetObjects {
     }
     // Keep a simple silhouette while the assigned model loads or if it fails.
     switch(o.kind) {
-      case 'person':
-        oval(0xb98b70,0,1.57,0,.19,.24,.2);
-        box(0x526774,0,1.13,0,.39,.62,.24);
-        for (const side of pair) {
-          tube(0x383c48,side*.105,.42,0,.14,.84,.14);
-          tube(0x526774,side*.24,1.12,0,.11,.56,.11);
-        }
-        break;
       case 'bench':
         for(const s of pair) {
           for(const z of pair) rod(iron,.062,s*.67,-.08,z*.21,s*.67,.435,z*.16);

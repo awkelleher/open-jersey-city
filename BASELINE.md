@@ -148,6 +148,14 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 
 No public dataset records them. `config/local_features.json` lists those described by someone who knows the place, with a date. Each follows the mapped shoreline, 0.3 m inside its edge, between two named features. It opens where a mapped dock or path meets the shore. The height is as described (*estimated*). Pickets, posts and colour are illustrative.
 
+## Street life
+
+No public dataset records it. `config/local_features.json` holds what a resident described, with a date.
+
+- **Who is out.** About 90% of the people walking around Paulus Hook have a dog, a stroller or a young child (*local knowledge*). The model applies this to walking groups: 18 of every 20, at any hour. Paulus Hook is taken as south of Montgomery Street and east of Marin Boulevard (*estimated*). Elsewhere it is 35% (*illustrative*).
+- **How many.** *Illustrative*: one group for every 27 m of sidewalk and path in Paulus Hook and every 55 m elsewhere by day, fewer at night, in rain and in snow. They keep to mapped sidewalks, crossings and paths, except where one passes under a building.
+- **Open fronts.** That the Lobster Garage has a real garage door, a bar inside and picnic tables along the sidewalk is *local knowledge*. The room fits inside the measured outline and height. The pavement in front is drawn from the wall to the mapped sidewalk. Door and room sizes, layout, fittings, tables, hours and customers are *illustrative*.
+
 ## Zillow links
 
 - A house links to its own address when the record has a plain street number and the lot is residential with four families or fewer.
@@ -164,6 +172,7 @@ No public dataset records them. `config/local_features.json` lists those describ
 - Sea wall and deck finishes, piles, ripples and the colour of the water.
 - Station posts, shelters, benches, signs, wires, poles and PATH entrance designs.
 - The trams, inside and out, including when and how fast they run. They go no farther than the last stop in the model with a passenger aboard.
+- Everyone on foot, their dogs, strollers and clothes, and the customers at tables. Nobody shown is real.
 - All boats, moored or moving. Berths are worked out from the mapped docks and finger piers, clear of land, other boats and ferry routes.
 - The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time. Landings across the river are named after the mapped route.
 - The skyline's windows, lights and haze, and its colours where OpenStreetMap records none.

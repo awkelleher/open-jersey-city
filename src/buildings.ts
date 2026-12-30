@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building } from './data';
+import type { Building, Venue } from './data';
 import { nextFrame, pairs } from './data';
 import type { Footprints } from './footprints';
 import { FacadeLayer, type Block } from './facades';
@@ -88,7 +88,7 @@ export class BuildingLayer {
     this.group.name = 'buildings';
   }
 
-  static async create(buildings: Building[], footprints: Footprints, chunkSize = 600) {
+  static async create(buildings: Building[], footprints: Footprints, venues: Venue[] = [], chunkSize = 600) {
     const layer = new BuildingLayer(buildings);
     const byChunk = new Map<string, number[]>();
     buildings.forEach((b, i) => {
@@ -101,7 +101,7 @@ export class BuildingLayer {
       await nextFrame();
     }
     footprints.roofAt = (bi, x, y) => layer.roofAt(bi, x, y);
-    layer.facades = await FacadeLayer.create(buildings, layer.blocks, footprints, [...byChunk.values()]);
+    layer.facades = await FacadeLayer.create(buildings, layer.blocks, footprints, [...byChunk.values()], venues);
     layer.group.add(layer.facades.group);
     layer.show();
     return layer;

@@ -4,7 +4,7 @@
 // (window sizes, colours, trim, signs) is illustrative.
 import type { Front } from './nearby';
 import * as THREE from 'three';
-import type { Building, Facade } from './data';
+import type { Building, Facade, Venue } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON } from './env';
@@ -116,11 +116,14 @@ export class FacadeLayer {
   /** Where each mapped business has its sign. */
   fronts = new Map<string, Front>();
   private tmp = new THREE.Color();
+  /** buildings whose front is a garage door that opens */
+  private venues = new Map<number, Venue>();
 
   private constructor(private buildings: Building[], private blocks: Block[][], private footprints: Footprints) { this.group.name = 'facades'; }
 
-  static async create(buildings: Building[], blocks: Block[][], footprints: Footprints, chunks: number[][]) {
+  static async create(buildings: Building[], blocks: Block[][], footprints: Footprints, chunks: number[][], venues: Venue[] = []) {
     const layer = new FacadeLayer(buildings, blocks, footprints);
+    for (const v of venues) layer.venues.set(buildings.findIndex((b) => b.id === v.building), v);
     for (const ids of chunks) {
       const walls = new Buffers(), detail = new Buffers();
       let x = 0, y = 0;
@@ -172,21 +175,29 @@ export class FacadeLayer {
           const bays = Math.max(1, Math.round(w.run / p.bay)), bw = w.run / bays;
           const ww = Math.min(bw * p.wide, p.max);
           const cornice = street && CORNICED.has(f.kind) && !plant && last && eave > 5;
-          let flags = (blank ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0);
+          const venue = onGround && !hole ? this.venues.get(bi) : undefined, mid = venue && (venue.front.x - w.ax) * w.dx + (venue.front.y - w.ay) * w.dy;
+          const gate = venue && nx * venue.front.nx + ny * venue.front.ny > .95 && mid! > 0 && mid! < w.len ? { from: mid! - venue.door.width / 2, to: mid! + venue.door.width / 2 } : null;
+          let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0);
           if (street && onGround && !hole && (p.style === CURTAIN || p.style === WINDOWS || f.kind === 'office' && b.h > 20)) flags |= LOBBY;
           // Bays with a door or a shopfront are cut out of the wall so the shader can treat them on their own.
-          const cuts = onGround && !hole && !blank ? this.openings(bi, w, bw, bays) : [];
+          const cuts = onGround && !hole && !blank && !gate ? this.openings(bi, w, bw, bays) : [];
           let at = 0;
-          const quad = (u0: number, u1: number, extra: number) => {
+          const quad = (u0: number, u1: number, extra: number, bottom = block.bottom) => {
             if (u1 - u0 < .01) return;
             const A = [MAT[f.wall], floor, ground, eave], B = [bi, flags | extra, p.style, bw], W = [ww, p.sill * floor, p.tall * floor, below ? block.bottom - b.gnd : -9];
             const v = (u: number, z: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, z, nx, ny, 0, w.u + u, z - b.gnd, A, B, W, colour);
-            v(u0, block.bottom); v(u1, block.bottom); v(u1, block.top); v(u0, block.bottom); v(u1, block.top); v(u0, block.top);
+            v(u0, bottom); v(u1, bottom); v(u1, block.top); v(u0, bottom); v(u1, block.top); v(u0, block.top);
           };
+          if (gate) {
+            // The pavement meets the wall a little above the measured ground, so the wall starts well over the door's head.
+            quad(0, gate.from, 0); quad(gate.from, gate.to, 0, b.gnd + venue!.door.height + .42); at = gate.to;
+            this.stats.shops++;
+            this.signs.push({ poi: venue!.poi, name: venue!.name, wall: w, g: b.gnd, u: mid!, z: venue!.door.height + 1, wide: venue!.door.width - .4, color: SIGNS[2] });
+          }
           for (const c of cuts) { quad(at, c.from, 0); quad(c.from, c.to, c.flag); at = c.to; }
           quad(at, w.len, 0);
           this.stats.walls++;
-          if (!blank && street && hole === 0) this.trim(bi, w, block, { ground, floor, p, bw, ww, cornice, eave, stone, paint, cuts, onGround }, detail);
+          if (!blank && !gate && street && hole === 0) this.trim(bi, w, block, { ground, floor, p, bw, ww, cornice, eave, stone, paint, cuts, onGround }, detail);
         }
       });
       const [outer, ...holes] = block.rings.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y)));

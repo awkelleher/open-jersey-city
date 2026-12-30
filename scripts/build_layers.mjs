@@ -852,12 +852,44 @@ if (AREA.clock) {
   clock = { id: poi.id, ...Object.fromEntries(['x', 'y', 'ground', 'width', 'top', 'facing'].map((k) => [k, seen[k]])), dial: AREA.clock.dial, minuteHand: AREA.clock.minuteHand, hourHand: AREA.clock.hourHand };
 }
 
+// ---------------------------------------------------------------- street life known locally
+const life = {
+  people: (({ ring, withDogStrollerOrChild: share, ...p }) => ({ ...p, share, ring: ring.flatMap(([lon, lat]) => project(lon, lat)).map(r1) }))(LOCAL.people),
+  venues: LOCAL.openFronts.map((v) => {
+    const b = buildings.find((o) => o.id === v.building), shop = b?.facade.shops?.find((s) => s.poi === v.poi);
+    if (!shop) throw new Error(`${v.id}: no shop front of ${v.poi} on ${v.building}`);
+    // the wall the business was matched to, and the way out from it
+    const r = pairsOf(b.rings[0]), wall = r.map((p, i) => [p, r[(i + 1) % r.length]]).map(([p, q]) => {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, (p[0] - q[0]) / l], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const out = pointInPolygon([mid[0] + n[0] * 0.3, mid[1] + n[1] * 0.3], [r]) ? -1 : 1;
+      return { l, n: n.map((k) => k * out), mid, off: Math.abs((shop.x - p[0]) * n[0] + (shop.y - p[1]) * n[1]) + Math.max(0, Math.hypot(shop.x - mid[0], shop.y - mid[1]) - l / 2) };
+    }).sort((p, q) => p.off - q.off)[0];
+    if (wall.l < v.door.width + 0.6) throw new Error(`${v.id}: the door is wider than the wall`);
+    // pavement as far as the mapped sidewalk in front
+    const reach = (a) => {
+      const x = wall.mid[0] - wall.n[1] * a, y = wall.mid[1] + wall.n[0] * a;
+      let best = Infinity;
+      for (const s of roads.filter((o) => o.kind === 'sidewalk')) for (let i = 0; i + 3 < s.c.length; i += 2) {
+        const [px, py, qx, qy] = s.c.slice(i, i + 4), ex = qx - px, ey = qy - py, det = wall.n[0] * ey - wall.n[1] * ex;
+        const d = ((px - x) * ey - (py - y) * ex) / det, t = ((px - x) * wall.n[1] - (py - y) * wall.n[0]) / det;
+        if (det && d > 0 && t >= 0 && t <= 1) best = Math.min(best, d - s.w / 2);
+      }
+      if (best > 6) throw new Error(`${v.id}: no sidewalk in front`);
+      return r2(best + 0.12);
+    };
+    const ends = v.tables.map((t) => t.along), along = [Math.min(-v.door.width / 2, ...ends) - 1.25, Math.max(v.door.width / 2, ...ends) + 1.25].map(r2);
+    return { ...v, front: { x: r2(wall.mid[0]), y: r2(wall.mid[1]), nx: Math.round(wall.n[0] * 1e4) / 1e4, ny: Math.round(wall.n[1] * 1e4) / 1e4 }, apron: { along, out: along.map(reach) } };
+  }),
+};
+console.log('  street life', life.venues.map((v) => `${v.name}: ${v.tables.length} tables, ${v.apron.out.join('-')} m to the sidewalk`));
+
 // ---------------------------------------------------------------- write layers
 const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
 W('buildings.json', { count: buildings.length, features: buildings });
 W('parcels.json', { count: parcels.length, features: parcels });
 W('roads.json', { count: roads.length, features: roads });
 W('fences.json', { fences });
+W('street_life.json', life);
 W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, courses: AREA.boatCourses ?? [], waterLevel: shore.waterLevel });
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
@@ -889,7 +921,7 @@ Object.assign(counts, {
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   historyStops: history?.stops.length ?? 0, groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
-  corrections: corrReport.applied.length, fences: fences.length,
+  corrections: corrReport.applied.length, fences: fences.length, openFronts: life.venues.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
 const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
@@ -956,6 +988,12 @@ const layers = [
     estimated: 'Heights are as described, not measured. The line is drawn 0.3 m inside the mapped shoreline.',
     notes: 'Pickets, rails, posts and colour are illustrative. Openings are placed where a mapped dock or path meets the shore.',
     gaps: 'Only fences someone has described are drawn. The real gates may be elsewhere.',
+  },
+  {
+    id: 'street_life', title: 'People & open fronts', file: 'public/data/street_life.json', group: 'Context', source: 'Local knowledge, entered in config/local_features.json; fronts stand on OpenStreetMap outlines and people keep to its sidewalks', ...OSM,
+    snapshot: [life.people, ...life.venues].map((v) => v.date).sort().at(-1), featureCount: life.venues.length, provenance: 'community-verified+illustrative',
+    notes: `The people, dogs and strollers are illustrative: nobody shown is real, and how many are out is made up. A resident says about ${life.people.share * 100}% of people walking in ${life.people.area} have a dog, a stroller or a young child, and the model keeps to that. For open fronts, only what the config file describes is known; ${LOCAL.openFronts.map((v) => v.illustrative).join('; ')} are illustrative.`,
+    gaps: `There is no count of pedestrians. ${life.people.area} is taken as ${life.people.areaWhy}. The share elsewhere (${life.people.elsewhere * 100}%) is made up.`,
   },
   {
     id: 'imagery', title: 'Ground imagery', file: 'public/data/ground_ortho.jpg', group: 'Context', source: 'State of New Jersey 2025 orthoimagery (NJ Office of Information Technology, Office of GIS)', sourceUrl: AREA.sources.imagery.page, license: 'Public, redistribution allowed with credit to NJOGIS; altered copies must say so',

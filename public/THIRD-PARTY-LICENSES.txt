@@ -22,8 +22,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Microsoft Rocketbox rider (rider.bin and m006.webp)
-From the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox, made smaller and merged for this game.
+Microsoft Rocketbox rider (rider.bin and m006.webp) and the people on the sidewalks (models/blender/person_*.glb)
+From the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox, made smaller and merged for this game. Clothing colours are changed and children are assembled from the adult figures when the model runs.
 
 MIT License
 

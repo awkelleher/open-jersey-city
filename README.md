@@ -56,9 +56,13 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 
 [`config/assets.json`](config/assets.json) lists every model, picture and texture someone else made, with its creator, source, license and what was changed. `npm run verify` fails if a file is missing from it. New ones should be CC0 where possible. `scripts/slim_models.mjs` makes a model lighter.
 
+## Photo walls
+
+At street level every brick, brownstone and stucco wall uses a photo texture, with worn patches, curtains, windows set back in the wall and reflections. The pictures are stock photographs, not these houses. Concrete, siding and glass are drawn. Relief and wear show on walls close to you, and stoops get their railings within about 60 m, so phones keep up. The map view keeps simpler walls. Add `?photo=off` to the address to see drawn walls instead.
+
 ## The test block
 
-Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars, brick and stone with depth, livelier windows, stoop railings and trees shaped by species. Its brick, brownstone and stucco use photo textures. Add `?photo=off` to the address to see the drawn walls, or `?block=off` to see the block as it was. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).
+Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars and trees shaped by species. Its walls were the first with photo textures, which now cover the whole area. Add `?block=off` to the address to see the block without the rest. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).
 
 ## Sources
 

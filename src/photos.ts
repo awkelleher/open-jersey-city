@@ -1,12 +1,11 @@
-// Photo textures for the test block's walls: colour and relief of brick, stone and stucco.
+// Photo textures for the walls at street level: colour and relief of brick, stone and stucco.
 // The pictures and their makers are in config/assets.json. What a wall is made of comes from the data; the
 // picture itself is illustrative. Add `?photo=off` to the address to see the drawn walls instead.
 import * as THREE from 'three';
-import { BLOCK } from './block';
 
 const KINDS = ['brick', 'stone', 'stucco'] as const, SIZE = 512;
 type Kind = typeof KINDS[number];
-const on = BLOCK.on && (typeof location === 'undefined' || new URLSearchParams(location.search).get('photo') !== 'off');
+const on = typeof location === 'undefined' || new URLSearchParams(location.search).get('photo') !== 'off';
 /** Average colour of each picture, from scripts/python/photo_textures.py. */
 const MEAN: Record<Kind, [number, number, number]> = { brick: [.2765, .1379, .0855], stone: [.3771, .2891, .1764], stucco: [.4073, .3662, .3512] };
 

@@ -112,7 +112,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] `?block=off` shows it as it was.
 - [x] The ground no longer drops away under points that fall exactly on the seam between two pieces of paving.
 - [x] Only the block uses the slower wall shader, and only at street level. Loading on a simulated slow phone takes about 15.3 s, against 13.6 s without the block.
-- [ ] Not rolled out to the rest of the area.
+- [x] The walls are rolled out to the rest of the area (see below). The paving, parked cars and tree shapes are not.
 
 ## 2026-12-30: delivery robots
 
@@ -134,3 +134,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Closed places no longer have a shop sign.
 - [ ] Mantra and Yaso are marked closed from listings and news; the resident has not said either way.
 - [ ] Magnolia Bakery is due at 247 Washington Street in winter 2027.
+
+## 2026-12-30: photo walls everywhere
+
+- [x] Every wall has the photo brick, brownstone or stucco, wear, curtains and reflections at street level, not just Sussex Street.
+- [x] Walls leave out relief and wear once they are too far away to show it, and railings are built only on stoops within about 60 m.
+- [x] On a simulated slow phone, loading takes 14.9 and 15.3 s, against 17.1 and 16.4 s before. Drawing costs about 6% more on average at phone settings, and up to about half more at very large sizes on a computer.
+- [ ] Not tried on a real phone.

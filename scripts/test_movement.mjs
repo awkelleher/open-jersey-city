@@ -654,6 +654,48 @@ async function streetLife() {
 }
 
 // the test block: paving, parked cars and trees with their own shapes
+/** The photo walls: on every building at street level, with railings only on the stoops near you. */
+async function walls() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  const r = await page.evaluate(async () => {
+    const f = ob.buildings.facades, cam = ob._three.camera, frames = (n) => new Promise((done) => { const g = () => (n-- ? requestAnimationFrame(g) : done()); g(); });
+    const near = () => f.cells.filter((c) => c.mesh), away = (c) => Math.hypot(c.x - cam.position.x, -c.y - cam.position.z), out = { stoops: f.stoops.length, spots: [], slow: 0 };
+    const railings = f.railings; let spent = 0;
+    f.railings = function (...a) { const t = performance.now(); railings.apply(this, a); spent += performance.now() - t; };
+    const doors = [...f.stoops].sort((a, b) => a.w.ax - b.w.ax || a.w.ay - b.w.ay), memory = ob._three.renderer.info.memory;
+    for (let lap = 0; lap < 2; lap++) {
+      for (let k = 0; k < 6; k++) {
+        // a door past the edge of the area cannot be walked to: take the next one
+        for (let i = Math.floor(k * (doors.length - 1) / 6); i < doors.length; i++) {
+          const { w } = doors[i], x = w.ax + w.dy * 5, y = w.ay - w.dx * 5;
+          ob.walkAt(x, y, 0);
+          if (Math.hypot(cam.position.x - x, -cam.position.z - y) < 5) break;
+        }
+        for (let i = 0; i < 40; i++) { spent = 0; await frames(1); out.slow = Math.max(out.slow, spent); }
+        if (lap) out.spots.push([near().length, Math.round(Math.max(...near().map(away))), Math.round(Math.min(...near().map(away))), near().every((c) => c.mesh.geometry.attributes.position.array.every(Number.isFinite))]);
+      }
+      out[lap ? 'after' : 'before'] = memory.geometries;
+    }
+    f.railings = railings;
+    out.fine = f.closeUp.every((m) => m.material === f.fineMaterial); out.all = f.closeUp.length === f.group.children.filter((m) => m.geometry?.attributes.aCol).length - near().length;
+    ob.setMode('atlas'); await frames(4); out.atlas = [near().length, f.closeUp.every((m) => m.material === f.material)];
+    return out;
+  });
+  assert(r.fine && r.all, 'every wall has the finer look at street level');
+  assert(r.stoops > 100 && r.spots.every(([n, far, close, ok]) => n > 0 && far <= 82 && close < 25 && ok), `stoops near you have railings, and only those: ${JSON.stringify(r.spots)}`);
+  assert(r.after <= r.before + 12, `railings left behind are cleared from memory: ${r.before} then ${r.after}`);
+  assert(r.slow < 14, `railings appear without a hitch: ${r.slow.toFixed(1)} ms in the worst frame`);
+  assert(r.atlas[0] === 0 && r.atlas[1], 'the map view keeps the light walls');
+  const drawn = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  drawn.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await drawn.goto(page.url().split('?')[0].split('#')[0] + '?photo=off');
+  await drawn.waitForFunction(() => window.ob?.ready);
+  assert(await drawn.evaluate(async () => { ob.walkAt(0, 0, 0); await new Promise((d) => setTimeout(d, 500)); return ob.photos.uPhoto.value.image.width === 1; }), '?photo=off draws the walls without photos');
+  await drawn.close();
+  console.log(`walls passed: ${r.stoops} stoops, railings on ${Math.min(...r.spots.map((s) => s[0]))} to ${Math.max(...r.spots.map((s) => s[0]))} squares near you, ${r.slow.toFixed(1)} ms at most`);
+  await page.close();
+}
+
 async function testBlock() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
   const r = await page.evaluate(async () => {
@@ -705,7 +747,7 @@ async function testBlock() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, testBlock].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, testBlock, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

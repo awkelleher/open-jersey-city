@@ -1,4 +1,4 @@
-"""Makes the test block's photo textures small enough for the viewer.
+"""Makes the walls' photo textures small enough for the viewer.
 
     .venv/Scripts/python.exe -I scripts/python/photo_textures.py <folder of originals>
 

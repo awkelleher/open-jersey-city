@@ -9,7 +9,6 @@ import type { Building, Facade, Venue } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON } from './env';
-import { BLOCK } from './block';
 
 type Ring = [number, number][];
 /** One prism of a building, in data coordinates and metres above sea level. */
@@ -17,7 +16,7 @@ export interface Block { rings: Ring[]; bottom: number; top: number }
 
 const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7 };
 const ROOF = 10, TRIM = 11;
-const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, FINE = 256;
+const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128;
 
 /** Window pattern of a kind: bay width, window width share, sill and height as shares of the floor. */
 interface Pattern { style: number; bay: number; wide: number; sill: number; tall: number; max: number }
@@ -102,7 +101,7 @@ class Buffers {
     const A = at(p), B = at(q), axis = B.clone().sub(A).normalize(), side = new THREE.Vector3(w.dx, w.dy, 0);
     if (Math.abs(axis.dot(side)) > .9) side.set(nx, ny, 0);
     const up = side.clone().cross(axis).normalize(); side.copy(axis).cross(up);
-    const a = [TRIM, 1, 0, 1], b = [bi, FINE, NONE, 1], s = [0, 0, 0, 0], r = thick / 2;
+    const a = [TRIM, 1, 0, 1], b = [bi, 0, NONE, 1], s = [0, 0, 0, 0], r = thick / 2;
     const corner = (e: THREE.Vector3, i: number, k: number) => e.clone().addScaledVector(side, i * r).addScaledVector(up, k * r);
     for (const [i, k, j, l] of [[1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-1, -1, 1, -1]]) {
       const Q = [corner(A, i, k), corner(A, j, l), corner(B, j, l), corner(B, i, k)], n = Q[1].clone().sub(Q[0]).cross(Q[2].clone().sub(Q[0])).normalize();
@@ -121,6 +120,8 @@ class Buffers {
   }
 }
 
+interface Stoop { bi: number; w: Wall; g: number; mid: number; step: number; n: number; run: number; stone: THREE.Color }
+const CELL = 24, NEAR = 60; // metres: stoops are grouped in squares, and those within NEAR get their railings
 interface Sign { poi: string; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string }
 export interface FacadeStats { walls: number; doors: number; shops: number; stoops: number; signs: number; triangles: number }
 
@@ -129,8 +130,12 @@ export class FacadeLayer {
   stats: FacadeStats = { walls: 0, doors: 0, shops: 0, stoops: 0, signs: 0, triangles: 0 };
   private selected = { value: -1 };
   private material = facadeMaterial(this.selected, false);
-  /** The test block's walls, and the slower shader they use at street level only. */
+  /** All walls, and the slower shader they use at street level only. */
   private closeUp: THREE.Mesh[] = [];
+  private street = false;
+  private stoops: Stoop[] = [];
+  /** Stoops by square, with their railings while you are near. */
+  private cells: { x: number; y: number; stoops: Stoop[]; mesh?: THREE.Mesh }[] = [];
   private fineMaterial?: THREE.Material;
   private details: { mesh: THREE.Mesh; x: number; y: number }[] = [];
   private signs: Sign[] = [];
@@ -145,8 +150,7 @@ export class FacadeLayer {
   static async create(buildings: Building[], blocks: Block[][], footprints: Footprints, chunks: number[][], venues: Venue[] = []) {
     const layer = new FacadeLayer(buildings, blocks, footprints);
     for (const v of venues) layer.venues.set(buildings.findIndex((b) => b.id === v.building), v);
-    const all = chunks.flat(), block = all.filter((bi) => layer.detailed(bi));
-    for (const ids of [...chunks.map((c) => c.filter((bi) => !layer.detailed(bi))), block]) {
+    for (const ids of chunks) {
       if (!ids.length) continue;
       const walls = new Buffers(), detail = new Buffers();
       let x = 0, y = 0;
@@ -154,11 +158,17 @@ export class FacadeLayer {
       const mesh = detail.mesh(layer.material);
       const plain = walls.mesh(layer.material);
       layer.group.add(plain, mesh);
-      if (ids === block) layer.closeUp.push(plain, mesh);
+      layer.closeUp.push(plain, mesh);
       layer.details.push({ mesh, x, y });
       layer.stats.triangles += (walls.pos.length + detail.pos.length) / 9;
       await nextFrame();
     }
+    const cells = new Map<string, Stoop[]>();
+    for (const s of layer.stoops) {
+      const key = [s.w.ax + s.w.dx * s.mid, s.w.ay + s.w.dy * s.mid].map((v) => Math.floor(v / CELL)).join();
+      cells.set(key, [...(cells.get(key) ?? []), s]);
+    }
+    layer.cells = [...cells].map(([key, stoops]) => { const [x, y] = key.split(',').map((v) => (+v + .5) * CELL); return { x, y, stoops }; });
     const shut = new Set(buildings.flatMap((b) => (b.facade?.shops ?? []).filter((s) => s.shut).map((s) => s.poi))), up = layer.signs.filter((s) => !shut.has(s.poi));
     if (up.length) layer.group.add(signMesh(up));
     layer.stats.signs = up.length;
@@ -169,9 +179,21 @@ export class FacadeLayer {
   /** Stoops, sills and cornices are too small to see from far away. */
   updateLod(cam: THREE.Vector3) {
     for (const d of this.details) d.mesh.visible = Math.hypot(d.x - cam.x, -d.y - cam.z) < 900 && cam.y < 700;
+    // Railings are thousands of thin bars: made as you come near, one square a frame, and dropped behind you.
+    let built = false;
+    for (const c of this.cells) {
+      const d = this.street ? Math.hypot(c.x - cam.x, -c.y - cam.z, cam.y / 3) : Infinity;
+      if (c.mesh && d > NEAR + 20) { c.mesh.geometry.dispose(); c.mesh.removeFromParent(); c.mesh = undefined; }
+      else if (!c.mesh && d < NEAR && !built) {
+        const near = new Buffers();
+        for (const s of c.stoops) this.railings(s, near);
+        this.group.add(c.mesh = near.mesh(this.fineMaterial!)); built = true;
+      }
+    }
   }
-  /** Street level: the test block's walls get their finer look. The map view does not wait for its shader. */
+  /** Street level: walls get their finer look. The map view does not wait for its shader. */
   setStreet(on: boolean) {
+    this.street = on;
     if (on) this.fineMaterial ??= facadeMaterial(this.selected, true);
     for (const m of this.closeUp) m.material = on ? this.fineMaterial! : this.material;
   }
@@ -182,10 +204,9 @@ export class FacadeLayer {
     const b = this.buildings[bi], f = b.facade, { ground, floor, pattern: p } = levelsOf(b);
     const colour = new THREE.Color(f.colour), roof = new THREE.Color(ROOFS[Math.floor(hash(bi, 1) * ROOFS.length)]);
     const low = LOW.has(f.kind);
-    const more = this.detailed(bi);
-    // On the test block neighbours differ a little in tone, and some have painted lintels. Both are illustrative.
-    if (more) colour.offsetHSL((hash(bi, 21) - .5) * .018, (hash(bi, 22) - .5) * .08, (hash(bi, 23) - .62) * .07);
-    const stone = new THREE.Color(!f.style ? '#b7ab97' : more ? ['#7a5a49', '#6b4c3d', '#a8957c', '#c9bfa9', '#54463d'][Math.floor(hash(bi, 24) * 5)] : '#7a5a49');
+    // Neighbours differ a little in tone, and some have painted lintels. Both are illustrative.
+    colour.offsetHSL((hash(bi, 21) - .5) * .018, (hash(bi, 22) - .5) * .08, (hash(bi, 23) - .62) * .07);
+    const stone = new THREE.Color(!f.style ? '#b7ab97' : ['#7a5a49', '#6b4c3d', '#a8957c', '#c9bfa9', '#54463d'][Math.floor(hash(bi, 24) * 5)]);
     const paint = new THREE.Color(f.style ? ['#4c3a30', '#d8cfbc', '#33403a', '#5b2e29'][Math.floor(hash(bi, 2) * 4)] : '#a89f8e');
     const facing = (a: number, list = f.faces ?? []) => list.some((q) => turned(q, a) < 38);
     const baseWalls: Wall[] = [];
@@ -211,7 +232,7 @@ export class FacadeLayer {
           const cornice = street && CORNICED.has(f.kind) && !plant && last && eave > 5;
           const venue = onGround && !hole ? this.venues.get(bi) : undefined, mid = venue && (venue.front.x - w.ax) * w.dx + (venue.front.y - w.ay) * w.dy;
           const gate = venue && nx * venue.front.nx + ny * venue.front.ny > .95 && mid! > 0 && mid! < w.len ? { from: mid! - venue.door.width / 2, to: mid! + venue.door.width / 2 } : null;
-          let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0) | (more ? FINE : 0);
+          let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0);
           if (street && onGround && !hole && (p.style === CURTAIN || p.style === WINDOWS || f.kind === 'office' && b.h > 20)) flags |= LOBBY;
           // Bays with a door or a shopfront are cut out of the wall so the shader can treat them on their own.
           const cuts = onGround && !hole && !blank && !gate ? this.openings(bi, w, bw, bays) : [];
@@ -243,17 +264,6 @@ export class FacadeLayer {
     }
   }
 
-  private fine = new Map<number, boolean>();
-  /** Is this building on the test block, which has the more detailed look? */
-  private detailed(bi: number) {
-    let on = this.fine.get(bi);
-    if (on === undefined) {
-      const r = this.footprints.rings[bi];
-      on = BLOCK.on && r.some(([x, y], i) => { const [p, q] = r[(i + 1) % r.length]; return [0, .25, .5, .75].some((t) => BLOCK.has(x + (p - x) * t, y + (q - y) * t)); });
-      this.fine.set(bi, on);
-    }
-    return on;
-  }
   private outlines(bi: number) { return this.footprints.rings[bi]; }
   /** Shops already placed: a business near a corner goes on one wall only. */
   private placed = new Set<string>();
@@ -298,6 +308,27 @@ export class FacadeLayer {
       if (name) this.signs.push({ poi, name, wall, g: b.gnd, u: (from + to) / 2, z: shopTop(ground) + .3, wide: to - from - .3, color: SIGNS[Math.floor(hash(bi, a + 7) * SIGNS.length)] });
     }
     return cuts;
+  }
+
+  /** Railings and treads of one stoop, drawn only when you are near it. */
+  private railings({ bi, w, g, mid, step, n, run, stone }: Stoop, d: Buffers) {
+    const iron = this.tmp.set('#1f2224');
+    // Cast-iron rails: a newel at each end, balusters between, and a handrail on top.
+    const rise = (o: number) => o < .6 ? step : step * (n - 1 - (n - 1) * Math.min(1, (o - .6) / run)) / n, end = .6 + run;
+    for (const s of [-1, 1]) {
+      const u = mid + s * .69, top = step + .92, foot = .98;
+      d.bar(w, g, [u, top, .06], [u, top, .62], .05, iron, bi);
+      d.bar(w, g, [u, top, .62], [u, foot, end + .06], .05, iron, bi);
+      d.bar(w, g, [u, step + .12, .06], [u, step + .12, .6], .025, iron, bi);
+      d.box(w, g, u, foot / 2, end + .06, .09, foot + .1, .09, iron, bi);
+      d.box(w, g, u, foot + .1, end + .06, .13, .1, .13, iron, bi);
+      for (let o = .12; o < end; o += .125) {
+        const z = o < .62 ? top : top + (foot - top) * (o - .62) / (end - .56), low = Math.max(.05, rise(o));
+        d.bar(w, g, [u, low, o], [u, z, o], .02, iron, bi);
+      }
+    }
+    // each tread oversails the riser below it
+    for (let i = 0; i < n; i++) d.box(w, g, mid, step * (n - i) / n - .02, i ? .6 + run * (i - .5) / (n - 1) + .02 : .31, 1.36, .05, i ? run / (n - 1) + .04 : .62, stone, bi);
   }
 
   /** Solid trim on street walls: cornices, sills, lintels, stoops and shop fascias. */
@@ -347,24 +378,8 @@ export class FacadeLayer {
         d.box(w, g, mid, step / 2 - .02, .3, 1.5, step, .6, o.stone, bi);
         for (let i = 1; i < n; i++) { const h = step * (n - i) / n; d.box(w, g, mid, h / 2, .6 + run * (i - .5) / (n - 1), 1.3, h, run / (n - 1), o.stone, bi); }
         const iron = this.tmp.set('#1f2224');
-        if (this.detailed(bi)) {
-          // Cast-iron rails: a newel at each end, balusters between, and a handrail on top.
-          const rise = (o: number) => o < .6 ? step : step * (n - 1 - (n - 1) * Math.min(1, (o - .6) / run)) / n, end = .6 + run;
-          for (const s of [-1, 1]) {
-            const u = mid + s * .69, top = step + .92, foot = .98;
-            d.bar(w, g, [u, top, .06], [u, top, .62], .05, iron, bi);
-            d.bar(w, g, [u, top, .62], [u, foot, end + .06], .05, iron, bi);
-            d.bar(w, g, [u, step + .12, .06], [u, step + .12, .6], .025, iron, bi);
-            d.box(w, g, u, foot / 2, end + .06, .09, foot + .1, .09, iron, bi);
-            d.box(w, g, u, foot + .1, end + .06, .13, .1, .13, iron, bi);
-            for (let o = .12; o < end; o += .125) {
-              const z = o < .62 ? top : top + (foot - top) * (o - .62) / (end - .56), low = Math.max(.05, rise(o));
-              d.bar(w, g, [u, low, o], [u, z, o], .02, iron, bi);
-            }
-          }
-          // each tread oversails the riser below it
-          for (let i = 0; i < n; i++) d.box(w, g, mid, step * (n - i) / n - .02, i ? .6 + run * (i - .5) / (n - 1) + .02 : .31, 1.36, .05, i ? run / (n - 1) + .04 : .62, o.stone, bi);
-        } else for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
+        this.stoops.push({ bi, w, g, mid, step, n, run, stone: o.stone });
+        for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
           const h = i === 0 ? step : step * (n - i) / n, along = i === 0 ? .35 : .6 + run * (i - .5) / (n - 1);
           d.box(w, g, mid + s * .68, h + .45, along, .035, .9, .035, iron, bi);
         }
@@ -437,7 +452,7 @@ if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(c
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v3-' + photoKey : 'jc-facade-v3';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v4-' + photoKey : 'jc-facade-v3';
   return mat;
 }
 
@@ -484,7 +499,7 @@ vec3 masonry(float m, vec3 base, vec2 uv, vec2 fw, float seed, inout float rough
   return c;
 }
 
-// ---- the test block's finer walls and windows
+// ---- finer walls and windows, at street level
 vec2 gSlope = vec2(0.0);
 #ifdef FINE_LOOK
 const float gFine = 1.0;
@@ -526,7 +541,8 @@ vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, i
     c = base * tone;
     // mortar is the grey part of the brick picture; it keeps its own colour whatever the house is painted
     if (m < .5) c = mix(c, mix(vec3(.30, .26, .22), base, .25) * (.6 + .4 * dot(seen, vec3(4.0))/ 1.6), (1.0 - smoothstep(.38, .62, (seen.r - seen.b) / max(seen.r, .02))) * .85);
-    slope = photoSlope(textureGrad(uBump, vec3(st, layer), gx, gy).xyz) * (m < .5 ? 1.2 : m < 2.5 ? 3.0 : 1.6);
+    // relief is finer than a pixel from about 25 m away
+    if (far < .036) slope = photoSlope(textureGrad(uBump, vec3(st, layer), gx, gy).xyz) * (m < .5 ? 1.2 : m < 2.5 ? 3.0 : 1.6) * (1.0 - smoothstep(.02, .036, far));
   }
 #else
   if (m < .5) {
@@ -552,12 +568,15 @@ vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, i
 #endif
   if (m > 3.5 && m < 4.5) { float t = fract(uv.y / .115); c = base * mix(.93, mix(.52, 1.0, smoothstep(0.0, .13, t)) * (.97 + .05 * obH21(vec2(floor(uv.y / .115), seed))), fine(fw.y, .115)); rough = .62; }
   // weather: broad patches, and streaks running down from the cornice
-  c *= .86 + .26 * obFbm(uv * vec2(.42, .27) + seed * 21.0);
-  float run = obNoise(vec2(uv.x * 2.3 + seed * 40.0, uv.y * .12)) * obNoise(vec2(uv.x * 7.0, uv.y * .3 + seed * 5.0));
-  c *= 1.0 - (m < .5 ? .28 : .17) * smoothstep(.28, .6, run) * (.35 + .65 * smoothstep(eave - 5.0, eave - .6, uv.y));
+  // Far walls keep only their average, so a street of them costs little.
+  float worn = 1.0 - smoothstep(.07, .14, far);
+  if (worn > 0.0) {
+    float run = obNoise(vec2(uv.x * 2.3 + seed * 40.0, uv.y * .12)) * obNoise(vec2(uv.x * 7.0, uv.y * .3 + seed * 5.0));
+    c *= mix(.95, (.86 + .26 * obFbm(uv * vec2(.42, .27) + seed * 21.0)) * (1.0 - (m < .5 ? .28 : .17) * smoothstep(.28, .6, run) * (.35 + .65 * smoothstep(eave - 5.0, eave - .6, uv.y))), worn);
+  } else c *= .95;
   // Slope of the face, from how its height changes between neighbouring pixels. Working it out once and
   // not at three points keeps this shader quick to compile, which phones wait for.
-  float s = clamp(1.4 - far / .012, 0.0, 1.0), h = wallHigh(m, uv) * (m > 2.5 && m < 3.5 ? .0022 : .0042);
+  float s = clamp(1.4 - far / .012, 0.0, 1.0), h = photo || s <= 0.0 || m > 4.5 ? 0.0 : wallHigh(m, uv) * (m > 2.5 && m < 3.5 ? .0022 : .0042);
   vec2 ux = dFdx(uv), uy = dFdy(uv);
   float hx = dFdx(h), hy = dFdy(h), det = ux.x * uy.y - ux.y * uy.x;
   gSlope = clamp(vec2(hx * uy.y - hy * ux.y, hy * ux.x - hx * uy.x) / (abs(det) < 1e-12 ? 1e-12 : det) * s, -1.1, 1.1);
@@ -569,13 +588,13 @@ vec3 mirrored(vec3 R, vec3 N, vec3 T, vec2 uv, float seed) {
   float t = 23.0 / max(dot(R, N), .08), a = uv.x + dot(R, T) * t + seed * 50.0, high = uv.y + 1.0 + R.y * t;
   float id = floor(a / 6.6), h = 11.0 + 4.0 * obH21(vec2(id, 5.0)), soft = .35 + t * .006;
   vec3 dir = R / max(R.y, .06);
-  float cloud = smoothstep(.42, .72, obFbm(dir.xz * .55 + 3.0));
   vec3 sky = mix(uSkyCol * vec3(.95, 1.0, 1.06), uSkyCol * vec3(.42, .62, .95), smoothstep(.05, .7, R.y));
-  sky = mix(sky, uSkyCol * 1.12, cloud * .75);
+  float roofs = smoothstep(h - soft, h + soft, high);
+  if (roofs > .01) sky = mix(sky, uSkyCol * 1.12, smoothstep(.42, .72, obFbm(dir.xz * .55 + 3.0)) * .75); // clouds
   vec3 house = mix(vec3(.30, .135, .095), vec3(.44, .40, .34), step(.55, obH21(vec2(id, 8.0)))) * uSkyCol * .8;
   vec2 pane = vec2(fract(a / 2.2), fract(high / 3.3));
   house *= 1.0 - .55 * smoothstep(.26, .32, pane.x) * smoothstep(.74, .68, pane.x) * smoothstep(.22, .28, pane.y) * smoothstep(.8, .74, pane.y);
-  return mix(mix(uSkyCol * .24, house, smoothstep(-.4, .6, high)), sky, smoothstep(h - soft, h + soft, high));
+  return mix(mix(uSkyCol * .24, house, smoothstep(-.4, .6, high)), sky, roofs);
 }
 #else
 const float gFine = 0.0;
@@ -710,9 +729,9 @@ Surface surface() {
     float fres = .1 + .8 * pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 3.0);
     vec3 R = reflect(V, N);
     vec3 sky = mix(uSkyCol * vec3(.30, .32, .34), uSkyCol * vec3(.62, .80, 1.05), smoothstep(-.1, .5, R.y));
-    sky *= .85 + .3 * obNoise(vec2(uv.x * .35 + seed * 9.0, floorNo * 1.7));
     float day = 1.0 - uNight;
     bool wallOfGlass = style > 2.5 && style < 4.5;
+    if (gFine < .5 || wallOfGlass) sky *= .85 + .3 * obNoise(vec2(uv.x * .35 + seed * 9.0, floorNo * 1.7));
     vec3 tint = wallOfGlass ? vCol * 1.15 : vec3(.62, .70, .74);
     vec3 glass = seen * (shopGlass ? .48 : .12) + sky * tint * (wallOfGlass && !shopGlass ? .95 + fres * .8 : fres * .55) * day;
     if (gFine > .5 && !wallOfGlass) {

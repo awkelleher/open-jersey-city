@@ -63,7 +63,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/passenger.ts`: riding the ferries and trams: the card at a stop, boarding, changing place and getting off. `Trams` and `Ferries` both implement its `Carrier`.
 - `config/history_tour.json`: the history walk's stops, stories, sources and pictures. Two sources or more per stop, and say what is uncertain.
 - `config/assets.json`: source and license of every model, picture and texture made by others. Add an entry with any new file, CC0 first; `npm run verify` checks. `scripts/slim_models.mjs` cuts a model's triangles and picture sizes.
-- `config/local_features.json`: things nobody has mapped, from local knowledge. Fences: `src/fence.ts` draws them and `src/land.ts` makes them solid. Open fronts: `src/garage.ts` draws the room, `src/facades.ts` cuts the wall and `src/footprints.ts` lets you in on foot.
+- `config/local_features.json`: things nobody has mapped, from local knowledge. `buildings` are ones OpenStreetMap lacks, drawn from their tax lots; run `npm run elevation` after adding one. Fences: `src/fence.ts` draws them and `src/land.ts` makes them solid. Open fronts: `src/garage.ts` draws the room, `src/facades.ts` cuts the wall and `src/footprints.ts` lets you in on foot.
 - `src/pedestrians.ts`: who is out walking, how they move and which are drawn in detail. `src/figures.ts`: the people, children, dogs and strollers themselves. `src/robots.ts`: the delivery robots' shape; they move in `src/pedestrians.ts`.
 - `src/history.ts`: the history walk's cards, markers and dots, and the battle monument. `src/route.ts`: the shortest walk between two points.
 - `src/ride.ts`: bike and jet pack physics. It also holds the car, which `src/config.ts` keeps hidden.
@@ -73,7 +73,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 
 ## Conventions
 - Data coordinates are local metres `[x east, y north]`. three.js position is `(x, elevation, -y)`.
-- Feature id prefixes: `bldg-`, `parcel-`, `tree-`, `osm-way-`, `osm-node-`, `osm-relation-`, `stop-`. Clipped pieces add `~2`, `~3`.
+- Feature id prefixes: `bldg-` (`bldg-lot-` when drawn from a tax lot), `parcel-`, `tree-`, `osm-way-`, `osm-node-`, `osm-relation-`, `stop-`. Clipped pieces add `~2`, `~3`.
 - Generated files (`public/data/*`, `layers/catalog.json`) are committed. Regenerate them with `npm run bake`; never hand-edit them.
 - Update `PROGRESS.md` when you finish a stage.
 

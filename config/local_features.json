@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named, or in the middle of a tax lot where no building is mapped.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named. 'buildings' are ones missing from OpenStreetMap: each is drawn from the outline of its tax lot, only where the lidar shows a roof over that lot.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -250,12 +250,22 @@
       "name": "City Diner",
       "kind": "restaurant",
       "addr": "31 Montgomery Street",
-      "lot": "parcel-14501-1",
-      "buildingSrc": "estimated",
-      "buildingWhy": "The address is from news reports. No building is mapped there, so it is placed on the tax lot with that address and has no shopfront.",
+      "building": "bldg-lot-14501-1",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from news reports, and the building's tax lot has the same one. Where it is along the front is estimated.",
       "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
       "date": "2026-12-30",
       "sourceUrl": "https://www.hobokengirl.com/city-diner-jersey-city/"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bldg-lot-14501-1",
+      "lot": "parcel-14501-1",
+      "outlineSrc": "estimated",
+      "outlineWhy": "This building is missing from OpenStreetMap, so its outline is that of its tax lot. The lidar shows one roof over almost the whole lot, except about 3 m at the south end.",
+      "source": "New Jersey Office of GIS tax lot and USGS lidar",
+      "date": "2026-12-30"
     }
   ]
 }

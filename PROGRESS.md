@@ -147,5 +147,5 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A resident's list of 362 restaurants compared with the model: 60 are in the area. Names only were used, because the list was made from Google Places.
 - [x] New tenants: Perquín (was Speedy's), Shoo Loong Kan (was Mantra), The Indian Tapas (was Pizza Pie La Cantina).
 - [x] Added: Nigiri, South Lions, Muteki Ramen, &pizza, City Diner, Bistro La Source at 299 Marin, Ibby's Falafel, El Sazon De Las Americas and Grand Sichuan.
-- [ ] No building is mapped at 31 Montgomery Street, so City Diner has no front to put a sign on.
+- [x] 31 Montgomery Street, which OpenStreetMap lacks, is drawn from its tax lot with a lidar height of 16.1 m, and carries City Diner's sign.
 - [ ] Left out: food trucks, and Vu at the Hyatt, which the hotel's own site now seems to call The Exchange.

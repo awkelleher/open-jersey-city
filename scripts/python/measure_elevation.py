@@ -1,6 +1,7 @@
 """Measure building heights and terrain from USGS lidar.
 
-Reads   data/raw/lidar/*.laz, data/raw/dem/*.tif, data/raw/osm_buildings.json
+Reads   data/raw/lidar/*.laz, data/raw/dem/*.tif, data/raw/osm_buildings.json,
+        data/raw/parcels.geojson (lots of the buildings OpenStreetMap lacks)
 Writes  data/derived/building_heights.json  (committed: heights, tiers, quality)
         data/derived/terrain.json           (committed: terrain grid)
 
@@ -23,7 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from common import AREA, DERIVED, FT, RAW, project, unproject
+from common import AREA, DERIVED, FT, RAW, ROOT, project, unproject
 
 CACHE = RAW / 'lidar' / 'points.npy'
 TALL = 30            # m, where the height percentile changes
@@ -225,10 +226,22 @@ def measure_cached(job):
     return measure(np.load(CACHE, mmap_mode='r'), *job)
 
 
+def lot_buildings():
+    """Buildings missing from OpenStreetMap, listed in config/local_features.json, as outlines of their tax lots."""
+    ids = [b['lot'].removeprefix('parcel-') for b in json.loads((ROOT / 'config' / 'local_features.json').read_text(encoding='utf-8'))['buildings']]
+    out = []
+    for f in json.loads((RAW / 'parcels.geojson').read_text(encoding='utf-8'))['features']:
+        key, g = f"{f['properties']['PCLBLOCK']}-{f['properties']['PCLLOT']}", f['geometry']
+        if key in ids and g['type'] == 'Polygon' and not any(e['id'] == key for e in out):
+            out.append({'type': 'way', 'key': 'lot', 'id': key, 'tags': {'building': 'yes'}, 'geometry': [{'lon': p[0], 'lat': p[1]} for p in g['coordinates'][0]]})
+    assert len(out) == len(ids), 'a lot in config/local_features.json has no simple outline'
+    return out
+
+
 def buildings():
     pts = load_points()
     doc = json.loads((RAW / 'osm_buildings.json').read_text(encoding='utf-8'))
-    whole = [e for e in doc['elements'] if 'building' in e['tags']]
+    whole = [e for e in doc['elements'] if 'building' in e['tags']] + lot_buildings()
     pieces = [e for e in doc['elements'] if 'building' not in e['tags']]
     out, parts = {}, {}
     with ProcessPoolExecutor(6) as ex:
@@ -246,7 +259,7 @@ def buildings():
             jobs.append((e, [t for t in towers if g is not None and t[0].intersects(g)]))
         for e, rec in zip(whole, ex.map(measure_cached, jobs, chunksize=12)):
             if rec:
-                out[f"{e['type']}/{e['id']}"] = rec
+                out[f"{e.get('key', e['type'])}/{e['id']}"] = rec
     src = AREA['sources']['lidar']
     DERIVED.mkdir(parents=True, exist_ok=True)
     (DERIVED / 'building_heights.json').write_text(json.dumps({

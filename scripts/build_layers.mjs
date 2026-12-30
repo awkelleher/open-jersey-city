@@ -195,6 +195,16 @@ const metres = (v) => (/^\s*[\d.]+\s*m?\s*$/.test(v || '') ? parseFloat(v) : und
 const M_PER_LEVEL = Math.round(100 * median(outlines.filter((e) => +e.tags['building:levels'] > 0 && lidar.buildings[osmKey(e)]?.h)
   .map((e) => lidar.buildings[osmKey(e)].h / +e.tags['building:levels']))) / 100;
 const shapes = outlines.map((e) => ({ e, poly: osmPolys(e).sort((a, b) => polyArea(b) - polyArea(a))[0] })).filter((s) => s.poly);
+// Buildings missing from OpenStreetMap take the outline of their tax lot, where the lidar shows a roof on it.
+const LOCAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8'));
+for (const b of LOCAL.buildings) {
+  const lot = parcels.findIndex((p) => p.id === b.lot), key = b.lot.replace('parcel-', '');
+  if (lot < 0 || b.id !== `bldg-lot-${key}`) throw new Error(`${b.id}: no lot ${b.lot}, or the id does not match it`);
+  if (!lidar.buildings[`lot/${key}`]?.h) throw new Error(`${b.id}: the lidar shows no roof on the lot. Run npm run elevation`);
+  const poly = parcelPolys[lot][0], pts = samples(poly), mapped = shapes.find((s) => samples(s.poly).some((p) => pointInPolygon(p, poly)) || pts.some((p) => pointInPolygon(p, s.poly)));
+  if (mapped) throw new Error(`${b.id}: ${osmKey(mapped.e)} is now mapped there. Remove the entry from config/local_features.json`);
+  shapes.push({ e: { type: 'lot', id: key, tags: { building: 'yes' } }, poly, own: b });
+}
 for (const s of shapes) { s.area = polyArea(s.poly); s.pts = samples(s.poly); }
 // The same building is sometimes mapped twice, one outline inside another.
 for (const s of shapes) {
@@ -229,7 +239,7 @@ const towerParts = bDoc.elements.filter((e) => e.tags['building:part'] && (metre
   .map((e) => ({ id: osmKey(e), ring: osmPolys(e)[0]?.[0], h: metres(e.tags.height) ?? +e.tags['building:levels'] * 3 })).filter((p) => p.ring);
 const buildings = [], SHELTER_H = 2.6;
 const hCounts = { lidar: 0, lidarGap: 0, osmHeight: 0, osmLevels: 0, default: 0 };
-for (const { e, poly, area, pts, skip } of shapes) {
+for (const { e, poly, area, pts, skip, own } of shapes) {
   if (skip) { omitted.push({ osm: osmKey(e), why: skip }); continue; }
   if (area < 4) { omitted.push({ osm: osmKey(e), why: 'smaller than 4 m²' }); continue; }
   const t = e.tags, m = lidar.buildings[osmKey(e)] || {};
@@ -266,7 +276,7 @@ for (const { e, poly, area, pts, skip } of shapes) {
   const osmAddress = t['addr:housenumber'] && t['addr:street'] ? `${t['addr:housenumber']} ${t['addr:street']}` : undefined;
   const c = ringCentroid(poly[0]);
   buildings.push({
-    id: `bldg-${e.type[0]}${e.id}`,
+    id: own?.id ?? `bldg-${e.type[0]}${e.id}`,
     rings: poly.map(flat), h: r1(h), hProv, hSource,
     base: r1(Math.min(...gs)), gnd: r1(m.ground ?? median(gs)),
     tiers,
@@ -277,7 +287,8 @@ for (const { e, poly, area, pts, skip } of shapes) {
     // A tax lot's year is only this building's year when it is the main thing on the lot.
     yearBuilt: +(t.start_date || '').slice(0, 4) || parcel?.yearBuilt,
     yearSource: +(t.start_date || '').slice(0, 4) ? 'OpenStreetMap' : parcel?.yearBuilt ? 'tax lot' : undefined,
-    osm: { id: osmKey(e), levels, height: tagged, roof: t['roof:shape'], material: t['building:material'] },
+    osm: own ? {} : { id: osmKey(e), levels, height: tagged, roof: t['roof:shape'], material: t['building:material'] },
+    outline: own ? { src: own.outlineSrc, why: own.outlineWhy, source: own.source, date: own.date } : undefined,
     survey: m.h ? { p95: m.p95, p99: m.p99, max: m.max, points: m.roofPoints } : undefined,
     review: review.get(osmKey(e)) ?? note,
     c: [r1(c[0]), r1(c[1])],
@@ -479,10 +490,10 @@ for (const e of poiRaw) {
   });
 }
 // Businesses nobody has mapped, from config/local_features.json.
-for (const p of JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8')).places) {
-  const b = buildings.find((f) => f.id === p.building), lot = parcels.findIndex((f) => f.id === p.lot), link = LINKS.places[p.id];
-  if (!b && lot < 0) throw new Error(`${p.id}: no building ${p.building ?? ''} or lot ${p.lot ?? ''}`);
-  const [x, y] = b ? b.c : ringCentroid(parcelPolys[lot][0][0]);
+for (const p of LOCAL.places) {
+  const b = buildings.find((f) => f.id === p.building), link = LINKS.places[p.id];
+  if (!b) throw new Error(`${p.id}: no building ${p.building}`);
+  const [x, y] = b.c;
   pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc } });
 }
 // Anything standing on a pier is placed on its deck.
@@ -603,7 +614,6 @@ for (const t of trees) {
 }
 // ---------------------------------------------------------------- fences known locally
 // Each follows the mapped shoreline 0.3 m inside its edge, and opens where a dock or a path meets it.
-const LOCAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8'));
 const r2 = (v) => Math.round(v * 100) / 100;
 const fences = LOCAL.fences.map(({ from, to, shore: along, ...f }) => {
   const spot = (id) => trees.find((t) => t.id === id) ?? pois.find((p) => p.id === id) ?? (() => { throw new Error(`${f.id}: no feature ${id}`); })();
@@ -972,7 +982,7 @@ const layers = [
     license: 'ODbL-1.0 © OpenStreetMap contributors; lidar public domain (U.S. Geological Survey)', snapshot: lidar.flown, featureCount: buildings.length, provenance: 'measured+estimated', breakdown: hCounts,
     heightMethod: '99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × ' + M_PER_LEVEL + ' m, then a one-storey default.',
     estimated: `Heights from storey counts or the default are estimated. ${M_PER_LEVEL} m per level is the median of measured height over tagged levels here.`,
-    notes: `${counts.buildingsStepped} buildings are drawn in measured steps. ${counts.buildingsForReview} are flagged for review because the survey missed them, or shows no finished building there. ${omitted.length} outlines are not drawn; meta.json lists them with reasons.`,
+    notes: `${counts.buildingsStepped} buildings are drawn in measured steps. ${buildings.filter((b) => b.outline).length} missing from OpenStreetMap is drawn from its tax lot. ${counts.buildingsForReview} are flagged for review because the survey missed them, or shows no finished building there. ${omitted.length} outlines are not drawn; meta.json lists them with reasons.`,
     gaps: 'Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).',
   },
   {

@@ -21,6 +21,10 @@ The survey has almost no returns from the roofs of the two Vantage towers at 155
 
 Both are *estimated* and flagged for review. They are entered in `lidarGaps` in `config/area.json`. Every footprint was then scanned for holes in the lidar and for returns well above the drawn roof, and heights were compared with storey counts in OpenStreetMap and tax records. No other missed tower was found.
 
+## Buildings missing from OpenStreetMap
+
+31 Montgomery Street has a building that OpenStreetMap does not show. It is listed under `buildings` in `config/local_features.json` and drawn from the outline of its tax lot. The outline is *estimated*: the lidar shows one roof over almost the whole lot, but not the southern 3 m or so. The height is *measured* the usual way, 16.1 m from 1,834 roof returns, which fits the four storeys in the tax record. The bake stops if the lidar shows no roof on such a lot, or if OpenStreetMap has since mapped a building there.
+
 ## Address search
 
 An OpenStreetMap address point opens the building outline it falls in, or else the tax lot it falls in. The point itself does not say which building it belongs to, so this link is by position. "St." and "Plz" at the end of an address are written out.
@@ -67,7 +71,7 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 
 ## Building fronts
 
-`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 410 of 583 walls and 469 of 583 storey counts come from a record. The rest are estimated.
+`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 470 of 584 storey counts come from a record. The rest are estimated.
 
 **Wall material**, first match wins:
 
@@ -135,7 +139,7 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
 - A place is shown as closed or moved only with a page that says so, or a resident's word recorded in `corrections/`. It loses its sign and menu link, and stays on the map until OpenStreetMap removes it.
-- A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. City Diner has no mapped building, so it is a point on its tax lot.
+- A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. City Diner's building is one that OpenStreetMap lacks (see below).
 - A business that is announced but not open yet is a note on the old record, not a place of its own.
 
 ## History walk

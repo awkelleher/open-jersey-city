@@ -86,7 +86,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 
 ## How accurate are the heights?
 
-566 of 583 buildings have a lidar height. `npm run verify` compares 23 of them with [published heights](https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City). 20 are within 10%, and 30 Hudson Street is within 0.1 m. The full table is in [BASELINE.md](BASELINE.md#height-check).
+567 of 584 buildings have a lidar height. `npm run verify` compares 23 of them with [published heights](https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Jersey_City). 20 are within 10%, and 30 Hudson Street is within 0.1 m. The full table is in [BASELINE.md](BASELINE.md#height-check).
 
 ## Known gaps
 
@@ -95,7 +95,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **15 small outlines have no measurement.** They are drawn one storey high and flagged. Some may be newer than the survey or gone.
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.
-- **Fronts are not portraits.** 410 of 583 wall materials are on record, but no photographs were used, so colours, windows and doors will not match the real buildings.
+- **Fronts are not portraits.** 411 of 584 wall materials are on record, but no photographs were used, so colours, windows and doors will not match the real buildings.
 - **Glass towers are mostly estimated.** Tax records give their structure, not their cladding. 30 Hudson Street is recorded as glass.
 - **Historic surveys are about 45 years old**, and fronts may have been altered or restored since.
 - **Bay windows, balconies, fire escapes and rooftop equipment are not drawn.** You can walk through stoops.
@@ -135,7 +135,7 @@ The area and its sources are in [`config/area.json`](config/area.json).
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Remove or replace `backdrop` (the far view), `clock`, `coastWater`, `boatCourses` and `ferriesRunning`. Each can be left out.
 5. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, empty the fences and open fronts and rewrite `people` in `config/local_features.json`, and give every place to eat or drink an entry in `config/food_links.json`.
+6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, empty the fences, open fronts, places and buildings and rewrite `people` in `config/local_features.json`, and give every place to eat or drink an entry in `config/food_links.json`.
 7. Rebuild and check:
 
 ```bash

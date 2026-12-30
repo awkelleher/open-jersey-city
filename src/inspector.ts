@@ -110,10 +110,11 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="insp-kind">${b.open ? (b.footprintM2 < 20 ? 'Shelter' : 'Station canopy') : 'Building'}</div>
         <h2 class="insp-title">${esc(title)}</h2>
         <p class="insp-sub">${esc(b.name && b.address ? b.address : cat)}</p>
-        <div class="badges">${badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
+        <div class="badges">${b.outline ? badge('estimated', 'Footprint: tax lot') : badge('measured', 'Footprint: OpenStreetMap')}${heightBadge}${badge(f.wallSrc, `Walls: ${recorded[f.wallSrc]}`)}${badge('illustrative', 'Colours and details: illustrative')}${b.verified ? badge('verified', 'Community-verified') : ''}${b.review ? badge('estimated', 'Needs a check') : ''}</div>
         ${section('Places here', placesHere(b, world), 'Names from OpenStreetMap. Menu and Website open the business’s own page.')}
         ${openFront(b, world)}
         ${b.open ? '' : forSale(b, world)}
+        ${b.outline ? section('Outline', `<p>${esc(b.outline.why)}</p>`, `${esc(b.outline.source)}, ${esc(b.outline.date)}.`) : ''}
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
         ${section('Form', kv([
           ['Height', `${num(b.h, 1)} m <small>(${num(b.h / 0.3048, 0)} ft)</small>`],
@@ -123,7 +124,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['Tagged height', b.osm?.height ? `${num(b.osm.height, 1)} m` : undefined, 'OpenStreetMap'],
           ['Footprint', `${num(b.footprintM2)} m² <small>(${num(b.footprintM2 * 10.7639)} sq ft)</small>`],
           ['Ground elev.', `${num(b.gnd, 1)} m`, b.survey ? 'lidar, NAVD88' : 'terrain model, NAVD88'],
-        ]), `Footprint © OpenStreetMap contributors, ${esc(snap.osm)}. Lidar: U.S. Geological Survey, flown ${esc(snap.lidar)}. Roof shape is not measured: steps are drawn flat.`)}
+        ]), `${b.outline ? `Footprint: New Jersey Office of GIS tax lot, ${esc(snap.parcels)}.` : `Footprint © OpenStreetMap contributors, ${esc(snap.osm)}.`} Lidar: U.S. Geological Survey, flown ${esc(snap.lidar)}. Roof shape is not measured: steps are drawn flat.`)}
         ${b.open ? section('Drawn as', '<p>An open roof on posts, because it is mapped as a shelter or lies on a Light Rail platform. The posts are illustrative.</p>') : section('Front', kv([
           ['Drawn as', KIND_LABELS[f.kind], `${recorded[f.kindSrc]}: ${f.kindWhy}`],
           ['Walls', WALL_LABELS[f.wall], `${recorded[f.wallSrc]}: ${f.wallWhy}`],
@@ -140,7 +141,7 @@ export function renderInspector(sel: Selection, world: World): string {
         ${b.historicNote ? section('Historic note', `<p>${esc(b.historicNote)}</p>`) : ''}
         ${correctionsBlock(b.corrections)}
         ${actions}
-        <p class="src-note id-chip">${esc(b.id)} · <a href="https://www.openstreetmap.org/${esc(b.osm?.id)}" target="_blank" rel="noopener">OSM ${esc(b.osm?.id)}</a></p>`;
+        <p class="src-note id-chip">${esc(b.id)}${b.osm?.id ? ` · <a href="https://www.openstreetmap.org/${esc(b.osm.id)}" target="_blank" rel="noopener">OSM ${esc(b.osm.id)}</a>` : ' · not in OpenStreetMap'}</p>`;
     }
     case 'parcel': {
       const p = sel.f;

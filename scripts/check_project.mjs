@@ -111,11 +111,11 @@ for (const [layer, arr] of [['buildings', buildings], ['parcels', parcels], ['ro
     else ids.set(f.id, layer);
   }
 ok(!dup.length, `feature ids unique within layers (${ids.size.toLocaleString()} ids)${few(dup)}`);
-for (const [layer, arr, re] of [['buildings', buildings, /^bldg-[wr]\d+$/], ['parcels', parcels, /^parcel-/], ['roads', roads, /^osm-way-\d+(~\d+)?$/]])
+for (const [layer, arr, re] of [['buildings', buildings, /^bldg-([wr]\d+|lot-[\d.]+-[\d.]+)$/], ['parcels', parcels, /^parcel-/], ['roads', roads, /^osm-way-\d+(~\d+)?$/]])
   ok(arr.every((f) => re.test(f.id)), `${layer}: ids use the documented prefix`);
 
 // ---------------------------------------------------------------- buildings
-const badB = buildings.filter((f) => !Array.isArray(f.rings) || f.rings[0].length < 6 || !f.rings.flat().every(Number.isFinite) || !finite(f.h, f.base, f.gnd, f.footprintM2, ...f.c) || f.h <= 0 || f.h > 400 || !['measured', 'estimated', 'verified'].includes(f.hProv) || !f.hSource || !f.osm?.id);
+const badB = buildings.filter((f) => !Array.isArray(f.rings) || f.rings[0].length < 6 || !f.rings.flat().every(Number.isFinite) || !finite(f.h, f.base, f.gnd, f.footprintM2, ...f.c) || f.h <= 0 || f.h > 400 || !['measured', 'estimated', 'verified'].includes(f.hProv) || !f.hSource || !f.osm?.id === !f.outline);
 ok(!badB.length, `buildings schema valid (${badB.length} bad)${few(badB)}`);
 const badT = buildings.filter((f) => f.tiers && (f.tiers.some((t) => !finite(t.z0, t.h) || t.h < t.z0 || t.h > f.h + 0.05 || (t.rings && t.rings.some((r) => r.length < 6 || !r.every(Number.isFinite)))) || Math.abs(Math.max(...f.tiers.map((t) => t.h)) - f.h) > 0.11 || f.tiers[0].z0 !== 0));
 ok(!badT.length, `building steps start at the ground and top out at the building height (${badT.length} bad)${few(badT)}`);
@@ -128,6 +128,8 @@ ok(measured >= EXPECT.measuredShareMin, `buildings with a lidar height: ${(measu
 ok(buildings.every((f) => f.hProv !== 'measured' || (/USGS lidar|OpenStreetMap height tag/.test(f.hSource) && (!/lidar/.test(f.hSource) || f.survey?.points >= 20))), 'every "measured" height cites its survey and at least 20 roof returns');
 ok(buildings.every((f) => f.hProv !== 'estimated' || (/×|Default|lidar missed/.test(f.hSource) && f.review)), 'every "estimated" height documents its rule and is flagged for review');
 ok(buildings.every((f) => !f.use || f.useSource) && buildings.every((f) => !f.address || f.addressSource) && buildings.every((f) => !f.yearBuilt || f.yearSource), 'use, address and year each name their source');
+{ const own = buildings.filter((f) => f.outline);
+  ok(own.every((f) => f.outline.src === 'estimated' && f.outline.why && f.outline.source && f.parcel === f.id.replace('bldg-lot-', 'parcel-') && f.hProv === 'measured'), `buildings drawn from a tax lot say so and have a lidar roof (${own.length})`); }
 for (const r of AREA.review) ok(buildings.some((f) => f.osm.id === r.osm && f.review === r.why), `review note shown: ${r.osm}`);
 for (const g of AREA.lidarGaps) ok(buildings.some((f) => f.osm.id === g.osm && f.h === g.height && f.hProv === 'estimated'), `tower missed by lidar is drawn as estimated: ${g.osm}`);
 ok(buildings.every((f) => f.gnd >= meta.terrain.min && f.gnd <= meta.terrain.max + 2), 'building ground levels lie within the terrain range');
@@ -247,7 +249,7 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   const shops = buildings.flatMap((f) => (F(f).shops ?? []).map((q) => ({ id: f.id, f, q })));
   ok(food.every((p) => !p.closed || (!p.menu && !p.website)) && shops.every(({ q }) => !!q.shut === !!poi.get(q.poi)?.closed), 'closed places have no menu link and no sign');
   const local = JSON.parse(text('config/local_features.json')).places;
-  ok(local.every((l) => poi.get(l.id)?.local && l.source && l.buildingWhy && (l.building ? buildings.find((b) => b.id === l.building)?.facade.shops?.some((s) => s.poi === l.id) : parcels.some((q) => q.id === l.lot))), `places added from local knowledge have a source and a shopfront: ${local.map((l) => l.name).join(', ')}`);
+  ok(local.every((l) => poi.get(l.id)?.local && l.source && l.buildingWhy && buildings.find((b) => b.id === l.building)?.facade.shops?.some((s) => s.poi === l.id)), `places added from local knowledge have a source and a shopfront: ${local.map((l) => l.name).join(', ')}`);
   const search_ = search.map((s) => s.join(' ')).join('\n');
   ok([...poi.values()].every((p) => !p.baseline?.name || search_.includes(p.baseline.name)), 'renamed places can still be found by their old name');
   ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');

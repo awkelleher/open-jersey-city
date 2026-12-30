@@ -78,7 +78,9 @@ export interface Building extends Correctable {
   parcelClass?: string;
   yearBuilt?: number;
   yearSource?: string;
-  osm?: { id: string; levels?: number; height?: number; roof?: string; material?: string };
+  /** Set when the building is missing from OpenStreetMap and drawn from its tax lot. */
+  outline?: { src: 'estimated'; why: string; source: string; date: string };
+  osm?: { id?: string; levels?: number; height?: number; roof?: string; material?: string };
   facadeMaterial?: string;
   facadeColour?: string;
   roofShape?: string;

@@ -74,12 +74,13 @@ function linkButtons(p: Poi) {
   const link = (url: string, label: string, ghost: boolean) => `<a class="btn${ghost ? ' ghost' : ''}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Opens ${esc(host(url))}" aria-label="${esc(`${label}, ${p.name}, opens ${host(url)} in a new tab`)}">${label} ↗</a>`;
   return (menu ? link(menu, 'Menu', false) : '') + (site && site !== menu ? link(site, 'Website', true) : '');
 }
+const soonNote = (p: Poi) => (p.opens ? `<p class="closed-note">Not open yet: expected in ${esc(p.opens)}. ${esc(p.opensWhy)} ${web(p.local?.sourceUrl) ? `<a href="${esc(p.local!.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(host(p.local!.sourceUrl!))}</a>` : ''}</p>` : '');
 const closedNote = (p: Poi) => (p.closed ? `<p class="closed-note">Reported: ${esc(p.closed)}. ${web(p.closedSrc) ? `<a href="${esc(p.closedSrc)}" target="_blank" rel="noopener noreferrer">${esc(host(p.closedSrc!))}</a>` : ''}</p>` : '');
 /** The businesses with a shopfront on this building, those with a menu first. */
 function placesHere(b: Building, world: World) {
   const ids = new Set(b.facade?.shops?.map((q) => q.poi));
   const list = world.places.pois.filter((p) => ids.has(p.id)).sort((p, q) => Number(!!q.menu) - Number(!!p.menu) || Number(!!q.website) - Number(!!p.website));
-  return list.map((p) => `<div class="place-row"><div><a href="#" data-goto="${esc(p.id)}">${esc(p.name)}</a> <small>${esc(p.kind?.replace(/_/g, ' '))}</small></div><div class="links">${linkButtons(p)}</div>${closedNote(p)}</div>`).join('');
+  return list.map((p) => `<div class="place-row"><div><a href="#" data-goto="${esc(p.id)}">${esc(p.name)}</a> <small>${esc(p.kind?.replace(/_/g, ' '))}</small></div><div class="links">${linkButtons(p)}</div>${closedNote(p)}${soonNote(p)}</div>`).join('');
 }
 
 /** A front that opens onto the street, as described by someone who knows it. */
@@ -242,8 +243,8 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="insp-kind">Place</div>
         <h2 class="insp-title">${esc(p.name)}</h2>
         <p class="insp-sub">${esc([p.kind?.replace(/_/g, ' '), p.addr].filter(Boolean).join(' · '))}</p>
-        <div class="badges">${p.local ? badge('verified', 'Local knowledge') + badge(p.local.placedSrc, p.local.placedSrc === 'measured' ? 'Building: by address' : 'Building: estimated') : badge('measured', 'OpenStreetMap')}${p.verified ? badge('verified', 'Community-verified') : ''}</div>
-        ${closedNote(p)}
+        <div class="badges">${p.local ? badge('verified', p.opens ? 'News reports' : 'Local knowledge') + badge(p.local.placedSrc, p.local.placedSrc === 'measured' ? 'Building: by address' : 'Building: estimated') : badge('measured', 'OpenStreetMap')}${p.verified ? badge('verified', 'Community-verified') : ''}</div>
+        ${closedNote(p)}${soonNote(p)}
         ${p.baseline?.name ? `<p class="src-note">On the map as ${esc(p.baseline.name)}.</p>` : ''}
         ${p.local ? `<p class="src-note">Not on the map. ${esc(p.local.placed)}</p>` : ''}
         ${linkButtons(p) ? `<div class="links">${linkButtons(p)}</div>` : ''}

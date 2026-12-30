@@ -21,6 +21,10 @@ The survey has almost no returns from the roofs of the two Vantage towers at 155
 
 Both are *estimated* and flagged for review. They are entered in `lidarGaps` in `config/area.json`. Every footprint was then scanned for holes in the lidar and for returns well above the drawn roof, and heights were compared with storey counts in OpenStreetMap and tax records. No other missed tower was found.
 
+## A tower the lidar caught half built
+
+55 Hudson Street measured 97.6 m on 2025-03-24. [News reports](https://jerseydigs.com/trader-joes-jersey-city-opening/) say it had reached its full height by March 2026, so its top step is raised to OpenStreetMap's 194.15 m. The height is *estimated* and flagged for review. The outline of the upper floors is still the unfinished structure's. It is entered in `lidarUnfinished` in `config/area.json`; remove it once a newer survey is used.
+
 ## Buildings missing from OpenStreetMap
 
 31 Montgomery Street has a building that OpenStreetMap does not show. It is listed under `buildings` in `config/local_features.json` and drawn from the outline of its tax lot. The outline is *estimated*: the lidar shows one roof over almost the whole lot, but not the southern 3 m or so. The height is *measured* the usual way, 16.1 m from 1,834 roof returns, which fits the four storeys in the tax record. The bake stops if the lidar shows no roof on such a lot, or if OpenStreetMap has since mapped a building there.
@@ -38,7 +42,7 @@ All values in metres. An asterisk marks a height the published list itself estim
 | 99 Hudson Street | 269.3 | 271.0 | −0.6% |  |
 | 30 Hudson Street | 238.0 | 238.1 | 0.0% |  |
 | Sable (Jersey City Urby) | 216.8 | 213.5 | +1.5% |  |
-| 55 Hudson | 97.6 | 197.8 | −50.7% | Under construction when the lidar was flown. |
+| 55 Hudson | 194.2 | 197.8 | −1.8% | Height from OpenStreetMap, not lidar. |
 | Haus25 | 191.1 | 190.8 | +0.2% |  |
 | 101 Hudson Street | 168.1 | 167.0 | +0.7% |  |
 | 235 Grand Street | 143.9 | 163.7 | −12.1% | Unexplained. The highest lidar return is 146.7 m. |
@@ -141,6 +145,7 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - Where no working site was found, the menu can be the restaurant's own page on Toast, an ordering service. These are marked *toast*, and the record says so.
 - *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
+- A place that has not opened is shown only with a page that says it is coming. Its sign gives the year expected, its record says it is not open yet, and it has no menu link. `opens` in `config/local_features.json` holds the year. The one so far is Trader Joe's at 55 Hudson Street. Where its sign hangs is *estimated* and the sign is *illustrative*.
 - A place is shown as closed or moved only with a page that says so, or a resident's word recorded in `corrections/`. It loses its sign and menu link, and stays on the map until OpenStreetMap removes it.
 - A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. City Diner's building is one that OpenStreetMap lacks (see below).
 - A business that is announced but not open yet is a note on the old record, not a place of its own.

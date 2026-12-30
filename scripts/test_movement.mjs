@@ -201,6 +201,7 @@ async function routes() {
     ['paulus hook ferry', 'Paulus Hook Ferry'],
     ['30 Hudson St, Jersey City, NJ 07302', '30 Hudson Street', 'bldg-w259686624'],
     ['goldman sachs', '30 Hudson Street', 'bldg-w259686624'],
+    ['trader joes', "Trader Joe's", 'local-trader-joes'],
     ['Luis Munoz Marin Blvd', 'Marin Boulevard'],
     ['1 exchange pl', '1 Exchange Place'],
     ['Morris Canal Basin', 'Morris Canal Basin'],

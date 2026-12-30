@@ -100,7 +100,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 ## Known gaps
 
 - **Two towers the lidar missed.** The survey recorded only the podiums of the Vantage towers at 155 Marin Boulevard. Their tower heights are published or tagged figures, not measurements.
-- **55 Hudson Street** was unfinished when the lidar was flown. It is drawn at 97.6 m and is planned at 197.8 m.
+- **55 Hudson Street** was unfinished when the lidar was flown. It is drawn at OpenStreetMap's 194 m; the published height is 197.8 m. The shape of its upper floors is a guess from the unfinished building.
 - **15 small outlines have no measurement.** They are drawn one storey high and flagged. Some may be newer than the survey or gone.
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.

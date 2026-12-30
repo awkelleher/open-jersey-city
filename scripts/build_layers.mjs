@@ -237,6 +237,7 @@ function useOf(t, parcel) {
 const gaps = new Map(AREA.lidarGaps.map((g) => [g.osm, g]));
 const towerParts = bDoc.elements.filter((e) => e.tags['building:part'] && (metres(e.tags.height) || +e.tags['building:levels'] > 0))
   .map((e) => ({ id: osmKey(e), ring: osmPolys(e)[0]?.[0], h: metres(e.tags.height) ?? +e.tags['building:levels'] * 3 })).filter((p) => p.ring);
+const unfinished = new Set((AREA.lidarUnfinished ?? []).map((g) => g.osm));
 const buildings = [], SHELTER_H = 2.6;
 const hCounts = { lidar: 0, lidarGap: 0, osmHeight: 0, osmLevels: 0, default: 0 };
 for (const { e, poly, area, pts, skip, own } of shapes) {
@@ -268,6 +269,13 @@ for (const { e, poly, area, pts, skip, own } of shapes) {
     tiers = [...(m.tiers ?? [{ z0: 0, h: m.h }]), { z0: r1(m.h), h: gap.height, rings: [flat(ring)] }];
     h = gap.height; hProv = 'estimated'; hSource = `${gap.heightSource} (the lidar missed this tower)`; note = gap.why;
     hCounts.lidar--; hCounts.lidarGap++;
+  }
+  // Half built when the lidar was flown: the top step goes up to the mapped height.
+  if (unfinished.has(osmKey(e))) {
+    if (!m.h || !(tagged > m.h) || !review.has(osmKey(e))) throw new Error(`config/area.json lidarUnfinished: ${osmKey(e)} needs a lidar roof, a taller OpenStreetMap height and a review note`);
+    tiers = m.tiers?.map((q, i, all) => (i === all.length - 1 ? { ...q, h: r1(tagged) } : q));
+    h = tagged; hProv = 'estimated'; hSource = `OpenStreetMap height tag (the lidar caught it half built, at ${r1(m.h)} m)`;
+    hCounts.lidar--; hCounts.lidarUnfinished = (hCounts.lidarUnfinished ?? 0) + 1;
   }
   const roofAt = ([x, y]) => (tiers ? Math.max(0, ...tiers.filter((q) => !q.rings || pointInPolygon([x, y], q.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))))).map((q) => q.h)) : h);
   const missed = towerParts.find((p) => { return pointInPolygon(ringCentroid(p.ring), poly) && p.h > 1.5 * Math.max(...samples([p.ring]).map(roofAt)) + 5; });
@@ -497,7 +505,7 @@ for (const p of LOCAL.places) {
   const b = buildings.find((f) => f.id === p.building), link = LINKS.places[p.id];
   if (!b) throw new Error(`${p.id}: no building ${p.building}`);
   const [x, y] = b.c;
-  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc } });
+  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc }, opens: p.opens, opensWhy: p.opensWhy });
 }
 // Anything standing on a pier is placed on its deck.
 const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
@@ -759,7 +767,7 @@ for (const p of pois) {
     else console.log(`   ! ${p.name}: no wall on its own street`);
   }
   const t = Math.max(0, Math.min(1, ((p.x - w.ax) * (w.bx - w.ax) + (p.y - w.ay) * (w.by - w.ay)) / w.len ** 2));
-  shopsOf[bi].push({ name: p.name, poi: p.id, shut: p.closed ? true : undefined, local: p.local ? true : undefined, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
+  shopsOf[bi].push({ name: p.name, poi: p.id, shut: p.closed ? true : undefined, opens: p.opens, local: p.local ? true : undefined, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
 }
 function segDist(x, y, w) { const t = Math.max(0, Math.min(1, ((x - w.ax) * (w.bx - w.ax) + (y - w.ay) * (w.by - w.ay)) / w.len ** 2)); return Math.hypot(x - w.ax - t * (w.bx - w.ax), y - w.ay - t * (w.by - w.ay)); }
 const taxCodeOf = new Map(parcels.map((p) => [p.id, p.buildingDesc]));
@@ -996,7 +1004,7 @@ const layers = [
     heightMethod: '99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × ' + M_PER_LEVEL + ' m, then a one-storey default.',
     estimated: `Heights from storey counts or the default are estimated. ${M_PER_LEVEL} m per level is the median of measured height over tagged levels here.`,
     notes: `${counts.buildingsStepped} buildings are drawn in measured steps. ${buildings.filter((b) => b.outline).length} missing from OpenStreetMap is drawn from its tax lot. ${counts.buildingsForReview} are flagged for review because the survey missed them, or shows no finished building there. ${omitted.length} outlines are not drawn; meta.json lists them with reasons.`,
-    gaps: 'Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).',
+    gaps: 'Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights, and one half built at the time uses its mapped height (see BASELINE.md).',
   },
   {
     id: 'facades', title: 'Building fronts', file: 'public/data/buildings.json', group: 'Buildings', source: 'New Jersey MOD-IV building codes; National Register surveys published by Jersey City; OpenStreetMap materials, storeys and businesses',

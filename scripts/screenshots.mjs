@@ -281,6 +281,7 @@ try {
   await shot('39-skyline', () => window.ob.walkAt(425, -60, 75, .1));
   await page.waitForFunction(() => window.ob.lookout);
   await shot('62-statue-of-liberty', () => { window.ob.walkAt(262, -372, 200, .02); window.ob.lookout.zoomed = true; });
+  await page.evaluate(() => { window.ob.lookout.zoomed = false; });
   await shot('40-colgate-clock', () => window.ob.walkAt(352, -318, 250, .22));
   await shot('41-marina', () => window.ob.lookFrom(-400, -440, 26, -430, -250, 0));
   await shot('42-ferry', () => { const f = window.ob.ferries.positions().find((q) => !q.waiting && q.x < 1500 && q.x > 0) ?? window.ob.ferries.positions()[0], c = Math.cos(f.heading), s = Math.sin(f.heading); window.ob.lookFrom(f.x + c * 38 - s * 30, f.y + s * 38 + c * 30, 14, f.x, f.y, 2); });
@@ -326,6 +327,7 @@ try {
   await shot('55-sussex-street', () => window.ob.walkAt(22, -55.3, 99, 0.02));
   await shot('56-sussex-brick', () => window.ob.walkAt(84, -56.5, 30, 0.1));
   await shot('59-grand-street', () => { const b = window.ob.world.buildings.find((b) => b.address === '104 Grand Street'), f = window.ob.buildings.facades, s = f.stoops.find((s) => window.ob.world.buildings[s.bi] === b), x = s.w.ax + s.w.dx * s.mid + s.w.dy * 10 - s.w.dx * 7, y = s.w.ay + s.w.dy * s.mid - s.w.dx * 10 - s.w.dy * 7; window.ob.walkAt(x, y, (Math.atan2(s.w.ax + s.w.dx * s.mid - x, s.w.ay + s.w.dy * s.mid - y) * 180 / Math.PI + 360) % 360, 0.14); });
+  await shot('63-trader-joes', () => window.ob.walkAt(233, -122, 235, 0.14));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only

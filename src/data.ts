@@ -39,7 +39,7 @@ export interface Facade {
   colour: string; colourSrc: 'illustrative' | 'verified';
   /** outward directions of the walls that face a street, in degrees from east, the address street first */
   faces?: number[];
-  shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean }[];
+  shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
 }
 
@@ -159,6 +159,8 @@ export interface Poi extends Correctable {
   menu?: string; linkSrc?: 'opened' | 'search' | 'toast';
   /** Reported closed or moved, with the page that says so. */
   closed?: string; closedSrc?: string;
+  /** Not open yet: the year it is expected, and why. */
+  opens?: string; opensWhy?: string;
   /** Not on the map: added from local knowledge. `placed` says how its building was chosen. */
   local?: { source: string; sourceUrl?: string; date: string; placed: string; placedSrc: 'measured' | 'estimated' };
 }

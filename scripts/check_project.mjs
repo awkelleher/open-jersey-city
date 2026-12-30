@@ -126,11 +126,12 @@ ok(!far.length, `every building touches the area (${far.length} do not)${few(far
 const measured = share(buildings, (f) => f.hProv === 'measured');
 ok(measured >= EXPECT.measuredShareMin, `buildings with a lidar height: ${(measured * 100).toFixed(1)}% ≥ ${EXPECT.measuredShareMin * 100}%`);
 ok(buildings.every((f) => f.hProv !== 'measured' || (/USGS lidar|OpenStreetMap height tag/.test(f.hSource) && (!/lidar/.test(f.hSource) || f.survey?.points >= 20))), 'every "measured" height cites its survey and at least 20 roof returns');
-ok(buildings.every((f) => f.hProv !== 'estimated' || (/×|Default|lidar missed/.test(f.hSource) && f.review)), 'every "estimated" height documents its rule and is flagged for review');
+ok(buildings.every((f) => f.hProv !== 'estimated' || (/×|Default|lidar missed|half built/.test(f.hSource) && f.review)), 'every "estimated" height documents its rule and is flagged for review');
 ok(buildings.every((f) => !f.use || f.useSource) && buildings.every((f) => !f.address || f.addressSource) && buildings.every((f) => !f.yearBuilt || f.yearSource), 'use, address and year each name their source');
 { const own = buildings.filter((f) => f.outline);
   ok(own.every((f) => f.outline.src === 'estimated' && f.outline.why && f.outline.source && f.parcel === f.id.replace('bldg-lot-', 'parcel-') && f.hProv === 'measured'), `buildings drawn from a tax lot say so and have a lidar roof (${own.length})`); }
 for (const r of AREA.review) ok(buildings.some((f) => f.osm.id === r.osm && f.review === r.why), `review note shown: ${r.osm}`);
+for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id === g.osm && Math.abs(f.h - f.osm.height) < .1 && Math.max(...f.tiers.map((q) => q.h)) === f.h && f.hProv === 'estimated' && f.survey.p99 < f.h), `tower half built in the lidar is drawn at its mapped height: ${g.osm}`);
 for (const g of AREA.lidarGaps) ok(buildings.some((f) => f.osm.id === g.osm && f.h === g.height && f.hProv === 'estimated'), `tower missed by lidar is drawn as estimated: ${g.osm}`);
 ok(buildings.every((f) => f.gnd >= meta.terrain.min && f.gnd <= meta.terrain.max + 2), 'building ground levels lie within the terrain range');
 
@@ -252,6 +253,8 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(food.every((p) => !p.closed || (!p.menu && !p.website)) && shops.every(({ q }) => !!q.shut === !!poi.get(q.poi)?.closed), 'closed places have no menu link and no sign');
   const local = JSON.parse(text('config/local_features.json')).places;
   ok(local.every((l) => poi.get(l.id)?.local && l.source && l.buildingWhy && buildings.find((b) => b.id === l.building)?.facade.shops?.some((s) => s.poi === l.id)), `places added from local knowledge have a source and a shopfront: ${local.map((l) => l.name).join(', ')}`);
+  const soon = local.filter((l) => l.opens);
+  ok(soon.every((l) => /^20\d\d$/.test(l.opens) && +l.opens >= +l.date.slice(0, 4) && l.opensWhy && l.sourceUrl && poi.get(l.id).opens === l.opens && !poi.get(l.id).menu), `places not open yet say so: ${soon.map((l) => `${l.name} ${l.opens}`).join(', ')}`);
   const search_ = search.map((s) => s.join(' ')).join('\n');
   ok([...poi.values()].every((p) => !p.baseline?.name || search_.includes(p.baseline.name)), 'renamed places can still be found by their old name');
   ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');

@@ -138,6 +138,20 @@
   ],
   "places": [
     {
+      "id": "local-trader-joes",
+      "name": "Trader Joe's",
+      "kind": "supermarket",
+      "addr": "55 Hudson Street",
+      "opens": "2027",
+      "opensWhy": "News reports say the company lists the store as coming soon, with no date. They expect 2027.",
+      "building": "bldg-w259759694",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from news reports. Where the store is along the front, and its sign, are estimated.",
+      "source": "News reports",
+      "sourceUrl": "https://www.hobokengirl.com/trader-joes-downtown-jersey-city-nj/",
+      "date": "2026-12-30"
+    },
+    {
       "id": "local-87-sussex",
       "name": "87 Sussex",
       "kind": "restaurant",

@@ -171,3 +171,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] She stands in the harbor on her mapped pedestal, at her published size, with Liberty and Ellis Islands' buildings.
 - [x] Her name shows on foot where there is a clear view. Tap it to look closer.
+
+## 2026-12-30: 55 Hudson Street and Trader Joe's
+
+- [x] The tower is drawn at its mapped 194 m instead of the 98 m it had reached when the lidar was flown.
+- [x] Trader Joe's has a "Coming 2027" sign at street level, and its record says it is not open yet.
+- [ ] Which part of the building the store is in is not known.
+- [ ] When it opens, remove `opens` and `opensWhy` from its entry in `config/local_features.json`.

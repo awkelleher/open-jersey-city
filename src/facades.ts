@@ -287,7 +287,7 @@ export class FacadeLayer {
         if (z <= a) { a = Math.min(bays - 1, Math.floor(u / bw)); z = a + 1; }
         if (bays > 1 && a === door && z > a + 1) a++;
         if (bays > 1 && z - 1 === door && z > a + 1) z--;
-        spans.push([a, z, q.s.name, q.s.poi]);
+        spans.push([a, z, q.s.opens ? `${q.s.name}  ·  Coming ${q.s.opens}` : q.s.name, q.s.poi]);
       });
     } else if (f.shopSrc === 'estimated' && primary && wall.run > 3) spans.push([door === 0 && bays > 1 ? 1 : 0, door === bays - 1 && bays > 1 ? bays - 1 : bays, '', '']);
     for (const [a, z, name] of spans) for (let k = a; k < z; k++) if (!taken[k]) { taken[k] = SHOP; if (k === a) names.set(k, name); }

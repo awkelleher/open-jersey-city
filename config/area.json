@@ -101,10 +101,16 @@
       ]
     }
   },
+  "lidarUnfinished": [
+    {
+      "osm": "way/259759694",
+      "toppedOut": "https://jerseydigs.com/trader-joes-jersey-city-opening/"
+    }
+  ],
   "review": [
     {
       "osm": "way/259759694",
-      "why": "55 Hudson Street was still under construction when the lidar was flown on 2025-03-24, so the measured height is the unfinished structure."
+      "why": "55 Hudson Street was half built when the lidar was flown on 2025-03-24 and measured 97.6 m. News reports say it had reached its full height by March 2026. The height is OpenStreetMap's. The outline of the tower is the lidar's, from the unfinished structure, so the upper floors may differ."
     }
   ],
   "checks": {
@@ -201,8 +207,7 @@
       {
         "name": "55 Hudson",
         "osm": "way/259759694",
-        "height": 197.8,
-        "outlier": "Under construction when the lidar was flown."
+        "height": 197.8
       },
       {
         "name": "Haus25",

@@ -1,16 +1,16 @@
 {
-  "generated": "2026-12-30T20:02:00.108Z",
+  "generated": "2026-12-30T20:15:10.638Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
-    "buildingsMeasuredHeight": 567,
-    "buildingsEstimatedHeight": 17,
+    "buildingsMeasuredHeight": 566,
+    "buildingsEstimatedHeight": 18,
     "buildingsVerified": 0,
     "buildingsStepped": 120,
     "buildingsForReview": 18,
     "wallsRecorded": 411,
-    "storeysRecorded": 470,
-    "shopsMapped": 137,
+    "storeysRecorded": 471,
+    "shopsMapped": 138,
     "shopfrontsEstimated": 41,
     "parcels": 651,
     "roads": 322,
@@ -45,12 +45,12 @@
     "skyline": 4230,
     "ferriesRunning": 5,
     "neighborhoods": 2,
-    "pois": 210,
+    "pois": 211,
     "foodPlaces": 106,
     "foodWebsites": 83,
     "foodMenus": 70,
     "foodClosed": 8,
-    "searchEntries": 977,
+    "searchEntries": 978,
     "searchAddresses": 668,
     "corrections": 8,
     "fences": 1,
@@ -99,16 +99,17 @@
       "featureCount": 584,
       "provenance": "measured+estimated",
       "breakdown": {
-        "lidar": 567,
+        "lidar": 566,
         "lidarGap": 2,
         "osmHeight": 0,
         "osmLevels": 0,
-        "default": 15
+        "default": 15,
+        "lidarUnfinished": 1
       },
       "heightMethod": "99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × 4.23 m, then a one-storey default.",
       "estimated": "Heights from storey counts or the default are estimated. 4.23 m per level is the median of measured height over tagged levels here.",
       "notes": "120 buildings are drawn in measured steps. 1 missing from OpenStreetMap is drawn from its tax lot. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
-      "gaps": "Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights (see BASELINE.md).",
+      "gaps": "Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights, and one half built at the time uses its mapped height (see BASELINE.md).",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {
@@ -124,8 +125,8 @@
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
         "wallsRecorded": 411,
-        "storeysRecorded": 470,
-        "shopsMapped": 137,
+        "storeysRecorded": 471,
+        "shopsMapped": 138,
         "shopfrontsEstimated": 41
       },
       "estimated": "Where no record exists, the kind of building, wall material and storeys follow the rules in BASELINE.md. Each building stores its source.",
@@ -343,7 +344,7 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2026-12-29",
-      "featureCount": 212,
+      "featureCount": 213,
       "provenance": "measured",
       "breakdown": {
         "foodPlaces": 106,

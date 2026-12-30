@@ -93,3 +93,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The battle monument, measured by lidar.
 - [x] Our Lady of Czestochowa is drawn as a stone church. It had taken the survey entry of the house next door.
 - [ ] Not reviewed by a historian.
+
+## 2026-12-30: waterfront fence and speed
+
+- [x] A 4 ft iron fence around the Morris Canal Basin, 492 m, from local knowledge. It is solid on foot and by bike.
+- [x] Shift is three times as fast on foot, by bike and with the jet pack, and the help line says so. On a phone, push the stick past its rim.

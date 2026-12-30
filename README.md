@@ -29,11 +29,11 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 
 | | Move | Also |
 |---|---|---|
-| Walk | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows, drag to look | <kbd>Shift</kbd> hurry, <kbd>I</kbd> inspect what you face |
-| Bike | <kbd>W</kbd>/<kbd>S</kbd> pedal and brake, <kbd>A</kbd>/<kbd>D</kbd> steer | <kbd>Shift</kbd> sprint, <kbd>Space</kbd> hop, <kbd>R</kbd> back to the street, <kbd>J</kbd> jet pack |
-| Jet pack | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly, <kbd>Space</kbd>/<kbd>Q</kbd> up and down | <kbd>Shift</kbd> faster, <kbd>J</kbd> drop and land on a roof or street |
+| Walk | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows, drag to look | <kbd>Shift</kbd> 3× speed, <kbd>I</kbd> inspect what you face |
+| Bike | <kbd>W</kbd>/<kbd>S</kbd> pedal and brake, <kbd>A</kbd>/<kbd>D</kbd> steer | <kbd>Shift</kbd> 3× speed, <kbd>Space</kbd> hop, <kbd>R</kbd> back to the street, <kbd>J</kbd> jet pack |
+| Jet pack | <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly, <kbd>Space</kbd>/<kbd>Q</kbd> up and down | <kbd>Shift</kbd> 3× speed, <kbd>J</kbd> drop and land on a roof or street |
 
-<kbd>Esc</kbd> returns to the map. Phones get a joystick and buttons. Walls, open water and the edge of the area stop you on foot and by bike.
+<kbd>Esc</kbd> returns to the map. Phones get a joystick and buttons; push the stick past its rim to go 3× faster. Walls, fences, open water and the edge of the area stop you on foot and by bike.
 
 ![Rowhouses on Grand Street](screenshots/20-rowhouses.png)
 
@@ -88,7 +88,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Roofs are flat steps.** Thin crowns and masts are left out, which is why Exchange Place Centre reads low.
 - **Each pier is one flat level**, measured by lidar. Two docks had no returns and use the height of similar ones. Floating docks sit at the tide of the survey day.
 - **The water has no depth or tide.** It is drawn at the −0.7 m level in the elevation model.
-- **Docks mapped as lines have estimated widths**, and you cannot walk on them. Railings are not mapped, so none are drawn.
+- **Docks mapped as lines have estimated widths**, and you cannot walk on them. Railings are not mapped. The one drawn, the iron fence around the Morris Canal Basin, comes from local knowledge: its height is an estimate, its design is illustrative and its real gates may be elsewhere. Other waterfront fences are missing.
 - **PATH is underground.** Its tunnels show as a line on the map. Three street entrances are drawn; five more are inside buildings.
 - **The trams run to no timetable.** The inside of the car, shelters, wires, poles and signs are illustrative.
 - **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Liberty State Park and Brooklyn are bare land beyond the modelled area.
@@ -117,7 +117,7 @@ The area and its sources are in [`config/area.json`](config/area.json).
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Remove or replace `backdrop` (the far view), `clock`, `coastWater`, `boatCourses` and `ferriesRunning`. Each can be left out.
 5. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, and give every place to eat or drink an entry in `config/food_links.json`.
+6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, empty the fences in `config/local_features.json`, and give every place to eat or drink an entry in `config/food_links.json`.
 7. Rebuild and check:
 
 ```bash

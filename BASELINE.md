@@ -144,6 +144,10 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - The battle monument is not in OpenStreetMap. `scripts/python/measure_monument.py` finds it in the lidar within a few metres of its recorded place, and reads its height and width at four levels.
 - The way between stops is the shortest walk over mapped sidewalks, crossings, paths and streets, with sidewalks preferred. Gaps under 20 m are crossed in a straight line when no building or water is in the way.
 
+## Waterfront fences
+
+No public dataset records them. `config/local_features.json` lists those described by someone who knows the place, with a date. Each follows the mapped shoreline, 0.3 m inside its edge, between two named features. It opens where a mapped dock or path meets the shore. The height is as described (*estimated*). Pickets, posts and colour are illustrative.
+
 ## Zillow links
 
 - A house links to its own address when the record has a plain street number and the lot is residential with four families or fewer.

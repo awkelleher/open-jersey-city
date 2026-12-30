@@ -1,5 +1,5 @@
 // Inspector panel content + "Suggest a correction" generator.
-import type { Building, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
+import type { Building, Fence, LandcoverFeature, Parcel, Poi, Road, Stop, Tree, World, CorrectionRecord } from './data';
 import { isFood, toLonLat, KIND_LABELS, WALL_LABELS } from './data';
 import { treeForm } from './trees';
 import { stopTitle } from './transit';
@@ -14,7 +14,8 @@ export type Selection =
   | { kind: 'road'; index: number; f: Road }
   | { kind: 'station' | 'busstop'; index: number; f: Stop }
   | { kind: 'poi'; index: number; f: Poi }
-  | { kind: 'landcover'; index: number; f: LandcoverFeature };
+  | { kind: 'landcover'; index: number; f: LandcoverFeature }
+  | { kind: 'fence'; index: number; f: Fence };
 
 const LAND: Record<string, string> = { water: 'Water', park: 'Park or garden', grass: 'Grass', pier: 'Pier', pitch: 'Sports pitch', playground: 'Playground' };
 
@@ -246,6 +247,21 @@ export function renderInspector(sel: Selection, world: World): string {
         ${actions}
         <p class="src-note id-chip">${esc(p.id)}</p>`;
     }
+    case 'fence': {
+      const f = sel.f;
+      return `
+        <div class="insp-kind">Fence</div>
+        <h2 class="insp-title">${esc(f.name)}</h2>
+        <div class="badges">${badge('verified', 'Local knowledge')}${badge(f.heightSrc as 'estimated', 'Height: estimated')}${badge('illustrative', 'Design: illustrative')}</div>
+        ${section('Details', kv([
+          ['Material', esc(f.material)],
+          ['Height', `${num(f.height, 2)} m <small>(${num(f.height / 0.3048)} ft)</small>`, esc(f.heightWhy)],
+          ['Length', `${num(f.metres)} m`],
+          ['Openings', `${f.openings}`, 'where a mapped dock or path meets the shore; real gates may differ'],
+        ]), `Described by someone who knows the place, ${esc(f.date)}. No public dataset records it. It is drawn along the OpenStreetMap shoreline.`)}
+        <div class="actions">${CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>
+        <p class="src-note id-chip">${esc(f.id)}</p>`;
+    }
     case 'landcover': {
       const l = sel.f, label = LAND[l.kind] ?? l.kind;
       const [, type, id] = l.id.split('~')[0].match(/^osm-(\w+)-(\d+)$/) ?? [];
@@ -279,6 +295,7 @@ function editableSnapshot(sel: Selection): { layer: string; set: Record<string, 
     case 'road': return { layer: 'roads', set: { name: sel.f.name ?? null, bike: sel.f.bike ?? null, width_m: sel.f.wTag ?? sel.f.w, surface: sel.f.surface ?? null } };
     case 'station': case 'busstop': return { layer: 'stops', set: { name: sel.f.name, wheelchair: !!sel.f.wheelchair } };
     case 'poi': return { layer: 'pois', set: { name: sel.f.name, website: sel.f.website ?? null } };
+    case 'fence': return { layer: 'fences', set: {} }; // kept in config/local_features.json
     case 'landcover': return { layer: 'landcover', set: {} }; // not correctable here; the inspector links to OpenStreetMap instead
   }
 }
@@ -286,6 +303,7 @@ function editableSnapshot(sel: Selection): { layer: string; set: Record<string, 
 export function selectionCentre(sel: Selection): [number, number] {
   const f = sel.f as unknown as { c?: number[]; x?: number; y?: number; rings?: number[][][] };
   if (sel.kind === 'building') return sel.f.c;
+  if (sel.kind === 'fence') { const c = [...sel.f.pieces].sort((a, b) => b.length - a.length)[0], m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
   if (sel.kind === 'road') { const c = sel.f.c; const m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
   if (sel.kind === 'parcel' || sel.kind === 'landcover') { const r = sel.kind === 'parcel' ? sel.f.rings[0][0] : sel.f.rings[0]; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; } return [x / (r.length / 2), y / (r.length / 2)]; }
   return [f.x!, f.y!];

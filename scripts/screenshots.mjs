@@ -305,6 +305,8 @@ try {
   await shot('49-history-soap', () => window.ob.history.jump(7));
   await shot('50-history-way', () => { window.ob.walkAt(-60, -150, 100); document.querySelector('#story [data-act=back]').click(); });
   await page.evaluate(() => { window.ob.history.end(); window.ob.setMode('atlas'); });
+  await shot('51-waterfront-fence', () => { window.ob.setMode('atlas'); window.ob.walkAt(-318, -284, 165); });
+  await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only
   for (const k of Object.keys(await page.evaluate(() => window.ob.layerState()))) for (const on of [false, true]) await page.evaluate(([k, on]) => window.ob.setLayer(k, on), [k, on]);
   for (const w of ['rain', 'snow', 'fog', 'clear']) { await page.evaluate((w) => window.ob.setWeather(w), w); await page.waitForTimeout(150); }

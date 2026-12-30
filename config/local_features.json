@@ -1,0 +1,18 @@
+{
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths.",
+  "fences": [
+    {
+      "id": "fence-morris-canal-basin",
+      "name": "Waterfront fence",
+      "material": "iron",
+      "height": 1.22,
+      "heightSrc": "estimated",
+      "heightWhy": "described as probably about 4 ft high; not measured",
+      "from": "tree-osm-9834706094",
+      "to": "osm-node-6579162051",
+      "shore": "osm-relation-2788561",
+      "source": "Local knowledge",
+      "date": "2026-12-30"
+    }
+  ]
+}

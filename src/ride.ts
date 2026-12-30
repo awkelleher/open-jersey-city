@@ -1,3 +1,4 @@
+import { FAST } from './walk';
 import { MovementKeys, trackPointer } from './input';
 // Bike, drive and jet pack modes: simple, forgiving physics with weather-dependent
 // grip, street-network awareness (one-way streets, bike lanes, curbs) and a chase camera.
@@ -34,7 +35,7 @@ const ROAD_LIFT = 0.3;
 const WATER_HOVER = 1.2;
 /** how far past the modelled area the jet pack may fly (terrain and water reach 350 m) */
 const JET_MARGIN = 300;
-const BIKE = { accel: 2.4, vmax: 7.5, vsprint: 11, brake: 5.2, wheelbase: 1.1, maxSteer: 0.55, maxSlip: (18 * Math.PI) / 180 };
+const BIKE = { accel: 2.4, vmax: 7.5, vsprint: 7.5 * FAST, brake: 5.2, wheelbase: 1.1, maxSteer: 0.55, maxSlip: (18 * Math.PI) / 180 };
 const CAR = { accel: 3.6, vmax: 19, vrev: 5, brake: 7.8, wheelbase: 2.7, maxSteer: 0.6, maxSlip: (28 * Math.PI) / 180 };
 
 /** Pure longitudinal step used by the car and bike (exported for tests): braking is limited by grip. */
@@ -326,7 +327,7 @@ export class RideControls {
   }
 
   /** Closed to a bike or car: a building or open water. */
-  private closed(x: number, y: number) { return this.fp.wall(x, y) || this.land.wet(x, y); }
+  private closed(x: number, y: number) { return this.fp.wall(x, y) || this.land.wet(x, y) || this.land.fenced(x, y) > 0; }
 
   speed() { return Math.hypot(this.vx, this.vy); }
 
@@ -376,7 +377,7 @@ export class RideControls {
     let accel = 0;
     if (fwdKey) {
       if (vf < -0.2) accel = brake; // braking out of reverse
-      else accel = vf < vmax ? P.accel * Math.min(1, grip * 1.3) * (1 - Math.max(0, vf) / (vmax * 1.15)) + 0.4 : -1.5;
+      else accel = vf < vmax ? P.accel * (sprint && !car ? FAST : 1) * Math.min(1, grip * 1.3) * (1 - Math.max(0, vf) / (vmax * 1.15)) + 0.4 : -1.5;
     } else if (backKey) {
       if (vf > 0.3) accel = -brake;
       else if (car) accel = vf > -CAR.vrev ? -2.2 : 0;
@@ -563,7 +564,7 @@ export class RideControls {
   private stepJet(dt: number) {
     const k = this.keys;
     const fast = k.has('ShiftLeft') || k.has('ShiftRight');
-    const vmax = fast ? 30 : 13;
+    const boost = fast ? FAST : 1, vmax = 13 * boost;
     let ix = 0, iy = 0;
     const fx = Math.sin(this.heading), fy = Math.cos(this.heading);
     const rx = Math.cos(this.heading), ry = -Math.sin(this.heading);
@@ -578,8 +579,8 @@ export class RideControls {
     if (this.landed) {
       this.vx *= 0.8; this.vy *= 0.8;
       if (climb) { this.landed = false; this.vz = 5; this.dropping = false; this.falling = false; this.lastError = ''; }
-      else if (il > 0) { // walk slowly on the ground or roof
-        this.vx = (ix / il) * 2.5; this.vy = (iy / il) * 2.5;
+      else if (il > 0) { // walk on the ground or roof
+        this.vx = (ix / il) * 4 * boost; this.vy = (iy / il) * 4 * boost;
       }
     } else {
       // horizontal: accelerate toward input, drag otherwise
@@ -594,8 +595,8 @@ export class RideControls {
       else {
         let tvz = 0;
         if (this.dropping) { tvz = -22; this.vx *= 0.96; this.vy *= 0.96; }
-        else if (climb) tvz = fast ? 14 : 9;
-        else if (sink) tvz = fast ? -14 : -8;
+        else if (climb) tvz = 9 * boost;
+        else if (sink) tvz = -8 * boost;
         this.vz += (tvz - this.vz) * Math.min(1, (this.dropping ? 3 : 2.5) * dt);
       }
     }
@@ -604,7 +605,8 @@ export class RideControls {
     const e = this.boundary[0], m = JET_MARGIN;
     const far = (x: number, y: number) => x < Math.min(e[0], e[4]) - m || x > Math.max(e[0], e[4]) + m || y < Math.min(e[1], e[5]) - m || y > Math.max(e[1], e[5]) + m;
     const onGround = this.landed && this.fp.topAt(this.x, this.y) <= this.ground(this.x, this.y) + 0.5;
-    const solid = (x: number, y: number) => this.fp.solid(x, y, this.z) || far(x, y) || (onGround && this.land.wet(x, y));
+    const astride = this.land.fenced(this.x, this.y) > 0; // came down on a fence: let the pilot off it
+    const solid = (x: number, y: number) => this.fp.solid(x, y, this.z) || far(x, y) || (onGround && this.land.wet(x, y)) || (!astride && this.z < this.ground(x, y) + this.land.fenced(x, y));
     const [nx, ny, hit] = this.fp.slide(this.x, this.y, this.vx * dt, this.vy * dt, solid);
     if (hit) { this.vx = (nx - this.x) / dt; this.vy = (ny - this.y) / dt; }
     this.x = nx; this.y = ny;

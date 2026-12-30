@@ -34,7 +34,7 @@ const few = (arr) => (arr.length ? `: ${arr.slice(0, 5).map((f) => f.id ?? f).jo
 const EXPECT = AREA.checks;
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'fences.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -355,7 +355,13 @@ const history = read('history.json'), told = JSON.parse(text('config/history_tou
 }
 
 // ---------------------------------------------------------------- catalog
-const actual = { buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1, history: history.stops.length,
+{
+  const { fences } = read('fences.json'), wetHere = (x, y) => wet(x, y) && !pierAt(x, y);
+  ok(fences.every((f) => f.source && /^\d{4}-\d\d-\d\d$/.test(f.date) && f.heightSrc && f.height > 0.5 && f.height < 3), 'every fence says who described it, when, and how its height is known');
+  const ends = fences.flatMap((f) => f.pieces.flatMap((c) => c.flatMap((v, i) => (i % 2 ? [] : [[v, c[i + 1]]]))));
+  ok(ends.length > 10 && !ends.some(([x, y]) => wetHere(x, y)), `fences stand on land: ${ends.filter(([x, y]) => wetHere(x, y)).length} of ${ends.length} points in the water`);
+}
+const actual = { fences: read('fences.json').fences.length, buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1, history: history.stops.length,
   ...(AREA.backdrop ? { skyline: read('skyline.json').features.length } : {}),
   transit: ['stations', 'busStops', 'entrances', 'rails', 'platforms'].reduce((n, k) => n + transit[k].length, 0) };
 for (const l of catalog.layers) {

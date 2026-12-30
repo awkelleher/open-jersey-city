@@ -25,6 +25,7 @@ import { Backdrop } from './backdrop';
 import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { Waterfront } from './waterfront';
+import { Fences } from './fence';
 import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
@@ -210,6 +211,7 @@ async function main() {
     if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
     if (clock) clock.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
+    if (fences) fences.group.visible = layerState.parks;
     if (stops) { stops.group.visible = layerState.transit; }
     if (labels) {
       labels.hiddenLayers.clear();
@@ -389,14 +391,14 @@ async function main() {
   let preXray: { colour: ColourMode; parcels: boolean } | null = null;
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
   const HELP: Record<'walk' | RideKind, [string, string]> = {
-    walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · drag to look · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>Shift</kbd> hurry · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>H</kbd> history walk · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
-    bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
+    walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> 3× speed · drag to look · <kbd>Esc</kbd> atlas',
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>H</kbd> history walk · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
+    bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Shift</kbd> 3× speed · <kbd>Esc</kbd> atlas',
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also drive · hold <kbd>S</kbd> to reverse · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · drag to look'],
-    jet: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly · <kbd>Space</kbd>/<kbd>Q</kbd> up, down · <kbd>Esc</kbd> atlas',
-      '<kbd>Shift</kbd> faster · <kbd>V</kbd> first person · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof) · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size'],
+    jet: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> fly · <kbd>Space</kbd>/<kbd>Q</kbd> up, down · <kbd>Shift</kbd> 3× speed · <kbd>Esc</kbd> atlas',
+      '<kbd>V</kbd> first person · drag or <kbd>←</kbd><kbd>→</kbd> to turn · <kbd>J</kbd> drop straight down (lands on street, ground or roof) · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size'],
   };
   let helpOpen = false;
   function renderHelp() {
@@ -410,10 +412,12 @@ async function main() {
   });
   const touch = setupTouch();
   $('#hop').addEventListener('pointerdown', () => ride.bunnyHop());
+  let toldFast = false;
   function syncModeUi() {
     walk.resetDrag();
     ride.resetDrag();
     touch.sync(mode, isStreet(mode));
+    if (!toldFast && (mode === 'walk' || mode === 'jet') && document.body.classList.contains('touch')) { toldFast = true; toast('Push the stick past its rim to go 3× faster'); }
     document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
     document.body.classList.toggle('walk', mode === 'walk');
     document.body.classList.toggle('ride', isRide(mode));
@@ -478,7 +482,7 @@ async function main() {
     }
     return best;
   }
-  const standable = (x: number, y: number) => !footprints.inside(x, y) && !land.wet(x, y) && !land.outside(x, y);
+  const standable = (x: number, y: number) => !footprints.inside(x, y) && !land.wet(x, y) && !land.outside(x, y) && !land.fenced(x, y);
   /** Walk to whatever is selected and look at it. */
   function walkTo(sel: Selection) {
     const [x, y] = selectionCentre(sel);
@@ -515,6 +519,7 @@ async function main() {
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
   let nearby: NearbyPlaces | null = null;
+  let fences: Fences | null = null;
   let historyWalk: HistoryWalk | null = null, monument: THREE.Group | null = null;
   const passenger = new Passenger(() => walk, () => [trams, ferries].filter((c): c is NonNullable<typeof c> => !!c), {
     enterWalk: () => { if (mode !== 'walk') setMode('walk'); select(null); pace.settle(); },
@@ -674,7 +679,7 @@ async function main() {
     const insp = $('#inspector');
     if (!sel) { insp.hidden = true; updateHash(); return; }
     const [cx, cy] = selectionCentre(sel);
-    if (sel.kind === 'parcel' || sel.kind === 'road' || sel.kind === 'landcover') {
+    if (sel.kind === 'parcel' || sel.kind === 'road' || sel.kind === 'landcover' || sel.kind === 'fence') {
       const pts: number[] = [];
       const add = (ring: number[], closed: boolean) => {
         const r = pairs(ring);
@@ -683,6 +688,7 @@ async function main() {
       };
       if (sel.kind === 'parcel') sel.f.rings.forEach((poly) => poly.forEach((ring) => add(ring, true)));
       else if (sel.kind === 'landcover') sel.f.rings.forEach((ring) => add(ring, true));
+      else if (sel.kind === 'fence') sel.f.pieces.forEach((c) => add(c, false));
       else add(sel.f.c, false);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -794,6 +800,7 @@ async function main() {
     if (trees && layerState.trees) targets.push(trees.crowns);
     if (stops && layerState.transit) targets.push(...stops.pickables);
     if (clock && layerState.buildings) targets.push(...clock.pickables);
+    if (fences && layerState.parks) targets.push(...fences.pickables);
     if (monument && layerState.buildings) targets.push(...monument.children);
     if (layerState.streets) targets.push(streets.streets);
     if (layerState.bike) targets.push(streets.bike);
@@ -820,6 +827,7 @@ async function main() {
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
+    if (o.userData.fence !== undefined) return choose({ kind: 'fence', index: o.userData.fence, f: world.fences[o.userData.fence] });
     if (o.userData.story !== undefined && historyWalk && !locate) { select(null); if (isStreet(mode)) historyWalk.open(o.userData.story); else void historyWalk.jump(o.userData.story); return; }
     if (o.userData.poi) return choose(idIndex.get(o.userData.poi) ?? null);
     if (o.userData.layer === 'station') { const i = o.userData.index; return choose({ kind: 'station', index: i, f: world.transit.stations[i] }); }
@@ -1135,6 +1143,7 @@ async function main() {
     if (isStreet(mode)) minimap.draw(now, ...streetFocus());
     const reading = !$('#inspector').hidden || !$('#modal').hidden;
     { const [px, py] = streetFocus(); passenger.update((mode === 'walk' || mode === 'bike') && !reading, mode === 'walk', px, py); }
+    fences?.update(camera.position);
     if (historyWalk) {
       const [px, py, heading] = streetFocus();
       historyWalk.update({ on: isStreet(mode) && !reading && !passenger.aboard, x: px, y: py, heading, up: mode === 'jet' ? ride.z - ground(px, py) : 0, camera, w: window.innerWidth, h: window.innerHeight });
@@ -1299,6 +1308,7 @@ async function main() {
       terrainSketch.material.dispose();
       waterfront = new Waterfront(world, ground, terrain.extent);
       scene.add(waterfront.group);
+      if (world.fences.length) { fences = new Fences(world.fences, ground); scene.add(fences.group); }
       if (world.meta.counts.groundImagery) terrain.loadOrtho(applyLook);
     }
     applyLook();
@@ -1336,6 +1346,7 @@ async function main() {
     world.transit.stations.forEach((f, index) => idIndex.set(f.id, { kind: 'station', index, f }));
     world.transit.busStops.forEach((f, index) => idIndex.set(f.id, { kind: 'busstop', index, f }));
     world.landcover.forEach((f, index) => idIndex.set(f.id, { kind: 'landcover', index, f }));
+    world.fences.forEach((f, index) => idIndex.set(f.id, { kind: 'fence', index, f }));
     world.places.pois.forEach((f, index) => idIndex.set(f.id, { kind: 'poi', index, f }));
     world.places.historic.forEach((f, index) => idIndex.set(f.id, { kind: 'poi', index, f }));
 
@@ -1370,7 +1381,7 @@ async function main() {
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
     const surface = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
-    land ??= new Land(world.landcover, world.boundary, roadNet);
+    land ??= new Land(world.landcover, world.boundary, roadNet, world.fences);
     walk ??= new WalkControls(camera, canvas, surface, footprints, land);
     ride ??= new RideControls(camera, canvas, ground, footprints, roadNet, world.roads, scene, surface, land, world.boundary);
     ride.getGrip = () => atmosphere.grip();

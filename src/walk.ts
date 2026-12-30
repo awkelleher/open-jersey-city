@@ -6,6 +6,9 @@ import type { Land } from './land';
 type Ground = (x: number, y: number) => number;
 /** Kept between the eye and a wall so the view never cuts through it. */
 const REACH = 0.45;
+/** Metres a second on foot, and how many times faster everything goes with Shift held. */
+const PACE = 5;
+export const FAST = 3;
 
 /** Street-level first-person walking: WASD/arrows to move, drag to look. Walls, water and the edge of the model block movement. */
 export class WalkControls {
@@ -37,7 +40,7 @@ export class WalkControls {
 
   private barrier(x: number, y: number): typeof this.stopped {
     const wall = this.fp.wall(x, y) || this.fp.wall(x + REACH, y) || this.fp.wall(x - REACH, y) || this.fp.wall(x, y + REACH) || this.fp.wall(x, y - REACH);
-    return wall ? 'wall' : this.land.outside(x, y) ? 'edge' : this.land.wet(x, y) ? 'water' : '';
+    return wall || this.land.fenced(x, y) ? 'wall' : this.land.outside(x, y) ? 'edge' : this.land.wet(x, y) ? 'water' : '';
   }
 
   /** Place the walker at data-space (x, y) looking along heading (degrees clockwise from north). */
@@ -84,7 +87,7 @@ export class WalkControls {
   update(dt: number) {
     if (!this.enabled) return;
     const k = this.keys;
-    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 14 : 4.5) * dt;
+    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? PACE * FAST : PACE) * dt;
     let f = 0, s = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
     if (k.has('KeyS') || k.has('ArrowDown')) f -= 1;

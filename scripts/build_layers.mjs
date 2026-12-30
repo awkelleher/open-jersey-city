@@ -594,6 +594,59 @@ for (const t of trees) {
   Object.assign(t, { moved: r1(Math.hypot(x - t.x, y - t.y)), x, y, g: deckAt(x, y) });
   ashore++;
 }
+// ---------------------------------------------------------------- fences known locally
+// Each follows the mapped shoreline 0.3 m inside its edge, and opens where a dock or a path meets it.
+const LOCAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8'));
+const r2 = (v) => Math.round(v * 100) / 100;
+const fences = LOCAL.fences.map(({ from, to, shore: along, ...f }) => {
+  const spot = (id) => trees.find((t) => t.id === id) ?? pois.find((p) => p.id === id) ?? (() => { throw new Error(`${f.id}: no feature ${id}`); })();
+  const water = landcover.find((l) => l.id === along).rings.map(pairsOf), ring = water[0], N = ring.length;
+  const nearest = (p) => {
+    let best = { d: Infinity };
+    ring.forEach(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % N], q = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1e-9)));
+      const x = ax + (bx - ax) * q, y = ay + (by - ay) * q, d = Math.hypot(x - p.x, y - p.y);
+      if (d < best.d) best = { d, i, x, y };
+    });
+    return best;
+  };
+  const lengthOf = (l) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
+  const a = nearest(spot(from)), b = nearest(spot(to)), forward = [[a.x, a.y]], back = [[a.x, a.y]];
+  for (let i = a.i; i !== b.i; i = (i + 1) % N) forward.push(ring[(i + 1) % N]);
+  for (let i = a.i; i !== b.i; i = (i + N - 1) % N) back.push(ring[i]);
+  const line = [...(lengthOf(forward) < lengthOf(back) ? forward : back), [b.x, b.y]].filter((p, i, l) => !i || Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.05);
+  // square to each stretch, pointing at the land
+  const normals = line.slice(1).map(([x, y], i) => { const [u, v] = line[i], l = Math.hypot(x - u, y - v), n = [(y - v) / l, (u - x) / l], k = pointInPolygon([(x + u) / 2 + n[0] * 0.2, (y + v) / 2 + n[1] * 0.2], water) ? -1 : 1; return [n[0] * k, n[1] * k]; });
+  const inside = line.map(([x, y], i) => {
+    const n = normals[Math.max(0, i - 1)], m = normals[Math.min(normals.length - 1, i)], sx = n[0] + m[0], sy = n[1] + m[1], k = 0.3 / Math.max(0.5, (sx * sx + sy * sy) / 2);
+    return [x + sx * k, y + sy * k];
+  });
+  const dist = [0];
+  for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const total = dist.at(-1), gaps = [];
+  const open = (s, w) => gaps.push([s - Math.max(1, w / 2 + 0.4), s + Math.max(1, w / 2 + 0.4)]);
+  for (const o of [...docks, ...roads.filter((r) => !r.tunnel)]) for (let i = 0; i + 3 < o.c.length; i += 2) {
+    const [px, py, qx, qy] = o.c.slice(i, i + 4), ends = docks.includes(o) ? [[px, py], [qx, qy]] : [];
+    for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = line[k - 1], [bx, by] = line[k], ex = bx - ax, ey = by - ay, det = ex * (qy - py) - ey * (qx - px);
+      const s = ((px - ax) * (qy - py) - (py - ay) * (qx - px)) / det, t = ((px - ax) * ey - (py - ay) * ex) / det;
+      if (det && s >= 0 && s <= 1 && t >= 0 && t <= 1) open(dist[k - 1] + s * (dist[k] - dist[k - 1]), o.w);
+      for (const [x, y] of ends) { // a gangway mapped a step short of the wall
+        const u = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+        if (Math.hypot(ax + ex * u - x, ay + ey * u - y) < 2) open(dist[k - 1] + u * (dist[k] - dist[k - 1]), o.w);
+      }
+    }
+  }
+  const pieces = [];
+  let at = 0, shut = 0;
+  const point = (s) => { const k = Math.min(line.length - 1, Math.max(1, dist.findIndex((d) => d >= s))), q = (s - dist[k - 1]) / (dist[k] - dist[k - 1]); return [0, 1].map((j) => inside[k - 1][j] + (inside[k][j] - inside[k - 1][j]) * q); };
+  for (const [lo, hi] of [...gaps.sort((p, q) => p[0] - q[0]), [total, total]]) {
+    if (lo - at > 0.5) { pieces.push([point(at), ...inside.filter((_, i) => dist[i] > at && dist[i] < lo), point(lo)].flat().map(r2)); shut += lo - at; }
+    at = Math.max(at, hi);
+  }
+  return { ...f, metres: Math.round(shut), openings: pieces.length - 1, pieces };
+});
+console.log('  fences', fences.map((f) => `${f.name}: ${f.metres} m, ${f.openings} openings`));
 const treeRows = osmTrees.elements.filter((q) => q.type === 'way').map((e) => ({ id: `osm-way-${e.id}`, c: flat(lineOf(e)) }));
 console.log(`  trees: ${cityCount} city, ${trees.length - cityCount} more from OpenStreetMap, ${stumps} stumps left out, ${ashore} moved ashore`);
 
@@ -804,6 +857,7 @@ const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
 W('buildings.json', { count: buildings.length, features: buildings });
 W('parcels.json', { count: parcels.length, features: parcels });
 W('roads.json', { count: roads.length, features: roads });
+W('fences.json', { fences });
 W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, courses: AREA.boatCourses ?? [], waterLevel: shore.waterLevel });
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
@@ -835,7 +889,7 @@ Object.assign(counts, {
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   historyStops: history?.stops.length ?? 0, groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
-  corrections: corrReport.applied.length,
+  corrections: corrReport.applied.length, fences: fences.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
 const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
@@ -895,6 +949,13 @@ const layers = [
     estimated: `Deck heights are the median lidar return on each pier (${counts.decksMeasured} of ${lk.pier + docks.length}); the rest stand as high as similar docks. Docks mapped as lines have no recorded width: 2.4 m if longer than 45 m, otherwise 1.2 m.`,
     notes: 'Piles, sea wall and deck finishes, ripples and the colour of the water are illustrative.',
     gaps: 'Each pier is one flat level. Floating docks are drawn at the tide of the survey day. Railings are not mapped. The water has no depth or tide.',
+  },
+  {
+    id: 'fences', title: 'Waterfront fences', file: 'public/data/fences.json', group: 'Parks & Water', source: 'Local knowledge, entered in config/local_features.json; line follows the OpenStreetMap shoreline', ...OSM,
+    snapshot: fences.map((f) => f.date).sort().at(-1), featureCount: fences.length, provenance: 'community-verified+estimated+illustrative',
+    estimated: 'Heights are as described, not measured. The line is drawn 0.3 m inside the mapped shoreline.',
+    notes: 'Pickets, rails, posts and colour are illustrative. Openings are placed where a mapped dock or path meets the shore.',
+    gaps: 'Only fences someone has described are drawn. The real gates may be elsewhere.',
   },
   {
     id: 'imagery', title: 'Ground imagery', file: 'public/data/ground_ortho.jpg', group: 'Context', source: 'State of New Jersey 2025 orthoimagery (NJ Office of Information Technology, Office of GIS)', sourceUrl: AREA.sources.imagery.page, license: 'Public, redistribution allowed with credit to NJOGIS; altered copies must say so',

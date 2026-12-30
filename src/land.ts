@@ -1,5 +1,5 @@
 // Where a person can stand: not in the water, not past the edge of the modelled area.
-import type { LandcoverFeature } from './data';
+import type { Fence, LandcoverFeature } from './data';
 import type { RoadNet } from './roadnet';
 
 interface Area { rings: number[][]; x0: number; y0: number; x1: number; y1: number }
@@ -28,8 +28,10 @@ export class Land {
   private water: Area[];
   private piers: Area[];
   private edge: Area;
+  private fences: { height: number; line: Area }[];
 
-  constructor(landcover: LandcoverFeature[], boundary: number[][], private net: RoadNet) {
+  constructor(landcover: LandcoverFeature[], boundary: number[][], private net: RoadNet, fences: Fence[] = []) {
+    this.fences = fences.flatMap((f) => f.pieces.map((c) => ({ height: f.height, line: box([c]) })));
     this.water = landcover.filter((l) => l.kind === 'water').map((l) => box(l.rings));
     this.piers = landcover.filter((l) => l.kind === 'pier').map((l) => box(l.rings));
     this.edge = box(boundary);
@@ -40,6 +42,18 @@ export class Land {
     if (!this.water.some((a) => within(a, x, y)) || this.piers.some((a) => within(a, x, y))) return false;
     const path = this.net.nearest(x, y, 12, () => true);
     return !path || path.dist > path.seg.halfW + 0.6;
+  }
+
+  /** Height of the fence at a point, or 0 where there is none. */
+  fenced(x: number, y: number, near = 0.35) {
+    for (const { height, line: { rings: [c], x0, y0, x1, y1 } } of this.fences) {
+      if (x < x0 - near || x > x1 + near || y < y0 - near || y > y1 + near) continue;
+      for (let i = 0; i + 3 < c.length; i += 2) {
+        const dx = c[i + 2] - c[i], dy = c[i + 3] - c[i + 1], t = Math.max(0, Math.min(1, ((x - c[i]) * dx + (y - c[i + 1]) * dy) / (dx * dx + dy * dy || 1e-9)));
+        if (Math.hypot(x - c[i] - dx * t, y - c[i + 1] - dy * t) < near) return height;
+      }
+    }
+    return 0;
   }
 
   /** Past the edge of the modelled area, where only terrain and water are drawn. */

@@ -73,12 +73,14 @@ export function setupTouch() {
   byId('panel-tour').addEventListener('click', e => { if ((e.target as Element).closest('li') && (street || body.classList.contains('touch'))) layers(false); });
   window.addEventListener('keydown', e => { if (e.key === 'Escape') layers(false); });
 
+  // Pushing the stick past its rim is a phone's Shift key. The bike has its own Sprint button.
   const directions = ['KeyW', 'KeyS', 'KeyA', 'KeyD'];
   const resets = [trackPointer(stick, () => street, e => {
     const r = stick.getBoundingClientRect();
     const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
     const scale = Math.min(1, r.width * 0.29 / Math.hypot(x, y));
     knob.style.transform = `translate(${x * scale}px, ${y * scale}px)`;
+    if (body.dataset.travel !== 'bike') touchKeys[Math.hypot(x, y) > r.width * 0.5 ? 'add' : 'delete']('ShiftLeft');
     // Per-axis dead zone keeps small lateral drift from steering.
     [-y, y, -x, x].forEach((v, i) => {
       if (v * scale > r.width * 0.085) touchKeys.add(directions[i]);
@@ -87,6 +89,7 @@ export function setupTouch() {
   }, () => {
     knob.style.transform = '';
     directions.forEach(code => touchKeys.delete(code));
+    if (body.dataset.travel !== 'bike') touchKeys.delete('ShiftLeft');
   })];
   for (const button of document.querySelectorAll<HTMLElement>('#lift button[data-key]')) {
     const key = button.dataset.key!;

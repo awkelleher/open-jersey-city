@@ -342,6 +342,65 @@ async function phoneRides() {
   console.log('rides on a phone passed');
 }
 
+/** Shift is three times as fast in every mode, and the waterfront fence keeps people out of the basin. */
+async function speedAndFence() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  const r = await page.evaluate(() => {
+    const cam = ob._three.camera.position, top = {}, out = { crossed: [], stood: 0 };
+    const at = (m) => (m === 'walk' ? [cam.x, -cam.z] : [ob.ride.x, ob.ride.y]);
+    const place = (m, x, y, h) => { if (m === 'walk') ob.walkAt(x, y, h); else ob.rideAt(m, x, y, h); if (m === 'jet') { ob.ride.z = 320; ob.ride.landed = false; } };
+    // the most covered in half a second, over several streets and both ways along them
+    const starts = ob.roadNet.segs.filter((s) => s.len > 70 && ob.world.roads[s.ri].kind === 'road').slice(0, 14);
+    for (const m of ['walk', 'bike', 'jet']) for (const shift of [false, true]) {
+      let best = 0;
+      for (const s of m === 'jet' ? starts.slice(0, 1) : starts) for (const way of [0, 180]) {
+        const from = way ? [s.bx - s.hx * 3, s.by - s.hy * 3] : [s.ax + s.hx * 3, s.ay + s.hy * 3];
+        place(m, ...from, Math.atan2(s.hx, s.hy) * 180 / Math.PI + way);
+        const c = m === 'walk' ? ob.walk : ob.ride;
+        c.keys.add('KeyW'); if (shift) c.keys.add('ShiftLeft');
+        for (let i = 0; i < (m === 'walk' ? 6 : 16); i++) {
+          const [x, y] = at(m);
+          for (let k = 0; k < 30; k++) c.update(1 / 60);
+          const [u, v] = at(m);
+          best = Math.max(best, Math.hypot(u - x, v - y) * 2);
+        }
+        c.keys.clear();
+      }
+      top[`${m}${shift ? ' fast' : ''}`] = +best.toFixed(1);
+    }
+    // run at the fence from the land, all along it
+    for (const f of ob.world.fences) for (const c of f.pieces) for (let i = 0; i + 3 < c.length; i += 2) {
+      const [ax, ay, bx, by] = c.slice(i, i + 4), len = Math.hypot(bx - ax, by - ay);
+      if (len < 6) continue;
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, n = [(by - ay) / len, (ax - bx) / len], k = ob.land.wet(mx + n[0], my + n[1]) ? 1 : -1;
+      const x = mx - n[0] * k * 3, y = my - n[1] * k * 3;
+      if (ob.footprints.inside(x, y) || ob.land.wet(x, y)) continue;
+      ob.walkAt(x, y, Math.atan2(n[0] * k, n[1] * k) * 180 / Math.PI);
+      ob.walk.keys.add('KeyW'); ob.walk.keys.add('ShiftLeft');
+      for (let q = 0; q < 60; q++) ob.walk.update(1 / 30);
+      ob.walk.keys.clear();
+      out.stood++;
+      if ((cam.x - mx) * n[0] * k + (-cam.z - my) * n[1] * k > 0 && ob.land.fenced(cam.x, -cam.z, 1)) out.crossed.push([mx, my]);
+    }
+    // over the fence and down onto it by jet pack: never stuck there
+    const [fx, fy] = ob.world.fences[0].pieces[0];
+    ob.rideAt('jet', fx, fy, 0); ob.ride.z = ob.groundAt(fx, fy) + 6; ob.ride.landed = false;
+    ob.ride.keys.add('KeyQ');
+    for (let i = 0; i < 200; i++) ob.ride.update(1 / 60);
+    ob.ride.keys.clear();
+    for (const key of ['KeyW', 'KeyS']) { ob.ride.keys.add(key); for (let i = 0; i < 90; i++) ob.ride.update(1 / 60); ob.ride.keys.clear(); }
+    out.freed = Math.hypot(ob.ride.x - fx, ob.ride.y - fy);
+    ob.setMode('atlas'); ob.select(ob.world.fences[0].id, false);
+    return { top, ...out, record: document.querySelector('#inspector').innerText };
+  });
+  for (const m of ['walk', 'bike', 'jet']) assert(Math.abs(r.top[`${m} fast`] / r.top[m] - 3) < 0.35, `Shift is 3× on ${m}: ${JSON.stringify(r.top)}`);
+  assert(r.stood > 10 && !r.crossed.length, `nobody walks through the fence: ${JSON.stringify(r.crossed)}`);
+  assert(r.freed > 0.3, 'a pilot who lands on the fence can leave it');
+  assert.match(r.record, /Waterfront fence[\s\S]*Local knowledge[\s\S]*estimated[\s\S]*4 ft/i);
+  await page.close();
+  console.log(`speeds passed, m/s: ${JSON.stringify(r.top)}; fence passed from ${r.stood} places`);
+}
+
 /** The history walk: every leg on foot by the real physics, then the cards by keyboard and on phones. */
 async function history() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
@@ -444,6 +503,17 @@ async function phone() {
     return { id, x: r.x + r.width / 2, y: r.y + r.height * (0.5 + offset) };
   };
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#travel button')].filter((b) => b.offsetParent).map((b) => b.dataset.mode)), ['walk', 'bike', 'jet']);
+  assert.match(await page.evaluate(() => { document.querySelector('#travel [data-mode=walk]').click(); return document.querySelector('#toast').textContent; }), /past its rim/);
+  // pushing the stick past its rim is a phone's Shift
+  await page.evaluate((s) => ob.walkAt(...s), START);
+  await page.waitForTimeout(400);
+  const fast = () => page.evaluate(() => ob.walk.keys.has('ShiftLeft'));
+  await touch('touchStart', await point('#stick', 1, -0.3));
+  assert(!(await fast()), 'an ordinary push walks');
+  await touch('touchMove', await point('#stick', 1, -0.7));
+  assert(await fast(), 'past the rim goes faster');
+  await touch('touchEnd');
+  assert(!(await fast()), 'letting go stops it');
   for (const mode of ['walk', 'bike', 'jet']) {
     await page.evaluate(([m, s]) => (m === 'walk' ? ob.walkAt(...s) : ob.rideAt(m, ...s)), [mode, START]);
     await page.waitForTimeout(500);
@@ -523,7 +593,8 @@ async function desktop() {
     await page.waitForTimeout(1400);
     const moving = await pose();
     assert(moving.bones.every(Number.isFinite) && moving.bones.some((v, i) => Math.abs(v - rest.bones[i]) > 0.1));
-    if (mode === 'bike') assert(await page.evaluate(() => ['WheelFront', 'WheelRear', 'Crank'].every((n) => Math.abs(ob.ride.models.bike.getObjectByName(n).rotation.x) > 0.01)));
+    // a turning wheel passes through zero, so watch for a moment
+    if (mode === 'bike') await page.waitForFunction(() => ['WheelFront', 'WheelRear', 'Crank'].every((n) => Math.abs(ob.ride.models.bike.getObjectByName(n).rotation.x) > 0.01), null, { timeout: 3000 });
     else assert(await page.evaluate(() => {
       const rig = ob.ride.models.jet.children[0], up = rig.position.clone().set(0, 1, 0).transformDirection(rig.matrixWorld);
       return up.x * Math.sin(ob.ride.heading) - up.z * Math.cos(ob.ride.heading) > 0.1;
@@ -537,7 +608,7 @@ async function desktop() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

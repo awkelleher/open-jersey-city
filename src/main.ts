@@ -41,6 +41,7 @@ import { fitWidths } from './roadFit';
 import { RideControls, brakingDecel, type RideKind } from './ride';
 import { Atmosphere, WEATHER, QUALITY, type Weather, type Quality } from './atmosphere';
 import { TrafficSim, DAYS, MONTHS } from './traffic';
+import { loadPhotos, PHOTO } from './photos';
 import { CONFIG } from './config';
 import { SearchIndex } from './search';
 import { renderInspector, correctionTemplate, selectionCentre, type Selection } from './inspector';
@@ -1278,6 +1279,7 @@ async function main() {
     get clock() { return clock; },
     get people() { return people; },
     get parked() { return parked; },
+    photos: PHOTO,
     get paving() { return paving; },
     garages,
     get backdrop() { return backdrop; },
@@ -1469,6 +1471,7 @@ async function main() {
       for (const g of garages) g.seats().forEach((s) => people!.seat(s));
       people.deploy(world.life.robots);
       scene.add(people.group);
+      void loadPhotos();
       // on a slow connection they arrive after everything else is ready, and get their shaders then
       void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });
     }

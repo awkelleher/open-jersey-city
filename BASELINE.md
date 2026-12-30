@@ -191,5 +191,5 @@ Sussex Street from Washington to Greene (`testBlock` in `src/config.ts`). It cha
 - The history walk's dots and markers.
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
-- On the test block: parked cars, paving, wall wear, curtains, reflections, and tree limbs and leaves.
+- On the test block: parked cars, paving, the photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains, reflections, and tree limbs and leaves.
 - Weather and sunlight colours. The sun's position is calculated.

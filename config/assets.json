@@ -192,6 +192,45 @@
       "license": "Public, redistribution allowed with credit",
       "added": "2026-12-29",
       "changes": "resampled, shadows softened, colours balanced"
+    },
+    {
+      "files": [
+        "public/textures/brick.webp",
+        "public/textures/brick_bump.jpg"
+      ],
+      "title": "Red Brick",
+      "creator": "Rob Tuytel, Poly Haven",
+      "source": "https://polyhaven.com/a/red_brick",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-30",
+      "changes": "1024 to 512 px and blotches evened out with scripts/python/photo_textures.py; tinted to each house, mortar kept grey when the model runs"
+    },
+    {
+      "files": [
+        "public/textures/stone.webp",
+        "public/textures/stone_bump.jpg"
+      ],
+      "title": "Sandstone Blocks 08",
+      "creator": "Rob Tuytel, Poly Haven",
+      "source": "https://polyhaven.com/a/sandstone_blocks_08",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-30",
+      "changes": "1024 to 512 px and blotches evened out with scripts/python/photo_textures.py; tinted brown when the model runs"
+    },
+    {
+      "files": [
+        "public/textures/stucco.webp",
+        "public/textures/stucco_bump.jpg"
+      ],
+      "title": "Painted Plaster Wall",
+      "creator": "Amal Kumar, Poly Haven",
+      "source": "https://polyhaven.com/a/painted_plaster_wall",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "added": "2026-12-30",
+      "changes": "1024 to 512 px and blotches evened out with scripts/python/photo_textures.py; tinted to each house when the model runs"
     }
   ]
 }

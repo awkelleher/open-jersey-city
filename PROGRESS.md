@@ -125,3 +125,4 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Every model, picture and texture made by others is listed with its source and license in `config/assets.json`, and checked.
 - [x] The bench went from 5.6 MB to 0.4 MB and the street lamp from 2.9 MB to 0.3 MB, with no visible change.
 - [ ] Six standing figures from Open Brookline (about 11 MB) are not used.
+- [x] Photo textures tried on Sussex Street against the drawn walls. Brick, brownstone and stucco kept (129 KB). The sidewalk was dropped: too gravelly, and it did not match the strip along the curb.

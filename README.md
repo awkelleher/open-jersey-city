@@ -58,7 +58,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 
 ## The test block
 
-Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars, brick and stone with depth, livelier windows, stoop railings and trees shaped by species. Add `?block=off` to the address to see it as it was. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).
+Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars, brick and stone with depth, livelier windows, stoop railings and trees shaped by species. Its brick, brownstone and stucco use photo textures. Add `?photo=off` to the address to see the drawn walls, or `?block=off` to see the block as it was. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).
 
 ## Sources
 

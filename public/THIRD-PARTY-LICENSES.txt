@@ -60,6 +60,12 @@ CC0 1.0 Universal. Made lighter.
 Mailbox, bike rack, stroller and bicycle (models/blender)
 From Open Brookline, https://github.com/citizenlee/openbrookline, MIT License
 
+Wall textures (textures/brick.webp, textures/brick_bump.jpg, textures/stone.webp, textures/stone_bump.jpg, textures/stucco.webp, textures/stucco_bump.jpg), from Red Brick and Sandstone Blocks 08 by Rob Tuytel and Painted Plaster Wall by Amal Kumar, Poly Haven
+https://polyhaven.com/a/red_brick
+https://polyhaven.com/a/sandstone_blocks_08
+https://polyhaven.com/a/painted_plaster_wall
+CC0 1.0 Universal. Made smaller; tinted when the model runs.
+
 Asphalt 02 (textures/asphalt_02.jpg)
 Rob Tuytel, Poly Haven
 https://polyhaven.com/a/asphalt_02

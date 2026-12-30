@@ -688,6 +688,13 @@ async function testBlock() {
   assert(r.tested > 200 && r.bare === 0, `paving reaches the houses: ${JSON.stringify([r.bare, r.tested])}`);
   assert(r.trees >= 20 && r.shown && r.jet && !r.atlas && /London Plane/i.test(r.record), `the block's trees show at street level and in the air: ${JSON.stringify([r.trees, r.shown, r.jet, r.atlas])}`);
   assert(r.off === false && r.free > 5, 'switching the cars off clears the way');
+  // the photo walls: all six pictures arrive and replace the plain colours
+  const photos = await page.evaluate(async () => {
+    const got = () => performance.getEntriesByType('resource').filter((e) => /textures\/(brick|stone|stucco)(_bump\.jpg|\.webp)$/.test(e.name) && e.responseStatus === 200).length;
+    for (let i = 0; i < 100 && (got() < 6 || ob.photos.uPhoto.value.image.width < 512); i++) await new Promise((r) => setTimeout(r, 100));
+    return { got: got(), size: [ob.photos.uPhoto, ob.photos.uBump].map((u) => [u.value.image.width, u.value.image.depth]) };
+  });
+  assert(photos.got === 6 && photos.size.every(([w, d]) => w === 512 && d === 3), `the wall photos arrive: ${JSON.stringify(photos)}`);
   const old = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await old.goto(page.url().split('?')[0].split('#')[0] + '?block=off');
   await old.waitForFunction(() => window.ob?.ready);

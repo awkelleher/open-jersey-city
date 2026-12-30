@@ -2,6 +2,7 @@
 // the measured blocks. The kind of building, wall material and storeys come from
 // scripts/lib/facades.mjs, which records a source for each. Everything finer
 // (window sizes, colours, trim, signs) is illustrative.
+import { PHOTO, PHOTO_GLSL, photoKey } from './photos';
 import type { Front } from './nearby';
 import * as THREE from 'three';
 import type { Building, Facade, Venue } from './data';
@@ -420,14 +421,14 @@ function signMesh(signs: Sign[]) {
 function facadeMaterial(selected: { value: number }, fine: boolean) {
   const mat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uNight: ENV.uNight, uWet: ENV.uWet, uSnow: ENV.uSnow, uInterior: ENV.uInterior, uSkyCol: ENV.uSkyCol, uSelected: selected });
+    Object.assign(sh.uniforms, { uNight: ENV.uNight, uWet: ENV.uWet, uSnow: ENV.uSnow, uInterior: ENV.uInterior, uSkyCol: ENV.uSkyCol, uSelected: selected }, fine ? PHOTO : {});
     const world = 'mat3(viewMatrix[0].xyz, viewMatrix[1].xyz, viewMatrix[2].xyz)';
     const vary = 'varying vec2 vUvF; varying vec4 vA; varying vec4 vB; varying vec4 vW; varying vec3 vCol; varying vec3 vPos; varying vec3 vNor;';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec3 aCol;\n${vary}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUvF = aUv; vA = aA; vB = aB; vW = aW; vCol = aCol; vNor = normal; vPos = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}\n${fine ? '#define FINE_LOOK\n' : ''}${WALLS_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}\n${fine ? '#define FINE_LOOK\n' + PHOTO_GLSL : ''}${WALLS_GLSL}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nSurface sf = surface();\ndiffuseColor.rgb = sf.col;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf.rough;')
       .replace('#include <normal_fragment_maps>', !fine ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
@@ -435,7 +436,7 @@ if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(c
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v2' : 'jc-facade-v3';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v3-' + photoKey : 'jc-facade-v3';
   return mat;
 }
 
@@ -495,17 +496,38 @@ float brickHigh(vec2 uv) {
 }
 float wallHigh(float m, vec2 uv) {
   float z = .3 * obNoise(uv * 30.0);
+#ifndef PHOTO_WALLS
   if (m < .5) z = brickHigh(uv);
   else if (m < 2.5) { float h = m < 1.5 ? .42 : .55, row = floor(uv.y / h), x = uv.x / (h * 2.0) + .5 * mod(row, 2.0);
     vec2 e = vec2((.5 - abs(fract(x) - .5)) * h * 2.0, (.5 - abs(fract(uv.y / h) - .5)) * h);
     z = smoothstep(.002, .014, min(e.x, e.y)) * 1.4 + .3 * obNoise(uv * 38.0) + .15 * obNoise(uv * 120.0); }
   else if (m < 3.5) z = .5 * obNoise(uv * 24.0) + .35 * obNoise(uv * 71.0) + .9 * obNoise(uv * 2.1);
-  else if (m < 4.5) { float t = fract(uv.y / .115); z = 1.6 * (1.0 - t) * smoothstep(0.0, .07, t) + .1 * obNoise(uv * vec2(9.0, 90.0)); }
+#endif
+  if (m > 3.5 && m < 4.5) { float t = fract(uv.y / .115); z = 1.6 * (1.0 - t) * smoothstep(0.0, .07, t) + .1 * obNoise(uv * vec2(9.0, 90.0)); }
   return z;
 }
 vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, inout float rough) {
   float far = max(fw.x, fw.y), close = 1.0 - smoothstep(.006, .02, far);
   vec3 c = base; rough = .9;
+  bool photo = false; vec2 slope = vec2(0.0);
+#ifdef PHOTO_WALLS
+  photo = m < 3.5;
+  // The brick picture is 6 bricks by 20 courses, the stone one 5 courses. Every few courses slide sideways by
+  // whole bricks, so the same odd brick does not come back in a grid.
+  float layer = m < .5 ? 0.0 : m < 2.5 ? 1.0 : 2.0;
+  vec2 st = uv / (m < .5 ? vec2(1.28, 1.354) : m < 2.5 ? vec2(2.75) : vec2(2.3)), gx = dFdx(st), gy = dFdy(st);
+  float slide = obH21(vec2(floor(st.y * 5.0), seed * 9.0));
+  st.x += m < .5 ? floor(slide * 6.0) / 6.0 : m < 2.5 ? slide : seed * 7.0;
+  if (photo) {
+    vec3 seen = textureGrad(uPhoto, vec3(st, layer), gx, gy).rgb;
+    vec3 tone = photoTone(seen, m < .5 ? BRICK_FACE : m < 2.5 ? MEAN_STONE : MEAN_STUCCO, m < .5 ? .4 : .25);
+    if (m > .5 && m < 2.5) tone = max(1.0 + (tone - 1.0) * 2.0, .3);
+    c = base * tone;
+    // mortar is the grey part of the brick picture; it keeps its own colour whatever the house is painted
+    if (m < .5) c = mix(c, mix(vec3(.30, .26, .22), base, .25) * (.6 + .4 * dot(seen, vec3(4.0))/ 1.6), (1.0 - smoothstep(.38, .62, (seen.r - seen.b) / max(seen.r, .02))) * .85);
+    slope = photoSlope(textureGrad(uBump, vec3(st, layer), gx, gy).xyz) * (m < .5 ? 1.2 : m < 2.5 ? 3.0 : 1.6);
+  }
+#else
   if (m < .5) {
     float row = floor(uv.y / .0677), x = uv.x / .2134 + .5 * mod(row, 2.0), t = obH21(vec2(floor(x), row) + seed), t2 = obH21(vec2(row, floor(x)) + seed + 3.0);
     float kr = clamp(2.2 - 5.0 * fw.y / .0677, 0.0, 1.0), kh = clamp(2.2 - 5.0 * fw.x / .2134, 0.0, 1.0);
@@ -526,7 +548,8 @@ vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, i
     float joint = max(1.0 - smoothstep(.004, .012, abs(fract(uv.y / h + .5) - .5) * h), 1.0 - smoothstep(.004, .012, abs(fract(x + .5) - .5) * h * 2.0));
     c = base * mix(1.0, (.88 + .22 * obH21(vec2(floor(x), row) + seed)) * (1.0 - .4 * joint), vis(far, h)) * (.9 + .2 * obNoise(uv * 14.0));
   } else if (m < 3.5) { c = base * (.93 + .1 * obFbm(uv * 2.2)) * (.97 + .06 * obNoise(uv * 60.0) * close); rough = .95; }
-  else if (m < 4.5) { float t = fract(uv.y / .115); c = base * mix(.93, mix(.52, 1.0, smoothstep(0.0, .13, t)) * (.97 + .05 * obH21(vec2(floor(uv.y / .115), seed))), fine(fw.y, .115)); rough = .62; }
+#endif
+  if (m > 3.5 && m < 4.5) { float t = fract(uv.y / .115); c = base * mix(.93, mix(.52, 1.0, smoothstep(0.0, .13, t)) * (.97 + .05 * obH21(vec2(floor(uv.y / .115), seed))), fine(fw.y, .115)); rough = .62; }
   // weather: broad patches, and streaks running down from the cornice
   c *= .86 + .26 * obFbm(uv * vec2(.42, .27) + seed * 21.0);
   float run = obNoise(vec2(uv.x * 2.3 + seed * 40.0, uv.y * .12)) * obNoise(vec2(uv.x * 7.0, uv.y * .3 + seed * 5.0));
@@ -537,6 +560,7 @@ vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, i
   vec2 ux = dFdx(uv), uy = dFdy(uv);
   float hx = dFdx(h), hy = dFdy(h), det = ux.x * uy.y - ux.y * uy.x;
   gSlope = clamp(vec2(hx * uy.y - hy * ux.y, hy * ux.x - hx * uy.x) / (abs(det) < 1e-12 ? 1e-12 : det) * s, -1.1, 1.1);
+  if (photo) gSlope = slope;
   return c;
 }
 /** What the glass mirrors: the houses across the street, and the sky with its clouds above them. */

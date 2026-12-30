@@ -52,6 +52,10 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 | Community-verified | Changed by a dated, sourced file in [`corrections/`](corrections/README.md) |
 | Illustrative | Drawn for appearance only |
 
+## The test block
+
+Sussex Street between Washington and Greene tries out a more detailed look: concrete up to the houses, parked cars, brick and stone with depth, livelier windows, stoop railings and trees shaped by species. Add `?block=off` to the address to see it as it was. `testBlock` in `src/config.ts` sets where it applies. What is real and what is made up is in [BASELINE.md](BASELINE.md#test-block).
+
 ## Sources
 
 | Data | Source | Terms |
@@ -95,6 +99,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The trams run to no timetable.** The inside of the car, shelters, wires, poles and signs are illustrative.
 - **Manhattan is scenery.** Its towers have mapped outlines and heights but made-up windows and lights, and nothing there can be opened. Buildings under 20 m downtown and 70 m in Midtown are left out. Liberty State Park and Brooklyn are bare land beyond the modelled area.
 - **Newport and Hoboken are scenery too, with many buildings missing.** Only those with a height or floor count in OpenStreetMap are drawn, so Hoboken Terminal is not. You can ride a ferry to Hoboken or Manhattan, but not get off there.
+- **On the test block, the parked cars, the paving and the shape of each tree are made up.** The trees' species, places and trunk widths are from the city. The sidewalk between the mapped strip and the houses is drawn as plain concrete, whatever is really there.
 - **The people are made up.** There is no count of pedestrians. That nine in ten have a dog, a stroller or a child comes from a resident; the share outside Paulus Hook (35%) is invented, and so is everyone's look. Paulus Hook is taken as everything south of Montgomery Street and east of Marin Boulevard.
 - **The Lobster Garage is drawn from a description.** The garage door, the bar and the picnic tables are real. Sizes, layout, fittings and opening hours are invented.
 - **The boats are made up.** They lie along mapped docks, but nobody has recorded which boats are there. Ferries follow five mapped routes at an invented pace and to no timetable.

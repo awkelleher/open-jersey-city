@@ -8,6 +8,7 @@ import type { Building, Facade, Venue } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON } from './env';
+import { BLOCK } from './block';
 
 type Ring = [number, number][];
 /** One prism of a building, in data coordinates and metres above sea level. */
@@ -15,7 +16,7 @@ export interface Block { rings: Ring[]; bottom: number; top: number }
 
 const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7 };
 const ROOF = 10, TRIM = 11;
-const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128;
+const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, FINE = 256;
 
 /** Window pattern of a kind: bay width, window width share, sill and height as shares of the floor. */
 interface Pattern { style: number; bay: number; wide: number; sill: number; tall: number; max: number }
@@ -94,6 +95,21 @@ class Buffers {
     face([p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1)], [w.dx, w.dy, 0]);
     face([p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1)], [-w.dx, -w.dy, 0]);
   }
+  /** Square bar between two points given as [along the wall, up, out from it]. */
+  bar(w: Wall, g: number, p: number[], q: number[], thick: number, c: THREE.Color, bi: number) {
+    const nx = w.dy, ny = -w.dx, at = ([u, z, o]: number[]) => new THREE.Vector3(w.ax + w.dx * u + nx * o, w.ay + w.dy * u + ny * o, g + z);
+    const A = at(p), B = at(q), axis = B.clone().sub(A).normalize(), side = new THREE.Vector3(w.dx, w.dy, 0);
+    if (Math.abs(axis.dot(side)) > .9) side.set(nx, ny, 0);
+    const up = side.clone().cross(axis).normalize(); side.copy(axis).cross(up);
+    const a = [TRIM, 1, 0, 1], b = [bi, FINE, NONE, 1], s = [0, 0, 0, 0], r = thick / 2;
+    const corner = (e: THREE.Vector3, i: number, k: number) => e.clone().addScaledVector(side, i * r).addScaledVector(up, k * r);
+    for (const [i, k, j, l] of [[1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-1, -1, 1, -1]]) {
+      const Q = [corner(A, i, k), corner(A, j, l), corner(B, j, l), corner(B, i, k)], n = Q[1].clone().sub(Q[0]).cross(Q[2].clone().sub(Q[0])).normalize();
+      const mid = Q[0].clone().add(Q[2]).multiplyScalar(.5).sub(A.clone().add(B).multiplyScalar(.5)), order = n.dot(mid) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+      if (n.dot(mid) < 0) n.negate();
+      for (const v of order) this.vert(Q[v].x, Q[v].y, Q[v].z, n.x, n.y, n.z, Q[v].x + Q[v].y, Q[v].z, a, b, s, c);
+    }
+  }
   mesh(material: THREE.Material) {
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', this.pos, 3], ['normal', this.nor, 3], ['aUv', this.uv, 2], ['aA', this.a, 4], ['aB', this.b, 4], ['aW', this.w, 4], ['aCol', this.col, 3]] as [string, number[], number][])
@@ -110,7 +126,11 @@ export interface FacadeStats { walls: number; doors: number; shops: number; stoo
 export class FacadeLayer {
   group = new THREE.Group();
   stats: FacadeStats = { walls: 0, doors: 0, shops: 0, stoops: 0, signs: 0, triangles: 0 };
-  private material = facadeMaterial();
+  private selected = { value: -1 };
+  private material = facadeMaterial(this.selected, false);
+  /** The test block's walls, and the slower shader they use at street level only. */
+  private closeUp: THREE.Mesh[] = [];
+  private fineMaterial?: THREE.Material;
   private details: { mesh: THREE.Mesh; x: number; y: number }[] = [];
   private signs: Sign[] = [];
   /** Where each mapped business has its sign. */
@@ -124,12 +144,16 @@ export class FacadeLayer {
   static async create(buildings: Building[], blocks: Block[][], footprints: Footprints, chunks: number[][], venues: Venue[] = []) {
     const layer = new FacadeLayer(buildings, blocks, footprints);
     for (const v of venues) layer.venues.set(buildings.findIndex((b) => b.id === v.building), v);
-    for (const ids of chunks) {
+    const all = chunks.flat(), block = all.filter((bi) => layer.detailed(bi));
+    for (const ids of [...chunks.map((c) => c.filter((bi) => !layer.detailed(bi))), block]) {
+      if (!ids.length) continue;
       const walls = new Buffers(), detail = new Buffers();
       let x = 0, y = 0;
       for (const bi of ids) { layer.building(bi, walls, detail); x += buildings[bi].c[0] / ids.length; y += buildings[bi].c[1] / ids.length; await breathe(); }
       const mesh = detail.mesh(layer.material);
-      layer.group.add(walls.mesh(layer.material), mesh);
+      const plain = walls.mesh(layer.material);
+      layer.group.add(plain, mesh);
+      if (ids === block) layer.closeUp.push(plain, mesh);
       layer.details.push({ mesh, x, y });
       layer.stats.triangles += (walls.pos.length + detail.pos.length) / 9;
       await nextFrame();
@@ -144,14 +168,22 @@ export class FacadeLayer {
   updateLod(cam: THREE.Vector3) {
     for (const d of this.details) d.mesh.visible = Math.hypot(d.x - cam.x, -d.y - cam.z) < 900 && cam.y < 700;
   }
+  /** Street level: the test block's walls get their finer look. The map view does not wait for its shader. */
+  setStreet(on: boolean) {
+    if (on) this.fineMaterial ??= facadeMaterial(this.selected, true);
+    for (const m of this.closeUp) m.material = on ? this.fineMaterial! : this.material;
+  }
   /** Marks the selected building; -1 clears it. */
-  select(bi: number) { this.material.userData.selected.value = bi; }
+  select(bi: number) { this.selected.value = bi; }
 
   private building(bi: number, out: Buffers, detail: Buffers) {
     const b = this.buildings[bi], f = b.facade, { ground, floor, pattern: p } = levelsOf(b);
     const colour = new THREE.Color(f.colour), roof = new THREE.Color(ROOFS[Math.floor(hash(bi, 1) * ROOFS.length)]);
     const low = LOW.has(f.kind);
-    const stone = new THREE.Color(f.style ? '#7a5a49' : '#b7ab97');
+    const more = this.detailed(bi);
+    // On the test block neighbours differ a little in tone, and some have painted lintels. Both are illustrative.
+    if (more) colour.offsetHSL((hash(bi, 21) - .5) * .018, (hash(bi, 22) - .5) * .08, (hash(bi, 23) - .62) * .07);
+    const stone = new THREE.Color(!f.style ? '#b7ab97' : more ? ['#7a5a49', '#6b4c3d', '#a8957c', '#c9bfa9', '#54463d'][Math.floor(hash(bi, 24) * 5)] : '#7a5a49');
     const paint = new THREE.Color(f.style ? ['#4c3a30', '#d8cfbc', '#33403a', '#5b2e29'][Math.floor(hash(bi, 2) * 4)] : '#a89f8e');
     const facing = (a: number, list = f.faces ?? []) => list.some((q) => turned(q, a) < 38);
     const baseWalls: Wall[] = [];
@@ -177,7 +209,7 @@ export class FacadeLayer {
           const cornice = street && CORNICED.has(f.kind) && !plant && last && eave > 5;
           const venue = onGround && !hole ? this.venues.get(bi) : undefined, mid = venue && (venue.front.x - w.ax) * w.dx + (venue.front.y - w.ay) * w.dy;
           const gate = venue && nx * venue.front.nx + ny * venue.front.ny > .95 && mid! > 0 && mid! < w.len ? { from: mid! - venue.door.width / 2, to: mid! + venue.door.width / 2 } : null;
-          let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0);
+          let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0) | (more ? FINE : 0);
           if (street && onGround && !hole && (p.style === CURTAIN || p.style === WINDOWS || f.kind === 'office' && b.h > 20)) flags |= LOBBY;
           // Bays with a door or a shopfront are cut out of the wall so the shader can treat them on their own.
           const cuts = onGround && !hole && !blank && !gate ? this.openings(bi, w, bw, bays) : [];
@@ -209,6 +241,17 @@ export class FacadeLayer {
     }
   }
 
+  private fine = new Map<number, boolean>();
+  /** Is this building on the test block, which has the more detailed look? */
+  private detailed(bi: number) {
+    let on = this.fine.get(bi);
+    if (on === undefined) {
+      const r = this.footprints.rings[bi];
+      on = BLOCK.on && r.some(([x, y], i) => { const [p, q] = r[(i + 1) % r.length]; return [0, .25, .5, .75].some((t) => BLOCK.has(x + (p - x) * t, y + (q - y) * t)); });
+      this.fine.set(bi, on);
+    }
+    return on;
+  }
   private outlines(bi: number) { return this.footprints.rings[bi]; }
   /** Shops already placed: a business near a corner goes on one wall only. */
   private placed = new Set<string>();
@@ -302,7 +345,24 @@ export class FacadeLayer {
         d.box(w, g, mid, step / 2 - .02, .3, 1.5, step, .6, o.stone, bi);
         for (let i = 1; i < n; i++) { const h = step * (n - i) / n; d.box(w, g, mid, h / 2, .6 + run * (i - .5) / (n - 1), 1.3, h, run / (n - 1), o.stone, bi); }
         const iron = this.tmp.set('#1f2224');
-        for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
+        if (this.detailed(bi)) {
+          // Cast-iron rails: a newel at each end, balusters between, and a handrail on top.
+          const rise = (o: number) => o < .6 ? step : step * (n - 1 - (n - 1) * Math.min(1, (o - .6) / run)) / n, end = .6 + run;
+          for (const s of [-1, 1]) {
+            const u = mid + s * .69, top = step + .92, foot = .98;
+            d.bar(w, g, [u, top, .06], [u, top, .62], .05, iron, bi);
+            d.bar(w, g, [u, top, .62], [u, foot, end + .06], .05, iron, bi);
+            d.bar(w, g, [u, step + .12, .06], [u, step + .12, .6], .025, iron, bi);
+            d.box(w, g, u, foot / 2, end + .06, .09, foot + .1, .09, iron, bi);
+            d.box(w, g, u, foot + .1, end + .06, .13, .1, .13, iron, bi);
+            for (let o = .12; o < end; o += .125) {
+              const z = o < .62 ? top : top + (foot - top) * (o - .62) / (end - .56), low = Math.max(.05, rise(o));
+              d.bar(w, g, [u, low, o], [u, z, o], .02, iron, bi);
+            }
+          }
+          // each tread oversails the riser below it
+          for (let i = 0; i < n; i++) d.box(w, g, mid, step * (n - i) / n - .02, i ? .6 + run * (i - .5) / (n - 1) + .02 : .31, 1.36, .05, i ? run / (n - 1) + .04 : .62, o.stone, bi);
+        } else for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
           const h = i === 0 ? step : step * (n - i) / n, along = i === 0 ? .35 : .6 + run * (i - .5) / (n - 1);
           d.box(w, g, mid + s * .68, h + .45, along, .035, .9, .035, iron, bi);
         }
@@ -357,24 +417,25 @@ function signMesh(signs: Sign[]) {
 }
 
 // ------------------------------------------------------------------ wall shader
-function facadeMaterial() {
+function facadeMaterial(selected: { value: number }, fine: boolean) {
   const mat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
-  const selected = { value: -1 };
-  mat.userData.selected = selected;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uNight: ENV.uNight, uWet: ENV.uWet, uSnow: ENV.uSnow, uInterior: ENV.uInterior, uSkyCol: ENV.uSkyCol, uSelected: selected });
+    const world = 'mat3(viewMatrix[0].xyz, viewMatrix[1].xyz, viewMatrix[2].xyz)';
     const vary = 'varying vec2 vUvF; varying vec4 vA; varying vec4 vB; varying vec4 vW; varying vec3 vCol; varying vec3 vPos; varying vec3 vNor;';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec3 aCol;\n${vary}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUvF = aUv; vA = aA; vB = aB; vW = aW; vCol = aCol; vNor = normal; vPos = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}\n${WALLS_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}\n${fine ? '#define FINE_LOOK\n' : ''}${WALLS_GLSL}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nSurface sf = surface();\ndiffuseColor.rgb = sf.col;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf.rough;')
+      .replace('#include <normal_fragment_maps>', !fine ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
+if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(cross(vec3(0., 1., 0.), vNor)) * gSlope.x - vec3(0., 1., 0.) * gSlope.y));`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => 'jc-facade-v1';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v2' : 'jc-facade-v3';
   return mat;
 }
 
@@ -421,6 +482,81 @@ vec3 masonry(float m, vec3 base, vec2 uv, vec2 fw, float seed, inout float rough
   return c;
 }
 
+// ---- the test block's finer walls and windows
+vec2 gSlope = vec2(0.0);
+#ifdef FINE_LOOK
+const float gFine = 1.0;
+/** Height of a brick wall's face in 0..1: joints are raked back, faces are a little rough. */
+float brickHigh(vec2 uv) {
+  float row = floor(uv.y / .0677), x = uv.x / .2134 + .5 * mod(row, 2.0);
+  vec2 e = vec2(.5 - abs(fract(x) - .5), .5 - abs(fract(uv.y / .0677) - .5)) * vec2(.2134, .0677);
+  float id = obH21(vec2(floor(x), row));
+  return smoothstep(.002, .0085, min(e.x, e.y)) * (.8 + .2 * id) + .16 * obNoise(uv * 160.0) + .12 * obNoise(uv * 47.0);
+}
+float wallHigh(float m, vec2 uv) {
+  float z = .3 * obNoise(uv * 30.0);
+  if (m < .5) z = brickHigh(uv);
+  else if (m < 2.5) { float h = m < 1.5 ? .42 : .55, row = floor(uv.y / h), x = uv.x / (h * 2.0) + .5 * mod(row, 2.0);
+    vec2 e = vec2((.5 - abs(fract(x) - .5)) * h * 2.0, (.5 - abs(fract(uv.y / h) - .5)) * h);
+    z = smoothstep(.002, .014, min(e.x, e.y)) * 1.4 + .3 * obNoise(uv * 38.0) + .15 * obNoise(uv * 120.0); }
+  else if (m < 3.5) z = .5 * obNoise(uv * 24.0) + .35 * obNoise(uv * 71.0) + .9 * obNoise(uv * 2.1);
+  else if (m < 4.5) { float t = fract(uv.y / .115); z = 1.6 * (1.0 - t) * smoothstep(0.0, .07, t) + .1 * obNoise(uv * vec2(9.0, 90.0)); }
+  return z;
+}
+vec3 masonryFine(float m, vec3 base, vec2 uv, vec2 fw, float seed, float eave, inout float rough) {
+  float far = max(fw.x, fw.y), close = 1.0 - smoothstep(.006, .02, far);
+  vec3 c = base; rough = .9;
+  if (m < .5) {
+    float row = floor(uv.y / .0677), x = uv.x / .2134 + .5 * mod(row, 2.0), t = obH21(vec2(floor(x), row) + seed), t2 = obH21(vec2(row, floor(x)) + seed + 3.0);
+    float kr = clamp(2.2 - 5.0 * fw.y / .0677, 0.0, 1.0), kh = clamp(2.2 - 5.0 * fw.x / .2134, 0.0, 1.0);
+    vec3 mortar = mix(vec3(.30, .26, .22), base, .25);
+    float bed = 1.0 - smoothstep(.0035, .0035 + max(.003, fw.y), abs(fract(uv.y / .0677 + .5) - .5) * .0677);
+    float head = 1.0 - smoothstep(.0035, .0035 + max(.003, fw.x), abs(fract(x + .5) - .5) * .2134);
+    // burnt headers, paler bricks and a slow drift of tone from one batch to the next
+    vec3 one = base * mix(1.0, .72 + .52 * t, kh);
+    one = mix(one, base * vec3(.42, .40, .45), step(.955, t2) * kh);
+    one = mix(one, base * vec3(1.18, 1.32, 1.35), step(t2, .06) * kh);
+    one *= .92 + .16 * obNoise(uv * 90.0) * close;
+    c = mix(mix(base, mortar, .16), mix(one, mortar, max(bed, head * kh) * .85), kr);
+    // rows still read as faint courses when single bricks cannot
+    c *= 1.0 + .10 * (obH21(vec2(row, seed * 7.0)) - .5) * (1.0 - smoothstep(.03, .09, fw.y));
+    rough = .93;
+  } else if (m < 2.5) {
+    float h = m < 1.5 ? .42 : .55, row = floor(uv.y / h), x = uv.x / (h * 2.0) + .5 * mod(row, 2.0);
+    float joint = max(1.0 - smoothstep(.004, .012, abs(fract(uv.y / h + .5) - .5) * h), 1.0 - smoothstep(.004, .012, abs(fract(x + .5) - .5) * h * 2.0));
+    c = base * mix(1.0, (.88 + .22 * obH21(vec2(floor(x), row) + seed)) * (1.0 - .4 * joint), vis(far, h)) * (.9 + .2 * obNoise(uv * 14.0));
+  } else if (m < 3.5) { c = base * (.93 + .1 * obFbm(uv * 2.2)) * (.97 + .06 * obNoise(uv * 60.0) * close); rough = .95; }
+  else if (m < 4.5) { float t = fract(uv.y / .115); c = base * mix(.93, mix(.52, 1.0, smoothstep(0.0, .13, t)) * (.97 + .05 * obH21(vec2(floor(uv.y / .115), seed))), fine(fw.y, .115)); rough = .62; }
+  // weather: broad patches, and streaks running down from the cornice
+  c *= .86 + .26 * obFbm(uv * vec2(.42, .27) + seed * 21.0);
+  float run = obNoise(vec2(uv.x * 2.3 + seed * 40.0, uv.y * .12)) * obNoise(vec2(uv.x * 7.0, uv.y * .3 + seed * 5.0));
+  c *= 1.0 - (m < .5 ? .28 : .17) * smoothstep(.28, .6, run) * (.35 + .65 * smoothstep(eave - 5.0, eave - .6, uv.y));
+  // Slope of the face, from how its height changes between neighbouring pixels. Working it out once and
+  // not at three points keeps this shader quick to compile, which phones wait for.
+  float s = clamp(1.4 - far / .012, 0.0, 1.0), h = wallHigh(m, uv) * (m > 2.5 && m < 3.5 ? .0022 : .0042);
+  vec2 ux = dFdx(uv), uy = dFdy(uv);
+  float hx = dFdx(h), hy = dFdy(h), det = ux.x * uy.y - ux.y * uy.x;
+  gSlope = clamp(vec2(hx * uy.y - hy * ux.y, hy * ux.x - hx * uy.x) / (abs(det) < 1e-12 ? 1e-12 : det) * s, -1.1, 1.1);
+  return c;
+}
+/** What the glass mirrors: the houses across the street, and the sky with its clouds above them. */
+vec3 mirrored(vec3 R, vec3 N, vec3 T, vec2 uv, float seed) {
+  float t = 23.0 / max(dot(R, N), .08), a = uv.x + dot(R, T) * t + seed * 50.0, high = uv.y + 1.0 + R.y * t;
+  float id = floor(a / 6.6), h = 11.0 + 4.0 * obH21(vec2(id, 5.0)), soft = .35 + t * .006;
+  vec3 dir = R / max(R.y, .06);
+  float cloud = smoothstep(.42, .72, obFbm(dir.xz * .55 + 3.0));
+  vec3 sky = mix(uSkyCol * vec3(.95, 1.0, 1.06), uSkyCol * vec3(.42, .62, .95), smoothstep(.05, .7, R.y));
+  sky = mix(sky, uSkyCol * 1.12, cloud * .75);
+  vec3 house = mix(vec3(.30, .135, .095), vec3(.44, .40, .34), step(.55, obH21(vec2(id, 8.0)))) * uSkyCol * .8;
+  vec2 pane = vec2(fract(a / 2.2), fract(high / 3.3));
+  house *= 1.0 - .55 * smoothstep(.26, .32, pane.x) * smoothstep(.74, .68, pane.x) * smoothstep(.22, .28, pane.y) * smoothstep(.8, .74, pane.y);
+  return mix(mix(uSkyCol * .24, house, smoothstep(-.4, .6, high)), sky, smoothstep(h - soft, h + soft, high));
+}
+#else
+const float gFine = 0.0;
+vec3 mirrored(vec3 R, vec3 N, vec3 T, vec2 uv, float seed) { return vec3(0.0); }
+#endif
+
 Surface surface() {
   Surface o; o.col = vec3(0.0); o.metal = 0.0; o.emis = vec3(0.0); o.rough = .88;
   vec2 uv = vUvF, fw = max(fwidth(uv), vec2(1e-4));
@@ -440,13 +576,24 @@ Surface surface() {
   float ww = vW.x, sill = vW.y, wh = vW.z;
   bool shop = has(flags, 1.0), door = has(flags, 2.0), blank = has(flags, 4.0), cornice = has(flags, 8.0), basement = has(flags, 16.0), street = has(flags, 32.0), arch = has(flags, 64.0), lobby = has(flags, 128.0);
   float rough = .88;
+#ifdef FINE_LOOK
+  bool plinth = basement && uv.y < g0;
+  vec3 wall = masonryFine(plinth ? 1.0 : m, plinth ? vec3(.23, .148, .112) : base, uv, fw, seed, eave, rough);
+  if (m > 5.5 && !plinth) wall = base * (m < 6.5 ? .5 : 1.0);
+#else
   vec3 wall = m > 5.5 ? base * (m < 6.5 ? .5 : 1.0) : masonry(m, base, uv, fw, seed, rough);
+#endif
   if (m > 5.5) rough = .35;
   wall *= .92 + .12 * obNoise(uv * vec2(.3, .8) + seed * 13.0);
   vec3 trim = m < 1.5 ? vec3(.21, .125, .09) : m > 4.5 ? vec3(.42, .41, .39) : vec3(.55, .50, .42);
 
   // raised basement and water table in the trim stone
-  if (basement && uv.y < g0) { wall = masonry(1.0, vec3(.20, .118, .085), uv, fw, seed, rough); if (uv.y > g0 - .16) wall *= 1.25; }
+  if (basement && uv.y < g0) {
+#ifndef FINE_LOOK
+    wall = masonry(1.0, vec3(.20, .118, .085), uv, fw, seed, rough);
+#endif
+    if (uv.y > g0 - .16) wall *= 1.25;
+  }
   if (cornice && uv.y > eave - .86) wall = mix(wall, trim * 1.1, .55);
   if (!cornice && uv.y > eave - .28) wall *= .82; // coping
   vec3 col = wall;
@@ -485,6 +632,7 @@ Surface surface() {
     col = mix(col, paint * mix(.6, 1.2, panel), leaf);
     if (leaf > .5 && dy > 1.98) { col = vec3(.03, .04, .05); o.rough = .15; o.emis += vec3(1.0, .74, .42) * .35 * uNight; }
     rough = mix(rough, .45, leaf);
+    gSlope *= 1.0 - frame;
   }
 
   if (glazed && w > .05 && h > .15) {
@@ -495,10 +643,24 @@ Surface surface() {
     float mean = w * h / (bw * tall);
     float cover = mix(mean, inside, near);
     vec2 p = vec2(lx - x0, ly - y0), size = vec2(w, h);
+    vec3 V = normalize(vPos - cameraPosition), N = normalize(vNor), T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+    vec3 ray = vec3(dot(V, T), V.y, max(dot(V, -N), .02));
+    // The glass sits back in the wall: shift it by the view and show the side of the opening it uncovers.
+    float jamb = 0.0; vec3 jambCol = vec3(0.0);
+    if (gFine > .5) {
+      float set = (shopGlass ? .16 : .11) * clamp(near * 1.6, 0.0, 1.0);
+      vec2 q = p + ray.xy / max(ray.z, .16) * set;
+      float headQ = h; if (arch && !shopGlass && style < .5) { float r = (q.x - w * .5) / max(w, .1); headQ -= .55 * r * r; }
+      vec2 past = max(max(-q, vec2(q.x - w, q.y - headQ)), vec2(0.0));
+      jamb = max(smoothstep(0.0, .004 + fw.x, past.x), smoothstep(0.0, .004 + fw.y, past.y)) * near;
+      jambCol = wall * (q.y > headQ ? .22 : q.y < 0.0 ? .85 : .5);
+      top = y0 + headQ; p = clamp(q, vec2(0.0), size);
+      gSlope *= 1.0 - inside;
+    }
 
     // frames, mullions and glazing bars
     float t = shopGlass ? .05 : style > 2.5 && style < 4.5 ? .035 : .055;
-    float edge = min(min(p.x, w - p.x), min(p.y, top - ly));
+    float edge = min(min(p.x, w - p.x), min(p.y, top - y0 - p.y));
     float bars = 1.0 - smoothstep(t, t + fw.x, edge);
     if (style < .5 && !shopGlass) bars = max(bars, 1.0 - smoothstep(.025, .025 + fw.y, abs(p.y - h * .5)));
     else if (style < 1.5 && !shopGlass) { vec2 g = abs(fract(p / vec2(w / 4.0, h / 4.0) + .5) - .5) * vec2(w / 4.0, h / 4.0); bars = max(bars, 1.0 - smoothstep(.018, .018 + max(fw.x, fw.y), min(g.x, g.y))); }
@@ -507,10 +669,16 @@ Surface surface() {
     if (shopGlass) bars = max(bars, 1.0 - smoothstep(.03, .03 + fw.y, abs(p.y - h * .78)));
     bars *= clamp(near * 1.4, 0.0, 1.0);
 
-    vec3 V = normalize(vPos - cameraPosition), N = normalize(vNor), T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
-    vec3 ray = vec3(dot(V, T), V.y, max(dot(V, -N), .02));
     vec3 seen = uInterior > .5 && near > .05 ? room(p, size, ray, cell, depth) : vec3(.42, .39, .35);
-    if (!shopGlass && style < 5.5) { // blinds drawn to different heights
+    float cloth = 0.0;
+    if (gFine > .5 && !shopGlass && style < 5.5) { // blinds, curtains or nothing, window by window
+      float pick = obH21(vec2(cell * 91.0, seed * 13.0)), tone = obH21(vec2(cell, 23.0));
+      vec3 fabric = mix(vec3(.80, .77, .70), tone > .8 ? vec3(.42, .47, .50) : vec3(.74, .66, .54), tone * .6);
+      if (pick < .36) { cloth = step(h * (.35 + .55 * tone), p.y); fabric *= .93 + .07 * step(.25, fract(p.y / .05)); }
+      else if (pick < .68) { float open = w * (.18 + .16 * tone), d = min(p.x, w - p.x); cloth = 1.0 - smoothstep(open - .02, open, d + .03 * sin(p.y * 2.3)); fabric *= .72 + .28 * sin(d * 85.0 + cell * 9.0); }
+      else if (pick < .76) { cloth = .8; fabric *= .86 + .14 * sin(p.x * 60.0); }
+      seen = mix(seen, fabric, cloth * near);
+    } else if (!shopGlass && style < 5.5) { // blinds drawn to different heights
       float drop = cell < .3 ? .25 + cell * 2.0 : 0.0;
       seen = mix(seen, vec3(.74, .70, .62), step(h * (1.0 - drop), p.y));
     }
@@ -522,22 +690,31 @@ Surface surface() {
     bool wallOfGlass = style > 2.5 && style < 4.5;
     vec3 tint = wallOfGlass ? vCol * 1.15 : vec3(.62, .70, .74);
     vec3 glass = seen * (shopGlass ? .48 : .12) + sky * tint * (wallOfGlass && !shopGlass ? .95 + fres * .8 : fres * .55) * day;
+    if (gFine > .5 && !wallOfGlass) {
+      float see = .06 + .86 * pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 4.0);
+      // each pane of old glass leans its own way
+      vec3 Q = normalize(R + T * (obH21(vec2(cell, 31.0 + step(h * .5, p.y))) - .5) * .05 + vec3(0.0, (obH21(vec2(cell, 37.0 + step(h * .5, p.y))) - .5) * .05, 0.0));
+      glass = seen * mix(shopGlass ? .30 : .10, .34, cloth) * (.35 + .65 * day) + mirrored(Q, N, T, uv, seed) * (.16 + see) * day;
+    }
     float lit = step(obH21(vec2(cell, 11.0)), (shopGlass ? .85 : .4) * uNight);
     vec3 glow = seen * lit * vec3(1.0, .78, .5) * (shopGlass ? 1.1 : .8);
     if (paneled) { glass = trim * (.7 + .5 * step(.12, fract(p.y / .5))); glow = vec3(0.0); }
     vec3 frameCol = wallOfGlass ? vec3(.24, .27, .29) : style < .5 && !shopGlass ? mix(vec3(.72, .70, .64), vec3(.05, .055, .06), step(.55, seed)) : vec3(.07, .075, .08);
     // some residential bays are solid panels
     if (style > 3.5 && style < 4.5 && !ground && obH21(vec2(bay, seed * 40.0)) < .22) { glass = mix(vCol, vec3(.5), .6) * .9; glow = vec3(0.0); }
-    col = mix(col, mix(glass, frameCol, bars), cover);
-    o.emis += glow * cover * (1.0 - bars);
+    col = mix(col, mix(mix(glass, frameCol, bars), jambCol, jamb), cover);
+    o.emis += glow * cover * (1.0 - bars) * (1.0 - jamb);
     rough = mix(rough, paneled ? .6 : .12, cover * (1.0 - bars));
     o.metal = (wallOfGlass ? .35 : .15) * cover * (1.0 - bars) * (paneled ? 0.0 : 1.0);
   }
   // floor bands on glass towers
   if (style > 2.5 && style < 4.5 && !ground && !blank) { float band = 1.0 - span(ly, style < 3.5 ? .1 : .26, fh, fw.y); col = mix(col, style < 3.5 ? vCol * .55 : vec3(.40, .41, .42), band * vis(fw.y, fh)); }
 
-  col *= (.55 + .45 * smoothstep(0.0, .7, uv.y)) * (1.0 - .2 * uWet); // grime where the wall meets the ground
+  if (gFine > .5) col *= .72 + .28 * smoothstep(.1, .8, uv.y); else col *= .55 + .45 * smoothstep(0.0, .7, uv.y);
+  col *= 1.0 - .2 * uWet; // grime where the wall meets the ground
   o.col = col;
+  // Daylight thrown back by the street and the houses opposite, which one sun and one sky leave out.
+  if (gFine > .5) o.emis += col * uSkyCol * (1.0 - uNight) * (.10 + .07 * exp(-uv.y * .22)) * vec3(1.06, 1.0, .93);
   o.rough = clamp(min(o.rough, rough), .05, 1.0);
   }
   return o;

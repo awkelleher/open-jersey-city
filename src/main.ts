@@ -20,6 +20,8 @@ import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from '
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
 import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
+import { BLOCK } from './block';
+import { buildPaving, ParkedCars } from './paving';
 import { Pace } from './pace';
 import { Backdrop } from './backdrop';
 import { Boats, Ferries } from './boats';
@@ -50,7 +52,7 @@ export type Mode = 'atlas' | 'walk' | 'bike' | 'drive' | 'jet' | 'xray';
 const RIDE_MODES: Mode[] = ['bike', 'drive', 'jet'];
 const isRide = (m: Mode) => RIDE_MODES.includes(m);
 const isStreet = (m: Mode) => m === 'walk' || isRide(m);
-type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'boats' | 'skyline' | 'people';
+type LayerKey = 'objects' | 'buildings' | 'parcels' | 'streets' | 'bike' | 'trees' | 'parks' | 'transit' | 'landmarks' | 'boats' | 'skyline' | 'people' | 'cars';
 
 /** animated pedestrians within 75 m: fewer on phones and fanless laptops */
 const PEOPLE_CAP: Record<Quality, number> = { low: 9, medium: 18, high: 26 };
@@ -107,6 +109,7 @@ async function main() {
 
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
+  let paving: ReturnType<typeof buildPaving> | undefined, parked: ParkedCars | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
   let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
@@ -179,7 +182,7 @@ async function main() {
   }
 
   // ------------------------------------------------------------ layer toggles
-  const layerState: Record<LayerKey, boolean> = { people: true, objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, boats: true, skyline: true };
+  const layerState: Record<LayerKey, boolean> = { people: true, cars: true, objects: true, buildings: true, parcels: false, streets: true, bike: true, trees: true, parks: true, transit: true, landmarks: true, boats: true, skyline: true };
   function renderLayers() {
     const n = world.meta.counts;
     const LAYERS: { key: LayerKey; name: string; sw: string; count: number | undefined }[] = [
@@ -194,6 +197,7 @@ async function main() {
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
       ...(world.life ? [{ key: 'people' as const, name: 'People & dogs (illustrative)', sw: '#b5652f', count: undefined }] : []),
+      ...(BLOCK.on ? [{ key: 'cars' as const, name: 'Parked cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Manhattan skyline', sw: '#8fa6b2', count: undefined }] : []),
     ];
@@ -202,6 +206,8 @@ async function main() {
   renderLayers();
   function applyLayers() {
     if (infill) infill.mesh.visible = layerState.streets;
+    if (paving) paving.mesh.visible = layerState.streets;
+    if (parked) parked.group.visible = layerState.cars && layerState.streets;
     (massing ?? buildings.group).visible = layerState.buildings;
     (roadSketch ?? streets.streets).visible = layerState.streets;
     if (parcelLines) parcelLines.visible = layerState.parcels;
@@ -280,6 +286,8 @@ async function main() {
     backdrop?.setLook(real);
     streets?.setRealistic(real);
     infill?.setRealistic(real);
+    paving?.setRealistic(real);
+    buildings?.facades.setStreet(isStreet(mode));
     trees?.setRealistic(real);
   }
   function setColour(m: ColourMode) {
@@ -346,6 +354,7 @@ async function main() {
   }
   /** Moves the camera to the street nearest the home view, with what is only drawn up close; returns the way back. */
   function standOnStreet() {
+    buildings?.facades.setStreet(true);
     const near = roadNet.nearest(HOME.x, HOME.y, 300, (s) => s.drive), at = camera.position.clone(), turn = camera.quaternion.clone();
     if (near) {
       const { px: x, py: y, seg } = near;
@@ -356,7 +365,7 @@ async function main() {
       people?.update(0.02, camera, x, y, 720, true, null);
       camera.updateMatrixWorld();
     }
-    return () => { camera.position.copy(at); camera.quaternion.copy(turn); camera.updateMatrixWorld(); };
+    return () => { buildings?.facades.setStreet(isStreet(mode)); camera.position.copy(at); camera.quaternion.copy(turn); camera.updateMatrixWorld(); };
   }
   // Quality follows the device until someone picks a level or opens a link that names one.
   let picked = Object.hasOwn(QUALITY, requested), scale = 1, loaded = false, rehearsal = 0;
@@ -1147,7 +1156,7 @@ async function main() {
     transit?.userData.streetView(close);
     if (stops) stops.markers.visible = !close;
     buildings?.updateLod(camera.position);
-    trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet');
+    trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet',mode==='jet');
     camera.updateMatrixWorld();
     renderer.info.reset(); // count every pass of the frame (bloom composer included)
     atmosphere.render();
@@ -1268,6 +1277,8 @@ async function main() {
     get history() { return historyWalk; },
     get clock() { return clock; },
     get people() { return people; },
+    get parked() { return parked; },
+    get paving() { return paving; },
     garages,
     get backdrop() { return backdrop; },
     minimap,
@@ -1394,7 +1405,15 @@ async function main() {
       scene.add(buildings.group);
     }
     world.buildings.forEach((f, index) => idIndex.set(f.id, { kind: 'building', index, f }));
-    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    if (BLOCK.on && !paving) {
+      const street = riderSurface([streets.streets, infill.mesh], ground);
+      paving = buildPaving(street, ground, footprints);
+      parked = new ParkedCars(street);
+      footprints.clutter.push((x, y) => parked!.blocked(x, y));
+      scene.add(paving.mesh, parked.group);
+      applyLook();
+    }
+    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
     if (!garages.length) for (const v of world.life?.venues ?? []) {
       const g = new Garage(v, drawn), bi = world.buildings.findIndex((b) => b.id === v.building);
       garages.push(g);
@@ -1427,7 +1446,7 @@ async function main() {
 
   async function refineTrees() {
     if (!trees) {
-      trees = new TreeLayer(world, streets.streets, streets.bike, footprints);
+      trees = new TreeLayer(world, streets.streets, streets.bike, footprints, streetSurface);
       scene.add(trees.group);
     }
     world.trees.forEach((f, index) => idIndex.set(f.id, { kind: 'tree', index, f }));

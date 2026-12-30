@@ -314,6 +314,8 @@ try {
     const s = window.ob.people.parties.filter((q) => q.home && q.company.includes('kid') && q.dog).sort((a, b) => Math.hypot(a.x + 60, a.y + 60) - Math.hypot(b.x + 60, b.y + 60))[0];
     window.ob.walkAt(s.x + s.hx * 6 + s.hy * 0.9, s.y + s.hy * 6 - s.hx * 0.9, Math.atan2(-s.hx, -s.hy) * 180 / Math.PI - 8, -0.08);
   });
+  await shot('55-sussex-street', () => window.ob.walkAt(22, -55.3, 99, 0.02));
+  await shot('56-sussex-brick', () => window.ob.walkAt(84, -56.5, 30, 0.1));
   await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only
   for (const k of Object.keys(await page.evaluate(() => window.ob.layerState()))) for (const on of [false, true]) await page.evaluate(([k, on]) => window.ob.setLayer(k, on), [k, on]);

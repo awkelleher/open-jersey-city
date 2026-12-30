@@ -1,5 +1,7 @@
 import type { Mesh } from 'three';
 
+const EDGE = 1e-4;
+
 // Index the actual draped triangles once. Lane paint, crossings and bridges
 // sit at different heights, and terrain alone misses the slope across a road.
 export function riderSurface(ribbons: Mesh[], terrain: (x: number, y: number) => number) {
@@ -37,7 +39,8 @@ export function riderSurface(ribbons: Mesh[], terrain: (x: number, y: number) =>
         const det = dx * ez - ex * dz;
         const u = ((x - a) * ez - (z - b) * ex) / det;
         const v = ((z - b) * dx - (x - a) * dz) / det;
-        if (u >= 0 && v >= 0 && u + v <= 1)
+        // Rounding can put a point on a shared edge just outside both faces: allow for it, or the ground drops away there.
+        if (u >= -EDGE && v >= -EDGE && u + v <= 1 + EDGE)
           top = Math.max(top, p.getY(i) * (1 - u - v) + p.getY(i + 1) * u + p.getY(i + 2) * v);
       }
     }

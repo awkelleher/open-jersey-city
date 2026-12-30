@@ -156,6 +156,16 @@ No public dataset records it. `config/local_features.json` holds what a resident
 - **How many.** *Illustrative*: one group for every 27 m of sidewalk and path in Paulus Hook and every 55 m elsewhere by day, fewer at night, in rain and in snow. They keep to mapped sidewalks, crossings and paths, except where one passes under a building.
 - **Open fronts.** That the Lobster Garage has a real garage door, a bar inside and picnic tables along the sidewalk is *local knowledge*. The room fits inside the measured outline and height. The pavement in front is drawn from the wall to the mapped sidewalk. Door and room sizes, layout, fittings, tables, hours and customers are *illustrative*.
 
+## Test block
+
+Sussex Street from Washington to Greene (`testBlock` in `src/config.ts`). It changes how things are drawn, not the data.
+
+- **Paving.** Runs from the outer edge of the mapped sidewalk to the house outlines, falling to 0.17 m above the measured ground at the walls. That it is concrete, and its slabs and wear, are *illustrative*.
+- **Parked cars.** *Illustrative*: about one every 5.8 m along both curbs with some gaps, clear of the corners, facing the mapped one-way direction. They are solid, and can be switched off under Layers.
+- **Walls.** Material is as recorded or estimated above. Brick size (213 × 68 mm with the joint), tone, weathering, painted lintels and the small differences between neighbours are *illustrative*.
+- **Windows.** Curtains, blinds and what the glass reflects are *illustrative*. The reflection is a made-up row of houses under the sky, not the real ones opposite.
+- **Trees.** Species, place, trunk width and condition are the city's. Genus picks one of six growth habits (`src/species.ts`): plane, round (maple, linden), pin oak, upright (pear, hornbeam), vase (zelkova) and small (plum, redbud, lilac). The habit scales the usual height and spread. Limbs, leaves and crown size are *illustrative*.
+
 ## Zillow links
 
 - A house links to its own address when the record has a plain street number and the lot is residential with four families or fewer.
@@ -180,4 +190,5 @@ No public dataset records it. `config/local_features.json` holds what a resident
 - The history walk's dots and markers.
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
+- On the test block: parked cars, paving, wall wear, curtains, reflections, and tree limbs and leaves.
 - Weather and sunlight colours. The sun's position is calculated.

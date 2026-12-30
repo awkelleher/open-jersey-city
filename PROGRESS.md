@@ -105,3 +105,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The Lobster Garage has its garage door, a bar you can walk into and picnic tables out front.
 - [x] The unused walker code from Open Brookline is gone, and with it a download of unused figures.
 - [ ] The bar's real layout, the number of tables and the opening hours are not known.
+
+## 2026-12-30: test block on Sussex Street
+
+- [x] Between Washington and Greene: paving up to the houses, parked cars, stoop railings, walls with depth, livelier windows and trees in six shapes by species.
+- [x] `?block=off` shows it as it was.
+- [x] The ground no longer drops away under points that fall exactly on the seam between two pieces of paving.
+- [x] Only the block uses the slower wall shader, and only at street level. Loading on a simulated slow phone takes about 15.3 s, against 13.6 s without the block.
+- [ ] Not rolled out to the rest of the area.

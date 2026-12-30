@@ -644,8 +644,52 @@ async function streetLife() {
   await page.close();
 }
 
+// the test block: paving, parked cars and trees with their own shapes
+async function testBlock() {
+  const page = await open({ viewport: { width: 1280, height: 720 } });
+  const r = await page.evaluate(async () => {
+    const out = {}, cam = ob._three.camera, frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
+    const A = [-28.7, -47.9], B = [112.8, -68.3], L = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const at = (u, v) => [A[0] + d[0] * u - d[1] * v, A[1] + d[1] * u + d[0] * v], across = Math.atan2(-d[1], d[0]) * 180 / Math.PI;
+    const walk = (u, v, heading, seconds) => { ob.walkAt(...at(u, v), heading); ob.walk.keys.add('KeyW'); let worst = 0, y = cam.position.y; for (let i = 0; i < seconds * 60; i++) { ob.walk.update(1 / 60); worst = Math.max(worst, Math.abs(cam.position.y - y)); y = cam.position.y; } ob.walk.keys.clear(); const x = cam.position.x - A[0], q = -cam.position.z - A[1]; return { v: q * d[0] - x * d[1], u: x * d[0] + q * d[1], worst }; };
+    ob.walkAt(...at(60, 0), 99); await frames(20);
+    const cars = ob.parked.cars; out.cars = cars.length;
+    // every car is solid from the roadway, clear of the crossings, on the road and off the sidewalks
+    out.through = cars.filter((c) => Math.abs(walk(c.u, 0, across + (c.v > 0 ? 0 : 180), 1.4).v) > 3.1).map((c) => c.u);
+    out.badly = cars.filter((c) => c.u < 14 || c.u > L - 10 || Math.abs(c.v) + .95 > 5).length;
+    // a walker can still get between them, and up to the houses without a jolt
+    out.gaps = [1, -1].map((s) => { let n = 0; for (let u = 20; u < L - 16; u += .35) if (Math.abs(walk(u, 0, across + (s > 0 ? 0 : 180), 1.5).v) > 5.5) n++; return n; });
+    out.jolt = Math.max(...[30, 55, 90, 115].flatMap((u) => [1, -1].map((s) => walk(u, s * 6, across + (s > 0 ? 0 : 180), 1).worst)));
+    // the paving covers the ground between the sidewalk and the walls
+    out.bare = 0; out.tested = 0;
+    for (let u = 22; u < L - 12; u += 2) for (const s of [1, -1]) for (let v = 7; v < 10; v += .5) { const [x, y] = at(u, v * s); if (ob.footprints.at(x, y) >= 0) continue; out.tested++; if (ob.paving.mesh && ob.walk.surface(x, y) < ob.groundAt(x, y) + .04) out.bare++; }
+    const kinds = ob.trees.group.getObjectByName('species-trees'), own = kinds.children.reduce((n, m) => n + m.count, 0) / 2;
+    out.trees = own; out.shown = kinds.visible;
+    // a block tree can still be picked and inspected, on foot and in the air
+    const mine = ob.world.trees.findIndex((t) => t.id === 'tree-6733'), t = ob.world.trees[mine];
+    ob.rideAt('jet', t.x, t.y - 20, 0); ob.ride.z = t.g + 30; ob.ride.landed = false; await frames(10);
+    out.jet = kinds.visible; ob.select('tree-6733', false); await frames(3); out.record = document.querySelector('#inspector').innerText;
+    ob.setLayer('cars', false); await frames(2); out.off = ob.parked.group.visible; out.free = Math.abs(walk(cars[0].u, 0, across + (cars[0].v > 0 ? 0 : 180), 1.4).v); ob.setLayer('cars', true);
+    ob.setMode('atlas'); await frames(5); out.atlas = kinds.visible;
+    return out;
+  });
+  assert(r.cars > 25 && !r.through.length && !r.badly, `parked cars are solid and well placed: ${JSON.stringify([r.cars, r.through, r.badly])}`);
+  assert(r.gaps.every((n) => n > 8), `you can walk between the cars: ${r.gaps}`);
+  assert(r.jolt < 0.12, `no jolt walking up to the houses: ${r.jolt}`);
+  assert(r.tested > 200 && r.bare === 0, `paving reaches the houses: ${JSON.stringify([r.bare, r.tested])}`);
+  assert(r.trees >= 20 && r.shown && r.jet && !r.atlas && /London Plane/i.test(r.record), `the block's trees show at street level and in the air: ${JSON.stringify([r.trees, r.shown, r.jet, r.atlas])}`);
+  assert(r.off === false && r.free > 5, 'switching the cars off clears the way');
+  const old = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await old.goto(page.url().split('?')[0].split('#')[0] + '?block=off');
+  await old.waitForFunction(() => window.ob?.ready);
+  assert(await old.evaluate(() => !ob.parked && !ob.paving && !ob.trees.group.getObjectByName('species-trees')), '?block=off shows the street as it was');
+  await old.close();
+  console.log(`test block passed: ${r.cars} parked cars, ${r.trees} trees, ${r.tested} spots of paving`);
+  await page.close();
+}
+
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, testBlock].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

@@ -161,7 +161,7 @@ float obPull = ${all ? '.0013' : 'aRInfo.x == 10. ? .002 : aRInfo.x > 1.5 && aRI
 gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1. - obPull), 1.);`);
 }
 
-function ribbonMaterial(offsetUnits: number, paint?: 'crossings' | 'all') {
+export function ribbonMaterial(offsetUnits: number, paint?: 'crossings' | 'all') {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: offsetUnits });
   if (paint) {
     m.onBeforeCompile = (sh) => {
@@ -313,6 +313,26 @@ if(code==8.) {
   sc*=.62+.38*smoothstep(.0,.018,abs(mod(ruv.x+.76,1.52)-.76));
   heightField=speckle;
 }
+if(code==11.) {
+  // concrete flags from the sidewalk to the houses; vRInfo.z is where the fronts stand
+  vec2 cell=vec2(ruv.x/1.52,(ruv.y-vRInfo.z)/1.58), id=floor(cell), f=fract(cell);
+  float tone=obH21(id+vRInfo.w*17.), near=1.-smoothstep(.02,.3,pixelWidth);
+  vec2 away=min(f,1.-f)*vec2(1.52,1.58);
+  float gap=min(away.x,away.y), joint=1.-smoothstep(.006,.006+max(.012,pixelWidth),gap);
+  // a slab here and there was relaid later, or is bluestone
+  vec3 slab=tone>.93?vec3(.215,.235,.255):tone<.09?sc*1.2:sc;
+  float agg=obNoise(vRW.xz*41.), blot=obFbm(vRW.xz*.55+id*.03);
+  sc=slab*(.80+.30*tone)*(.80+.42*blot);
+  sc*=mix(1.,.84+.32*agg,kd);
+  // broomed one way, with a smooth margin round each slab
+  sc*=1.+.07*near*(obNoise(vec2(ruv.x*3.,ruv.y*160.))-.5)*smoothstep(.05,.09,gap);
+  // gum, leaks and the dirt that gathers in the joints and against the wall
+  float gum=smoothstep(.87,.9,obNoise(vRW.xz*7.3))*near;
+  sc*=1.-.3*gum;
+  sc=mix(sc,vec3(.085,.088,.06),joint*(.55+.35*obNoise(vRW.xz*3.1))*mix(.5,1.,kd));
+  sc*=.66+.34*smoothstep(-.25,.65,vRInfo.z-ruv.y);
+  heightField=.3*agg*kd-joint*1.2+.12*tone;
+}
 float flake = smoothstep(.47,.74,obNoise(axis*9.)+.25*grit);
 paint *= (1.-.64*flake*kd)*(1.-smoothstep(.75,4.,pixelWidth));
 sc = mix(sc,paintCol,clamp(paint*(.46+.32*kd)*(1.-.72*damage)*(.82+.34*grit),0.,1.));
@@ -337,7 +357,7 @@ if (uNight > 0.01 && code < 1.5) {
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * uNight * (0.1 + 0.55 * pool) * (code > 0.5 ? 0.45 : 1.0) * (1.0 + 0.6 * uWet);
 }`);
   };
-  m.customProgramCacheKey = () => 'ob-road-v4' + (bike ? 'b' : '');
+  m.customProgramCacheKey = () => 'ob-road-v5' + (bike ? 'b' : '');
   return m;
 }
 

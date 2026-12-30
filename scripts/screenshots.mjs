@@ -152,11 +152,11 @@ try {
     window.ob.setColour('real'); window.ob.setMode('xray'); looks.xray = [layer.group.visible, buildings.chunks[0].mesh.visible];
     window.ob.setMode('atlas');
     window.ob.select(world.buildings.find((b) => b.address === '104 Grand Street').id, false);
-    return { broken, looks, stats: layer.stats, mapped: world.meta.counts.shopsMapped, text: document.querySelector('#inspector').innerText };
+    return { broken, looks, stats: layer.stats, open: world.buildings.flatMap((b) => b.facade?.shops ?? []).filter((s) => !s.shut).length, text: document.querySelector('#inspector').innerText };
   });
   assert.equal(fronts.broken, 0, 'front geometry is finite');
   assert.deepEqual(fronts.looks, { plain: [false, true], real: [true, false], use: [false, true], xray: [false, true] }, 'each look shows one set of walls');
-  assert(fronts.stats.signs >= fronts.mapped * .95 && fronts.stats.signs <= fronts.mapped, `shop signs drawn: ${fronts.stats.signs} of ${fronts.mapped}`);
+  assert(fronts.stats.signs >= fronts.open * .95 && fronts.stats.signs <= fronts.open, `signs drawn: ${fronts.stats.signs} of ${fronts.open} open shops`);
   assert(fronts.stats.stoops > 100 && fronts.stats.doors > 300, 'rowhouses have doors and stoops');
   assert.match(fronts.text, /Italianate|Rowhouse[\s\S]*recorded[\s\S]*Brick[\s\S]*illustrative/i, 'the inspector separates recorded from illustrative');
   console.log('Fronts', JSON.stringify(fronts.stats));
@@ -219,6 +219,11 @@ try {
     await pop.close();
   }
   await shot('36-menu-icon', () => {});
+  await goto('87 Sussex'); await page.waitForTimeout(300);
+  assert((await chips()).some((c) => /^Menu/.test(c.text) && /87sussex\.com/.test(c.href)), 'a place added from local knowledge has its menu');
+  await shot('58-87-sussex', () => { const { x, y } = window.ob.buildings.facades.fronts.get('local-87-sussex'); window.ob.walkAt(x + 4, y + 9.5, 202, 0.1); });
+  await goto("Buddy's JC"); await page.waitForTimeout(300);
+  assert((await chips()).some((c) => /^Reported closed/.test(c.text) && /Buddy/.test(c.text) && !c.href), 'a place a resident says has closed links nowhere');
   await goto('The Iron Monkey'); await page.waitForTimeout(300);
   assert((await chips()).some((c) => /^Reported closed/.test(c.text) && !c.href), 'a closed place says so and links nowhere');
   await page.evaluate(() => window.ob.select(window.ob.world.buildings[0].id, false)); await page.waitForTimeout(200);

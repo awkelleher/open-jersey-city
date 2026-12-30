@@ -1,4 +1,92 @@
 {
-  "applied": [],
+  "applied": [
+    {
+      "id": "c-20261230-my-mexico",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.mymexicoindowntown.com/",
+      "note": "The resident gave the name My Mexico. The full name and address are from its own site.",
+      "fields": [
+        "name",
+        "address"
+      ],
+      "target": "osm-node-9654066987",
+      "layer": "pois",
+      "set": {
+        "name": "My Mexico In Downtown",
+        "addr": "133 Morris Street"
+      },
+      "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    },
+    {
+      "id": "c-20261230-62-secret-kitchen",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.62secretkitchen.com/",
+      "note": "Replaced Sky Thai. The address is from its own site.",
+      "fields": [
+        "name",
+        "address"
+      ],
+      "target": "osm-node-4452772391",
+      "layer": "pois",
+      "set": {
+        "name": "62 Secret Kitchen",
+        "addr": "62 Morris Street"
+      },
+      "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    },
+    {
+      "id": "c-20261230-amelias",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "fields": [
+        "closed"
+      ],
+      "target": "osm-node-1672045901",
+      "layer": "pois",
+      "set": {
+        "closed": "Closed"
+      },
+      "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    },
+    {
+      "id": "c-20261230-buddys",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.hobokengirl.com/magnolia-bakery-jersey-city-2026/",
+      "note": "The resident named Magnolia Bakery here. Its own site lists Jersey City as opening in winter 2027, so it is not shown as open. The address is from The Hoboken Girl.",
+      "fields": [
+        "closed",
+        "address"
+      ],
+      "target": "osm-node-9661577654",
+      "layer": "pois",
+      "set": {
+        "closed": "Closed. Magnolia Bakery is due to take the space in winter 2027",
+        "addr": "247 Washington Street"
+      },
+      "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    },
+    {
+      "id": "c-20261230-liberty-prime",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "fields": [
+        "closed"
+      ],
+      "target": "osm-node-9661577658",
+      "layer": "pois",
+      "set": {
+        "closed": "Closed"
+      },
+      "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    }
+  ],
   "errors": []
 }

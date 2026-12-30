@@ -156,7 +156,7 @@ export function describeFacade(b, ctx) {
 
   // ---- which walls face a street, and shopfronts on them
   if (ctx.faces.length) f.faces = ctx.faces;
-  if (ctx.shops.length) { f.shops = ctx.shops; f.shopSrc = 'measured'; }
+  if (ctx.shops.length) { f.shops = ctx.shops; f.shopSrc = ctx.shops.every((s) => s.local) ? 'verified' : 'measured'; }
   else if (ctx.faces.length && b.parcelClass === 'Commercial' && ['rowhouse', 'tenement', 'shop'].includes(kind) && b.use === 'commercial') f.shopSrc = 'estimated';
   return f;
 }

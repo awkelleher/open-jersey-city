@@ -159,8 +159,9 @@ export class FacadeLayer {
       layer.stats.triangles += (walls.pos.length + detail.pos.length) / 9;
       await nextFrame();
     }
-    if (layer.signs.length) layer.group.add(signMesh(layer.signs));
-    layer.stats.signs = layer.signs.length;
+    const shut = new Set(buildings.flatMap((b) => (b.facade?.shops ?? []).filter((s) => s.shut).map((s) => s.poi))), up = layer.signs.filter((s) => !shut.has(s.poi));
+    if (up.length) layer.group.add(signMesh(up));
+    layer.stats.signs = up.length;
     for (const s of layer.signs) layer.fronts.set(s.poi, { poi: s.poi, x: s.wall.ax + s.wall.dx * s.u, y: s.wall.ay + s.wall.dy * s.u, z: s.g + s.z, nx: s.wall.dy, ny: -s.wall.dx });
     return layer;
   }

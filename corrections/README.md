@@ -45,6 +45,8 @@ Community corrections are applied on top of the public baseline at bake time (`n
 | | `width_m` | number | |
 | Stops (`stop-`) | `name`, `note` | text | |
 | | `wheelchair` | boolean | |
+| Places (`osm-node-`, `local-`) | `name`, `address`, `website`, `note` | text | a new name also stays findable under the old one |
+| | `closed` | text | what happened, e.g. "Closed". Takes down the sign and the menu link |
 
 Street corrections are also worth contributing upstream to OpenStreetMap, which is where the street data comes from.
 
@@ -58,7 +60,7 @@ Street corrections are also worth contributing upstream to OpenStreetMap, which 
 
 Everything applied is listed in `public/data/corrections_applied.json`. `npm run verify` fails if a correction is malformed, targets a feature that doesn't exist, or references a missing evidence file.
 
-There are no corrections yet.
+A restaurant's website and menu are in `config/food_links.json`, not here. A business that is not on the map at all goes under `places` in `config/local_features.json`.
 
 ### Facade and roof corrections
 

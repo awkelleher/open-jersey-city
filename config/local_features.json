@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -133,6 +133,20 @@
       ],
       "illustrative": "door and room sizes, the bar's layout and fittings, the number and position of the tables, opening hours and customers",
       "source": "Local knowledge",
+      "date": "2026-12-30"
+    }
+  ],
+  "places": [
+    {
+      "id": "local-87-sussex",
+      "name": "87 Sussex",
+      "kind": "restaurant",
+      "addr": "87 Sussex Street",
+      "building": "bldg-w404214931",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from the restaurant's own site. No record gives this building the number 87: it is the one on the Sussex Street side of the corner lot, next to 81.",
+      "source": "Local knowledge",
+      "sourceUrl": "https://87sussex.com/",
       "date": "2026-12-30"
     }
   ]

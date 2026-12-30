@@ -245,6 +245,11 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok(linked.every(([, l]) => (l.website ? ['opened', 'search'].includes(l.how) : l.menu ? l.how === 'toast' && !l.closed : !l.how) && (!l.closed || (!l.website && /^https:/.test(l.source)))), 'every link says how it was found, and every closure names its source');
   ok(/^\d{4}-\d\d-\d\d$/.test(links.checked) && meta.linksChecked === links.checked && meta.counts.foodMenus === linked.filter(([, l]) => l.menu).length && linked.every(([id, l]) => places.pois.find((p) => p.id === id)?.menu === l.menu), `menus linked: ${meta.counts.foodMenus} of ${food.length} places to eat and drink`);
   const shops = buildings.flatMap((f) => (F(f).shops ?? []).map((q) => ({ id: f.id, f, q })));
+  ok(food.every((p) => !p.closed || (!p.menu && !p.website)) && shops.every(({ q }) => !!q.shut === !!poi.get(q.poi)?.closed), 'closed places have no menu link and no sign');
+  const local = JSON.parse(text('config/local_features.json')).places;
+  ok(local.every((l) => poi.get(l.id)?.local && l.source && l.buildingWhy && buildings.find((b) => b.id === l.building)?.facade.shops?.some((s) => s.poi === l.id)), `places added from local knowledge have a source and a shopfront: ${local.map((l) => l.name).join(', ')}`);
+  const search_ = search.map((s) => s.join(' ')).join('\n');
+  ok([...poi.values()].every((p) => !p.baseline?.name || search_.includes(p.baseline.name)), 'renamed places can still be found by their old name');
   ok(shops.every(({ q }) => poi.get(q.poi)?.name === q.name && poi.get(q.poi).cat === 'business'), 'every shop sign names a mapped business');
   ok(new Set(shops.map(({ q }) => q.poi)).size === shops.length, 'no business has two shopfronts');
   const astray = shops.filter(({ f, q }) => edgeDist(pts(f.rings[0]), q.x, q.y) > 0.3);

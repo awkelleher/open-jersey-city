@@ -1,0 +1,64 @@
+{
+  "about": "Closures and new names in Paulus Hook, from a resident. Bistro La Source, Speedy's and The Iron Monkey were on the same list, and config/food_links.json already had them as closed.",
+  "corrections": [
+    {
+      "id": "c-20261230-my-mexico",
+      "target": "osm-node-9654066987",
+      "set": {
+        "name": "My Mexico In Downtown",
+        "address": "133 Morris Street"
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.mymexicoindowntown.com/",
+      "date": "2026-12-30",
+      "note": "The resident gave the name My Mexico. The full name and address are from its own site."
+    },
+    {
+      "id": "c-20261230-62-secret-kitchen",
+      "target": "osm-node-4452772391",
+      "set": {
+        "name": "62 Secret Kitchen",
+        "address": "62 Morris Street"
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.62secretkitchen.com/",
+      "date": "2026-12-30",
+      "note": "Replaced Sky Thai. The address is from its own site."
+    },
+    {
+      "id": "c-20261230-amelias",
+      "target": "osm-node-1672045901",
+      "set": {
+        "closed": "Closed"
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "c-20261230-buddys",
+      "target": "osm-node-9661577654",
+      "set": {
+        "closed": "Closed. Magnolia Bakery is due to take the space in winter 2027",
+        "address": "247 Washington Street"
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "sourceUrl": "https://www.hobokengirl.com/magnolia-bakery-jersey-city-2026/",
+      "date": "2026-12-30",
+      "note": "The resident named Magnolia Bakery here. Its own site lists Jersey City as opening in winter 2027, so it is not shown as open. The address is from The Hoboken Girl."
+    },
+    {
+      "id": "c-20261230-liberty-prime",
+      "target": "osm-node-9661577658",
+      "set": {
+        "closed": "Closed"
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident went through the list of places to eat",
+      "date": "2026-12-30"
+    }
+  ]
+}

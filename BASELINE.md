@@ -134,7 +134,9 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - Where no working site was found, the menu can be the restaurant's own page on Toast, an ordering service. These are marked *toast*, and the record says so.
 - *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
-- A place is shown as closed or moved only with a page that says so. It stays on the map until OpenStreetMap removes it.
+- A place is shown as closed or moved only with a page that says so, or a resident's word recorded in `corrections/`. It loses its sign and menu link, and stays on the map until OpenStreetMap removes it.
+- A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. For 87 Sussex the building is *estimated*: the one on the Sussex Street side of the corner lot, next to number 81.
+- A business that is announced but not open yet is a note on the old record, not a place of its own.
 
 ## History walk
 

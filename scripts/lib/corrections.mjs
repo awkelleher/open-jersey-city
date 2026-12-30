@@ -11,6 +11,7 @@ export function layerForId(id) {
   if (id.startsWith('tree-')) return 'trees';
   if (id.startsWith('stop-')) return 'stops';
   if (id.startsWith('osm-way-')) return 'roads';
+  if (id.startsWith('osm-node-') || id.startsWith('local-')) return 'pois';
   return null;
 }
 
@@ -27,7 +28,7 @@ export const EDITABLE = {
   trees: { common_name: 'common', scientific_name: 'sci', dbh_in: 'dbh', condition: 'condition', planted: 'planted', note: 'note' },
   roads: { name: 'name', bike: 'bike', width_m: 'w', surface: 'surface', note: 'note' },
   stops: { name: 'name', wheelchair: 'wheelchair', note: 'note' },
-  pois: { name: 'name', note: 'note', website: 'website' },
+  pois: { name: 'name', address: 'addr', closed: 'closed', note: 'note', website: 'website' },
 };
 
 const TYPES = {

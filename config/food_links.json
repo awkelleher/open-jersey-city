@@ -1,16 +1,16 @@
 {
   "about": "Links to restaurants' own websites and menus, looked up one by one. 'opened': the site was opened and names the restaurant. Its menu link comes from that site. 'search': the site turns away automated visits, so the link comes from a search of its own domain. 'toast': no working site was found, so the menu is the restaurant's own page on the ordering service Toast, found by search. A null website means none was found or the listed one is dead. Never link to review sites or delivery apps. Run `npm run links` to look for dead links.",
-  "checked": "2026-12-29",
+  "checked": "2026-12-30",
   "places": {
     "osm-node-846097808": {"name":"Legal Grounds","website":null},
     "osm-node-1672042199": {"name":"Tino's Artisan Pizza","website":null,"menu":"https://www.toasttab.com/local/order/tinosjerseycity","how":"toast","note":"Its own site is a placeholder."},
-    "osm-node-1672045901": {"name":"Amelia's Bistro","website":"https://www.ameliabistro.com/","menu":"https://www.ameliabistro.com/menu","how":"opened"},
+    "osm-node-1672045901": {"name":"Amelia's Bistro","website":null,"note":"Closed: see corrections/."},
     "osm-node-1672049578": {"name":"Light Horse Tavern","website":"https://www.lighthorsetavern.com/","menu":"https://www.lighthorsetavern.com/menus.html","how":"opened"},
     "osm-node-1887447619": {"name":"The Iron Monkey","website":null,"closed":"Closed at the end of 2023","source":"https://jerseydigs.com/iron-monkey-just-beclaws-jersey-city-closing/"},
     "osm-node-3852960091": {"name":"sam a.m.","website":"https://sam-am.com/","how":"opened"},
     "osm-node-3853008312": {"name":"Satis Bistro","website":"https://satisbistro.com/","menu":"https://satisbistro.com/dinner/","how":"opened"},
     "osm-node-4142807703": {"name":"Short Grain","website":null,"note":"shortgrainjc.com, named in directories, now shows gambling spam."},
-    "osm-node-4452772391": {"name":"Sky Thai","website":null,"note":"skythaijerseycity.com does not load."},
+    "osm-node-4452772391": {"name":"62 Secret Kitchen","website":"https://www.62secretkitchen.com/","menu":"https://www.62secretkitchen.com/menu","how":"opened","note":"Was Sky Thai."},
     "osm-node-4498329989": {"name":"Bistro La Source","website":null,"closed":"Moved to 299 Marin Boulevard","source":"https://jerseydigs.com/bistro-la-source-jersey-city/"},
     "osm-node-4825412622": {"name":"Gregorys Coffee","website":"https://gregoryscoffee.com/locations/","menu":"https://gregoryscoffee.com/menu/","how":"opened"},
     "osm-node-4825490321": {"name":"Starbucks","website":"https://www.starbucks.com/store-locator/store/90279/jersey-city-exchange-place-15-exchange-place-suite-110-jersey-city-nj-0730239","menu":"https://www.starbucks.com/menu","how":"opened"},
@@ -35,7 +35,7 @@
     "osm-node-9121144610": {"name":"Stella's 24 Hour Eatery","website":"https://stellaspizzajc.com/","menu":"https://stellaspizzajc.com/#menu","how":"opened"},
     "osm-node-9652667117": {"name":"Jimmy’s Brooklyn Pizza","website":"https://www.jimmysbrooklynpizza.com/","menu":"https://www.jimmysbrooklynpizza.com/#menu","how":"opened"},
     "osm-node-9652667417": {"name":"Pizzeria Las Americas","website":"https://www.pizzerialasamericas.com/","menu":"https://www.pizzerialasamericas.com/#menu","how":"opened"},
-    "osm-node-9654066987": {"name":"Viva Mexico Taqueria","website":null},
+    "osm-node-9654066987": {"name":"My Mexico In Downtown","website":"https://www.mymexicoindowntown.com/","menu":"https://www.mymexicoindowntown.com/order","how":"opened","note":"Was Viva Mexico Taqueria."},
     "osm-node-9654066988": {"name":"One Two Cup Cafe","website":null,"note":"onetwocup.com has lapsed."},
     "osm-node-9654087801": {"name":"PrkUp Coffee","website":"https://prkupcoffee.com/locations/perk-up-cafe-jersey-city/","how":"search"},
     "osm-node-9654087802": {"name":"Bobwhite Counter","website":"https://www.bobwhitecounter.com/","how":"opened"},
@@ -51,11 +51,11 @@
     "osm-node-9659618268": {"name":"Dunkin'","website":"https://locations.dunkindonuts.com/en/nj/jersey-city/1-exchange-place/356172","menu":"https://www.dunkindonuts.com/menu","how":"opened"},
     "osm-node-9659618269": {"name":"Subway","website":"https://restaurants.subway.com/united-states/nj/jersey-city/1-exchange-pl","menu":"https://www.subway.com/en-us/menunutrition/menu","how":"opened"},
     "osm-node-9659618270": {"name":"Honshu Sushi","website":"https://www.honshulounge.com/","menu":"https://www.honshulounge.com/menu/","how":"opened"},
-    "osm-node-9661577654": {"name":"Buddy's JC","website":null,"menu":"https://www.toasttab.com/local/order/buddysjc","how":"toast","note":"buddysjc.com has a broken certificate."},
+    "osm-node-9661577654": {"name":"Buddy's JC","website":null,"note":"Closed: see corrections/."},
     "osm-node-9661577655": {"name":"Mantra","website":null,"closed":"Listed as permanently closed","source":"https://www.opentable.com/r/mantra-restaurant-jersey-city"},
     "osm-node-9661577656": {"name":"Greene Hook Bar & Kitchen","website":"https://greenehook.com/","menu":"https://greenehook.com/menus/late-night","how":"opened"},
     "osm-node-9661577657": {"name":"RoofTop at Exchange Place","website":"https://www.rooftopxp.com/","how":"search"},
-    "osm-node-9661577658": {"name":"Liberty Prime Steakhouse","website":null,"note":"The site named in directories no longer exists."},
+    "osm-node-9661577658": {"name":"Liberty Prime Steakhouse","website":null,"note":"Closed: see corrections/."},
     "osm-node-9661577659": {"name":"Edward's Steakhouse","website":"https://www.edwardssteakhouse.com/","menu":"https://www.edwardssteakhouse.com/menu","how":"opened"},
     "osm-node-9661654061": {"name":"Frankie","website":null,"closed":"Announced it would close in March 2026","source":"https://www.hobokengirl.com/frankie-jersey-city-closing-cheechs-bagels-grove-street/"},
     "osm-node-9661654064": {"name":"CAVA","website":"https://cava.com/locations/jersey-city-nj","menu":"https://cava.com/menu","how":"search"},
@@ -97,6 +97,7 @@
     "osm-way-277479644": {"name":"Liberty House Restaurant","website":"https://bylandmark.com/venues/liberty-house/","how":"opened"},
     "osm-way-277479645": {"name":"Maritime Parc","website":"https://www.maritimeparc.com/","how":"opened"},
     "osm-way-327704394": {"name":"Surf City","website":"https://surfcitybar.com/","menu":"https://surfcitybar.com/menu/","how":"opened"},
-    "osm-way-1076697341": {"name":"Lobster Garage","website":null}
+    "osm-way-1076697341": {"name":"Lobster Garage","website":null},
+    "local-87-sussex": {"name":"87 Sussex","website":"https://87sussex.com/","menu":"https://87sussex.com/menus/dinner/","how":"opened"}
   }
 }

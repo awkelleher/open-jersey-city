@@ -13,7 +13,7 @@
         "required": ["id", "target", "set", "source", "date"],
         "properties": {
           "id": { "type": "string", "pattern": "^c-[A-Za-z0-9-]+$", "description": "Unique correction id, e.g. c-20270115-washington-st-height" },
-          "target": { "type": "string", "pattern": "^(bldg|parcel|tree|stop|osm-way)-", "description": "Feature id shown in the viewer inspector" },
+          "target": { "type": "string", "pattern": "^(bldg|parcel|tree|stop|osm-way|osm-node|local)-", "description": "Feature id shown in the viewer inspector" },
           "set": { "type": "object", "minProperties": 1, "description": "Corrected fields. See corrections/README.md for the editable fields per layer." },
           "method": { "enum": ["field-observation", "photo", "documentary", "permit", "measurement", "local-knowledge"] },
           "source": { "type": "string", "minLength": 3 },

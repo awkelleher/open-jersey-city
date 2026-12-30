@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T17:04:47.948Z",
+  "generated": "2026-12-30T18:08:18.776Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 583,
@@ -10,7 +10,7 @@
     "buildingsForReview": 18,
     "wallsRecorded": 410,
     "storeysRecorded": 469,
-    "shopsMapped": 127,
+    "shopsMapped": 128,
     "shopfrontsEstimated": 43,
     "parcels": 651,
     "roads": 322,
@@ -45,14 +45,14 @@
     "skyline": 4181,
     "ferriesRunning": 5,
     "neighborhoods": 2,
-    "pois": 200,
-    "foodPlaces": 96,
-    "foodWebsites": 71,
-    "foodMenus": 61,
-    "foodClosed": 7,
-    "searchEntries": 967,
+    "pois": 201,
+    "foodPlaces": 97,
+    "foodWebsites": 73,
+    "foodMenus": 62,
+    "foodClosed": 10,
+    "searchEntries": 968,
     "searchAddresses": 668,
-    "corrections": 0,
+    "corrections": 5,
     "fences": 1,
     "openFronts": 1
   },
@@ -125,7 +125,7 @@
       "breakdown": {
         "wallsRecorded": 410,
         "storeysRecorded": 469,
-        "shopsMapped": 127,
+        "shopsMapped": 128,
         "shopfrontsEstimated": 43
       },
       "estimated": "Where no record exists, the kind of building, wall material and storeys follow the rules in BASELINE.md. Each building stores its source.",
@@ -343,16 +343,16 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2026-12-29",
-      "featureCount": 202,
+      "featureCount": 203,
       "provenance": "measured",
       "breakdown": {
-        "foodPlaces": 96,
-        "websites": 71,
-        "menus": 61,
-        "reportedClosed": 7
+        "foodPlaces": 97,
+        "websites": 73,
+        "menus": 62,
+        "reportedClosed": 10
       },
-      "linksChecked": "2026-12-29",
-      "gaps": "Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on 2026-12-29 (config/food_links.json); links can go dead, and not every place has one.",
+      "linksChecked": "2026-12-30",
+      "gaps": "Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on 2026-12-30 (config/food_links.json); links can go dead, and not every place has one.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {
@@ -397,9 +397,9 @@
       "sourceUrl": "corrections/README.md",
       "license": "CC0-1.0 or as stated by the contributor (see CONTRIBUTING.md)",
       "snapshot": "2026-12-29",
-      "featureCount": 0,
+      "featureCount": 5,
       "provenance": "community-verified",
-      "gaps": "None yet.",
+      "gaps": "One resident's first pass over the restaurants of Paulus Hook. Places nobody has reported on can still be out of date.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     }
   ]

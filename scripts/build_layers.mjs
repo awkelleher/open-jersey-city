@@ -478,6 +478,13 @@ for (const e of poiRaw) {
     wikidata: t.wikidata, wikipedia: t.wikipedia, heritage: t.heritage,
   });
 }
+// Businesses nobody has mapped, from config/local_features.json.
+for (const p of JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8')).places) {
+  const b = buildings.find((f) => f.id === p.building), link = LINKS.places[p.id];
+  if (!b) throw new Error(`${p.id}: no building ${p.building}`);
+  const [x, y] = b.c;
+  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy } });
+}
 // Anything standing on a pier is placed on its deck.
 const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
 const deckAt = (x, y) => r1(stages.find((s) => pointInPolygon([x, y], s.rings))?.deck ?? ground(x, y));
@@ -664,6 +671,11 @@ const layersForCorrections = { buildings, parcels, trees, roads, stations, busSt
 const corrReport = applyCorrections(loadCorrections(path.join(ROOT, 'corrections')), layersForCorrections);
 for (const e of corrReport.errors) console.log('   !', e);
 writeJSON(path.join(OUT, 'corrections_applied.json'), corrReport, true);
+// A closed place has no menu to open, and a new name keeps the old one findable.
+for (const p of pois) {
+  if (p.corrections?.some((c) => c.fields.includes('closed'))) Object.assign(p, { closedSrc: p.corrections.find((c) => c.fields.includes('closed')).sourceUrl, menu: undefined, website: undefined, linkSrc: undefined });
+  if (p.baseline?.name && p.baseline.name !== p.name) poiAlt.set(p.id, [poiAlt.get(p.id), p.baseline.name].filter(Boolean).join(' / '));
+}
 // A corrected height replaces the measured steps, which described the old one.
 for (const b of buildings) if (b.corrections?.some((c) => c.fields.includes('height_m'))) b.tiers = undefined;
 
@@ -728,7 +740,7 @@ for (const p of pois) {
   const street = walls.filter((w) => faces[bi].some((a) => turn(a, Math.atan2(w.ny, w.nx) * 180 / Math.PI) < 35));
   const w = (street.length ? street : walls).sort((a, b) => segDist(p.x, p.y, a) - segDist(p.x, p.y, b))[0];
   const t = Math.max(0, Math.min(1, ((p.x - w.ax) * (w.bx - w.ax) + (p.y - w.ay) * (w.by - w.ay)) / w.len ** 2));
-  shopsOf[bi].push({ name: p.name, poi: p.id, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
+  shopsOf[bi].push({ name: p.name, poi: p.id, shut: p.closed ? true : undefined, local: p.local ? true : undefined, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
 }
 function segDist(x, y, w) { const t = Math.max(0, Math.min(1, ((x - w.ax) * (w.bx - w.ax) + (y - w.ay) * (w.by - w.ay)) / w.len ** 2)); return Math.hypot(x - w.ax - t * (w.bx - w.ax), y - w.ay - t * (w.by - w.ay)); }
 const taxCodeOf = new Map(parcels.map((p) => [p.id, p.buildingDesc]));
@@ -1045,7 +1057,7 @@ const layers = [
   },
   {
     id: 'corrections', title: 'Community corrections', file: 'public/data/corrections_applied.json', group: 'Community', source: 'corrections/*.json in this repository', sourceUrl: 'corrections/README.md', license: 'CC0-1.0 or as stated by the contributor (see CONTRIBUTING.md)',
-    snapshot: osmSnap, featureCount: corrReport.applied.length, provenance: 'community-verified', gaps: corrReport.applied.length ? '' : 'None yet.',
+    snapshot: osmSnap, featureCount: corrReport.applied.length, provenance: 'community-verified', gaps: corrReport.applied.length ? 'One resident\'s first pass over the restaurants of Paulus Hook. Places nobody has reported on can still be out of date.' : 'None yet.',
   },
 ].map((l) => ({ ...l, crs }));
 const catalogDoc = { generated: meta.built, project: AREA.project, counts, layers };

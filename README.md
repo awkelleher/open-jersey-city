@@ -72,7 +72,7 @@ Sussex Street between Washington and Greene tries out a more detailed look: conc
 | Pier decks, sea walls | Same USGS lidar, matched to OpenStreetMap outlines | Public domain |
 | Ground imagery | State of New Jersey 2025 orthoimagery, NJ Office of Information Technology, Office of GIS | Public, credit NJOGIS. **Altered here**: resampled, shadows softened, colours balanced |
 | Tracks, stations, stops, ferry routes, street furniture | OpenStreetMap | ODbL 1.0 |
-| Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up on 2026-12-29 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
+| Restaurant websites and menus | Each restaurant's own site, or its Toast page where it has none, looked up by 2026-12-30 and listed in [`config/food_links.json`](config/food_links.json) | Links only. Nothing is copied |
 | Manhattan skyline, Newport and Hoboken, far shores | OpenStreetMap buildings, building parts and coastline | ODbL 1.0 |
 | History walk | Library of Congress, American Battlefield Trust, FBI, historical markers and others, listed at each stop. Written for this project in [`config/history_tour.json`](config/history_tour.json) | Facts only. Five old pictures with no known restrictions, credited in [the notices](public/THIRD-PARTY-LICENSES.txt) |
 | Colgate Clock | Same USGS lidar for its place, size and direction; [published sizes](https://en.wikipedia.org/wiki/Colgate_Clock_(Jersey_City)) for the dial and hands | Public domain; facts only |
@@ -115,7 +115,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
-- **Not every restaurant has a link.** Of 96 places to eat and drink, 61 link to a menu and 13 more to a website only. 3 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 15 nothing was found, and 7 are reported closed or moved, with the source shown. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
+- **Not every restaurant has a link.** Of 97 places to eat and drink, 62 link to a menu and 13 more to a website only. 2 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 12 nothing was found, and 10 are reported closed or moved, with the source shown. In Paulus Hook a resident has been through the list once; elsewhere it is as mapped. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.
 - **Some addresses are missing.** Search knows 1 address per tax lot plus those in OpenStreetMap, and offers the closest numbers when it has no match.
 - **Speed was tested on one desktop computer**, not on a real laptop or phone. Its NVIDIA RTX A2000 card holds 60 fps at the high setting. Its integrated Intel UHD 770 graphics hold 60 fps at 1440 × 900, but only at the low setting and 70% resolution, which the viewer picks by itself. Choose a level under Weather to override it.
 - **The riders, the bike and the jet pack are illustrative**, and so is how they handle. Bike lanes and one-way streets are as mapped.

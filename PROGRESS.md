@@ -126,3 +126,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The bench went from 5.6 MB to 0.4 MB and the street lamp from 2.9 MB to 0.3 MB, with no visible change.
 - [ ] Six standing figures from Open Brookline (about 11 MB) are not used.
 - [x] Photo textures tried on Sussex Street against the drawn walls. Brick, brownstone and stucco kept (129 KB). The sidewalk was dropped: too gravelly, and it did not match the strip along the curb.
+
+## 2026-12-30: restaurants of Paulus Hook, first pass
+
+- [x] A resident's corrections: Amelia's Bistro, Buddy's JC and Liberty Prime have closed, Viva Mexico Taqueria is My Mexico In Downtown, and Sky Thai is 62 Secret Kitchen. Bistro La Source, Speedy's and The Iron Monkey were already marked closed.
+- [x] 87 Sussex added. It is not on OpenStreetMap.
+- [x] Closed places no longer have a shop sign.
+- [ ] Mantra and Yaso are marked closed from listings and news; the resident has not said either way.
+- [ ] Magnolia Bakery is due at 247 Washington Street in winter 2027.

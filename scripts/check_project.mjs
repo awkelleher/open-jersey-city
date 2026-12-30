@@ -117,7 +117,7 @@ for (const [layer, arr, re] of [['buildings', buildings, /^bldg-([wr]\d+|lot-[\d
 // ---------------------------------------------------------------- buildings
 const badB = buildings.filter((f) => !Array.isArray(f.rings) || f.rings[0].length < 6 || !f.rings.flat().every(Number.isFinite) || !finite(f.h, f.base, f.gnd, f.footprintM2, ...f.c) || f.h <= 0 || f.h > 400 || !['measured', 'estimated', 'verified'].includes(f.hProv) || !f.hSource || !f.osm?.id === !f.outline);
 ok(!badB.length, `buildings schema valid (${badB.length} bad)${few(badB)}`);
-const badT = buildings.filter((f) => f.tiers && (f.tiers.some((t) => !finite(t.z0, t.h) || t.h < t.z0 || t.h > f.h + 0.05 || (t.rings && t.rings.some((r) => r.length < 6 || !r.every(Number.isFinite)))) || Math.abs(Math.max(...f.tiers.map((t) => t.h)) - f.h) > 0.11 || f.tiers[0].z0 !== 0));
+const badT = buildings.filter((f) => f.tiers && (f.tiers.some((t) => !finite(t.z0, t.h) || t.h < t.z0 || t.h > f.h + 0.05 || (t.rings && t.rings.some((r) => r.length < 6 || !r.every(Number.isFinite)))) || Math.abs(Math.max(...f.tiers.map((t) => t.h), ...(f.facade?.roofs ?? []).map((r) => r.top)) - f.h) > 0.11 || f.tiers[0].z0 !== 0));
 ok(!badT.length, `building steps start at the ground and top out at the building height (${badT.length} bad)${few(badT)}`);
 const floating = buildings.filter((f) => f.tiers?.some((t) => t.rings && !pts(t.rings[0]).some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 3)));
 ok(!floating.length, `every step sits on its own footprint (${floating.length} do not)${few(floating)}`);
@@ -134,11 +134,11 @@ for (const r of AREA.review) ok(buildings.some((f) => f.osm.id === r.osm && f.re
 for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id === g.osm && Math.abs(f.h - f.osm.height) < .1 && Math.max(...f.tiers.map((q) => q.h)) === f.h && f.hProv === 'estimated' && f.survey.p99 < f.h), `tower half built in the lidar is drawn at its mapped height: ${g.osm}`);
 for (const g of AREA.lidarSteps ?? []) {
   const f = buildings.find((q) => q.osm.id === g.osm), area = (r) => Math.abs(pts(r).reduce((s, [x, y], i, l) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0) / 2);
-  ok(f && g.towers.every((t) => f.tiers.some((q) => q.h === t.h && area(q.rings[0]) > 500)) && g.steps.every((s) => f.tiers.some((q) => q.h === s.h)), `towers whose rim is all the lidar returned are drawn whole: ${g.replaces}`);
+  ok(f && g.towers.every((t) => f.tiers.some((q) => q.h === t.h && area(q.rings[0]) > 500)) && (!g.eave || f.tiers.some((q) => q.z0 === 0 && q.h === g.eave)) && g.steps.every((s) => f.tiers.some((q) => q.h === s.h)), `steps read from the lidar by hand are drawn: ${g.replaces}`);
 }
 for (const q of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).fronts ?? []) {
   const f = buildings.find((o) => o.id === q.building);
-  ok(q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && f?.facade.zones?.length === q.zones.length && f.facade.zones.every((z) => z.z[0] < z.z[1] && z.z[1] <= f.h + .5 && /^#[0-9a-f]{6}$/.test(z.colour) && z.ring.some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 12)), `front described from a photograph has a source, a date and sound zones: ${q.name}`);
+  ok(q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && f?.facade.zones?.length === q.zones.length && f.facade.zones.every((z) => z.z[0] < z.z[1] && z.z[1] <= f.h + .5 && /^#[0-9a-f]{6}$/.test(z.colour) && z.ring.some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 12)) && (f.facade.roofs ?? []).every((r) => r.top > r.eave && r.top <= f.h + .05 && r.ring.every(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < .2)), `front described from a photograph has a source, a date and sound zones: ${q.name}`);
 }
 for (const g of AREA.lidarGaps) ok(buildings.some((f) => f.osm.id === g.osm && f.h === g.height && f.hProv === 'estimated'), `tower missed by lidar is drawn as estimated: ${g.osm}`);
 ok(buildings.every((f) => f.gnd >= meta.terrain.min && f.gnd <= meta.terrain.max + 2), 'building ground levels lie within the terrain range');

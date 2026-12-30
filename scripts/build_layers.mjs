@@ -274,10 +274,11 @@ for (const { e, poly, area, pts, skip, own } of shapes) {
   // Lidar that returned only the rim of a glass roof: outlines from the map or read from the returns, heights measured.
   const seen = (AREA.lidarSteps ?? []).find((g) => g.osm === osmKey(e));
   if (seen) {
-    const base = m.tiers.find((q) => q.h > q.z0), ring = (list) => flat(list.map(([lon, lat]) => project(lon, lat)));
+    const base = seen.eave ? { z0: 0, h: seen.eave } : m.tiers.find((q) => q.h > q.z0), ring = (list) => flat(list.map(([lon, lat]) => project(lon, lat)));
     const towers = seen.towers.map((q) => ({ z0: base.h, h: q.h, rings: [flat(towerParts.find((p) => p.id === q.part).ring)] }));
     const over = (q) => towers.some((o) => { const [x, y] = ringCentroid(pairs(q.rings[0])); return pointInPolygon([x, y], [pairs(o.rings[0])]); });
-    tiers = [{ z0: 0, h: 0 }, { ...base, rings: [flat(poly[0])] }, ...seen.steps.map((q) => ({ z0: base.h, h: q.h, rings: [ring(q.ring)] })), ...towers, ...m.tiers.filter((q) => q.rings && q.z0 > base.h && !over(q))];
+    tiers = [{ z0: 0, h: 0 }, { ...base, rings: [flat(poly[0])] }, ...seen.steps.map((q) => ({ z0: q.z0 ?? base.h, h: q.h, rings: [ring(q.ring)] })), ...towers, ...(seen.eave ? [] : m.tiers).filter((q) => q.rings && q.z0 > base.h && !over(q))];
+    if (seen.h) { h = seen.h; hSource = `USGS lidar ${lidar.flown}: highest point of the roof, from ${m.roofPoints.toLocaleString('en-US')} roof returns minus ground`; }
   }
   // Half built when the lidar was flown: the top step goes up to the mapped height.
   if (unfinished.has(osmKey(e))) {
@@ -861,7 +862,11 @@ buildings.forEach((b, i) => {
 for (const q of LOCAL.fronts ?? []) {
   const b = buildings.find((o) => o.id === q.building);
   if (!b) throw new Error(`config/local_features.json fronts: no building ${q.building}`);
-  b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: ring.map(([lon, lat]) => project(lon, lat).map(r1)) }));
+  const local = (ring) => ring.map(([lon, lat]) => project(lon, lat).map((v) => Math.round(v * 100) / 100));
+  b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: local(ring) }));
+  if (q.roofs) b.facade.roofs = q.roofs.map((r) => ({ ...r, ring: local(r.ring) }));
+  if (q.floors) Object.assign(b.facade, { floors: q.floors, floorsSrc: 'verified', floorsWhy: 'counted in a resident\'s photograph' });
+  if (new Set(q.zones.map((z) => z.wall)).size === 1) Object.assign(b.facade, { wall: q.zones[0].wall, wallSrc: 'verified', wallWhy: 'seen in a resident\'s photograph' });
   Object.assign(b.facade, { zonesWhy: q.why, zonesFrom: `${q.source}, ${q.date}` });
 }
 const tally = (f) => { const o = {}; for (const b of buildings) { const k = f(b.facade); o[k] = (o[k] ?? 0) + 1; } return o; };

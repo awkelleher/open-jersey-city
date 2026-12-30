@@ -29,6 +29,14 @@ Both are *estimated* and flagged for review. They are entered in `lidarGaps` in 
 - The steps of the podium along Greene and Grand streets are read from the same returns: the 90th percentile inside each step, from 27.5 to 38.1 m.
 - It is entered in `lidarSteps` in `config/area.json`. Every other tower mapped as a part of a larger outline was compared with what is drawn, and no other named tower had this fault.
 
+## Sloping roofs
+
+The plain rule draws flat blocks. The Grand View, 61 Grand Street, has slate slopes and a tower with a pointed roof, so its steps are also entered in `lidarSteps`.
+
+- From the lidar: the flat roof at 12.4 m, the slope's top at 13.3 m, the raised part at 15.8 m and the tower's point at 21.0 m. The building's height is now that highest point; the plain rule's 95th percentile gave 15.8 m.
+- From a resident's photograph, by perspective: the eaves, 11.6 m on the wings and 16.7 m on the tower. These are *estimated*.
+- The vents and chimneys are seen in the photograph. Their spacing along the sides it does not show is *illustrative*.
+
 ## A tower the lidar caught half built
 
 55 Hudson Street measured 97.6 m on 2025-03-24. [News reports](https://jerseydigs.com/trader-joes-jersey-city-opening/) say it had reached its full height by March 2026, so its top step is raised to OpenStreetMap's 194.15 m. The height is *estimated* and flagged for review. The outline of the upper floors is still the unfinished structure's. It is entered in `lidarUnfinished` in `config/area.json`; remove it once a newer survey is used.
@@ -83,7 +91,7 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 
 ## Building fronts
 
-`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 470 of 584 storey counts come from a record. The rest are estimated.
+`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 471 of 584 storey counts come from a record, and one of each from a resident's photograph. The rest are estimated.
 
 **Wall material**, first match wins:
 
@@ -112,7 +120,8 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 - A zone is an outline on the map and a range of heights. Walls inside it get the material, colour and window pattern seen in the photograph. This is *community-verified*.
 - Where the brick ends, and the heights of balconies and boxes, are worked out from the photograph's perspective, using heights the lidar measured. They are *estimated*, to about a metre or two. Window sizes stay *illustrative*.
 - Sides that are not in the photograph follow the usual rules, and the record says which they are.
-- 70 Greene Street is the first: brick base, green glass above it, blue glass tower.
+- 70 Greene Street: brick base, green glass above it, blue glass tower.
+- The Grand View, 61 Grand Street: brick with a corner tower, arched ground-floor windows, red doors and slate roofs. The courtyard and back are not in the photograph and are drawn to match.
 
 ## Waterfront
 

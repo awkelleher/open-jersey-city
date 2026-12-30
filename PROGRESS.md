@@ -193,3 +193,9 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Brick base with cornices, green glass corner, metal boxes, blue glass tower and three-cornered balconies, as in the photograph.
 - [x] 77 Hudson Street's tower has windows. It had been taken for a rooftop plant room.
 - [ ] The Sussex Street and Hudson Street sides are not in the photograph.
+
+## 2026-12-30: The Grand View, 61 Grand Street, from a resident's photograph
+
+- [x] Corner tower with a pointed slate roof at its measured 21.0 m, slate slopes with vents and chimneys, arched windows and red doors.
+- [x] It had been one flat block of 15.8 m with five storeys; the photograph shows four in the tower.
+- [ ] The back and the courtyard are not in the photograph.

@@ -1,15 +1,15 @@
 {
-  "generated": "2026-12-30T21:22:28.732Z",
+  "generated": "2026-12-30T21:32:00.681Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
     "buildingsMeasuredHeight": 566,
     "buildingsEstimatedHeight": 18,
     "buildingsVerified": 0,
-    "buildingsStepped": 120,
+    "buildingsStepped": 121,
     "buildingsForReview": 18,
-    "wallsRecorded": 411,
-    "storeysRecorded": 471,
+    "wallsRecorded": 412,
+    "storeysRecorded": 472,
     "shopsMapped": 138,
     "shopfrontsEstimated": 41,
     "parcels": 651,
@@ -108,7 +108,7 @@
       },
       "heightMethod": "99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × 4.23 m, then a one-storey default.",
       "estimated": "Heights from storey counts or the default are estimated. 4.23 m per level is the median of measured height over tagged levels here.",
-      "notes": "120 buildings are drawn in measured steps. 1 missing from OpenStreetMap is drawn from its tax lot. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
+      "notes": "121 buildings are drawn in measured steps. 1 missing from OpenStreetMap is drawn from its tax lot. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
       "gaps": "Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights, and one half built at the time uses its mapped height (see BASELINE.md).",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
@@ -124,8 +124,8 @@
       "featureCount": 584,
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
-        "wallsRecorded": 411,
-        "storeysRecorded": 471,
+        "wallsRecorded": 412,
+        "storeysRecorded": 472,
         "shopsMapped": 138,
         "shopfrontsEstimated": 41
       },

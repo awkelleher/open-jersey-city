@@ -42,12 +42,18 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; zonesWhy?: string; zonesFrom?: string;
 }
+/** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. */
+export interface Roof { shape: 'mansard' | 'pyramid'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {
-  ring: [number, number][]; z: [number, number]; kind: Facade['kind']; wall: Facade['wall']; colour: string;
+  ring: [number, number][]; z: [number, number]; kind?: Facade['kind']; wall: Facade['wall']; colour: string;
   /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
+  /** windows with sizes of their own, in metres; `first` is the height of the lowest floor and `floor` the step to the next */
+  windows?: { style: 'sash' | 'grid'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown' };
+  /** heights of stone bands */ belts?: number[];
+  /** round shafts up the wall, at its ends or `every` so many metres */ pipes?: { z: [number, number]; width: number; ends?: boolean; every?: number; colour: string };
   /** heights of metal boxes, and of three-cornered balconies, on this stretch of wall */ boxes?: number[]; balconies?: number[];
 }
 

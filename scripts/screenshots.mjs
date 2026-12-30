@@ -329,6 +329,7 @@ try {
   await shot('59-grand-street', () => { const b = window.ob.world.buildings.find((b) => b.address === '104 Grand Street'), f = window.ob.buildings.facades, s = f.stoops.find((s) => window.ob.world.buildings[s.bi] === b), x = s.w.ax + s.w.dx * s.mid + s.w.dy * 10 - s.w.dx * 7, y = s.w.ay + s.w.dy * s.mid - s.w.dx * 10 - s.w.dy * 7; window.ob.walkAt(x, y, (Math.atan2(s.w.ax + s.w.dx * s.mid - x, s.w.ay + s.w.dy * s.mid - y) * 180 / Math.PI + 360) % 360, 0.14); });
   await shot('64-track-in-cobbles', () => window.ob.walkAt(247, -160, 190, -0.12));
   await shot('65-essex-street', () => window.ob.walkAt(-150, -190, 98, -0.1));
+  await shot('68-61-grand', () => window.ob.walkAt(113, 19, 220, 0.3));
   await shot('67-70-greene', () => window.ob.walkAt(111, 20, 137, 0.6));
   await shot('66-cars-on-essex', async () => {
     const D = window.ob.driving, live = D.update;

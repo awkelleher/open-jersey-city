@@ -124,7 +124,7 @@ export interface Road extends Correctable {
   wTag?: number;
   kind: 'road' | 'sidewalk' | 'crossing' | 'cycleway' | 'path' | 'steps' | 'pedestrian';
   hw: string; name?: string; ref?: string; w: number; wSrc: string; lanes?: number; oneway?: boolean; maxspeed?: string;
-  surface?: string; bike?: string; bikeKind?: 'track' | 'buffered' | 'lane' | 'shared'; bikeContra?: boolean;
+  surface?: string; /** light rail tracks in the street */ tracks?: boolean; /** cobblestones */ sett?: boolean; bike?: string; bikeKind?: 'track' | 'buffered' | 'lane' | 'shared'; bikeContra?: boolean;
   /** per-side bike facility relative to the stored direction of c; Dir: 1 with it, -1 against, 0 both ways */
   bikeL?: BikeSideKind; bikeR?: BikeSideKind; bikeLDir?: number; bikeRDir?: number; osmWidthSuspect?: string; bridge?: boolean; tunnel?: boolean; layer?: number; c: number[];
 }
@@ -142,7 +142,9 @@ export interface Stop extends Correctable {
 }
 export interface TransitData {
   lines: { id: string; route: string; name: string; source: string; c: number[] }[];
-  rails: { id: string; kind: string; name?: string; tunnel?: boolean; bridge?: boolean; wire?: boolean; c: number[] }[];
+  rails: { id: string; kind: string; name?: string; tunnel?: boolean; bridge?: boolean; wire?: boolean; c: number[];
+    /** Paved stretches, [from, to, bed] in metres along the track. The rest has ties in gravel. `street`: the asphalt of a street that crosses. */
+    beds?: [number, number, 'sett' | 'slab' | 'street'][] }[];
   platforms: { id: string; shelter?: boolean; canopy?: string; c: number[] }[];
   entrances: { id: string; x: number; y: number; g: number; wheelchair?: boolean; lift?: boolean }[];
   /** `run`: the whole route, beyond the modelled area, for the ferries that are drawn moving */

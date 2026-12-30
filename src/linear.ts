@@ -34,16 +34,18 @@ export class RibbonBuilder {
   /**
    * real: colour in the realistic look; info: [surface code, half width, flags, lanes]
    * surface codes: 0 road, 1 sidewalk, 2 crossing, 3 path, 4 cycleway, 5 on-street bike lane, 6 steps, 7 rail,
-   * 8 curb face, 9 gutter
+   * 8 curb face, 9 gutter, 11 concrete to the houses, 12 cobblestones
+   * for rail, flags are what lies between the rails: 0 ties, 1 cobblestones, 2 concrete, 3 asphalt
+   * span: distance of the left and right edge from the line, in place of width and offset
    * flags: 1 two-way arterial (centre line), 2 one-way multi-lane (lane dashes), 4 edge lines
    */
-  add(flat: number[], width: number, lift: number, color: THREE.Color, owner: number, offset = 0, fixedY?: (x: number, y: number) => number, real?: THREE.Color, info?: number[], step = 8) {
+  add(flat: number[], width: number, lift: number, color: THREE.Color, owner: number, offset = 0, fixedY?: (x: number, y: number) => number, real?: THREE.Color, info?: number[], step = 8, span?: (x: number, y: number, nx: number, ny: number) => [number, number]) {
     let pts = pairs(flat);
     if (pts.length < 2) return;
     pts = densify(pts, step);
     const n = pts.length;
     const half = width / 2;
-    const L: [number, number, number][] = [], R: [number, number, number][] = [];
+    const L: [number, number, number][] = [], R: [number, number, number][] = [], V: [number, number][] = [];
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -59,8 +61,10 @@ export class RibbonBuilder {
         const scale = 1 / Math.max(0.5, dot);
         nx *= scale; ny *= scale;
       }
+      const [l, r] = span?.(p[0], p[1], nx, ny) ?? [half, -half];
+      V.push([l, r]);
       const cx = p[0] + nx * offset, cy = p[1] + ny * offset;
-      const lx = cx + nx * half, ly = cy + ny * half, rx = cx - nx * half, ry = cy - ny * half;
+      const lx = cx + nx * l, ly = cy + ny * l, rx = cx + nx * r, ry = cy + ny * r;
       const gy = (x: number, y: number) => (fixedY ? fixedY(x, y) : this.ground(x, y)) + lift;
       L.push([lx, gy(lx, ly), -ly]);
       R.push([rx, gy(rx, ry), -ry]);
@@ -71,7 +75,7 @@ export class RibbonBuilder {
     for (let i = 0; i < n - 1; i++) {
       const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       const quad = [L[i], R[i], R[i + 1], L[i], R[i + 1], L[i + 1]];
-      const uvq = [[along, half], [along, -half], [along + seg, -half], [along, half], [along + seg, -half], [along + seg, half]];
+      const [[l, r], [m, q]] = [V[i], V[i + 1]], uvq = [[along, l], [along, r], [along + seg, q], [along, l], [along + seg, q], [along + seg, m]];
       quad.forEach((v, q) => {
         this.pos.push(v[0], v[1], v[2]); this.col.push(color.r, color.g, color.b); this.real.push(rc.r, rc.g, rc.b);
         this.ruv.push(uvq[q][0], uvq[q][1]); this.rinfo.push(inf[0], inf[1], inf[2], inf[3]);
@@ -284,7 +288,46 @@ if (code < 0.5) {
   float v=mod(ruv.x,25.)-4.+abs(ruv.y)*.83;
   paint=max(paint,step(abs(ruv.y),.38)*obLine(abs(v),.22,.09,pix));
 }
-if(code==7.) {
+if(code==12. || (code==7. && flg==1.)) {
+  // Belgian blocks in rows across the street: worn, no two alike, dirt in the joints
+  float bow=.035*(obNoise(vRW.xz*.9)-.5), row=(ruv.x+bow)/.15, course=floor(row), shift=obH21(vec2(course,3.));
+  float across=(ruv.y+.03*(obNoise(vRW.zx*1.1)-.5))/.235+shift, stone=floor(across);
+  vec2 f=vec2(fract(row),fract(across)), id=vec2(course,stone);
+  vec2 away=min(f,1.-f)*vec2(.15,.235);
+  float fade=1.-smoothstep(.05,.22,pixelWidth), wob=.006*(obNoise(vRW.xz*31.)-.3);
+  float gap=min(away.x,away.y)-.004-wob, joint=1.-smoothstep(0.,.008+.7*pixelWidth,gap);
+  float tone=mix(.5,obH21(id),fade), hue=obH21(id+17.);
+  vec3 sett=mix(vec3(.225,.215,.195),vec3(.19,.198,.205),hue);
+  sett=mix(sett,vec3(.27,.225,.175),step(.94,hue)*fade);
+  sett*=(.72+.56*tone)*(.8+.42*obNoise(vRW.xz*27.)*kd+.55*grit)*(.86+.28*obFbm(vRW.xz*.35));
+  // the crown of each stone is polished, its shoulders are not
+  float crown=smoothstep(0.,.045,gap);
+  sett*=mix(1.,.8+.28*crown,fade);
+  sc=mix(sett,vec3(.062,.058,.046)*(.7+.6*obNoise(vRW.xz*5.)),joint*mix(.25,.8,fade));
+  heightField=(crown*1.1+.5*tone-joint*.8+.25*grit)*fade;
+  sheen=.13*crown*fade;
+}
+if(code==7. && flg==2.) {
+  float joint=obLine(abs(mod(ruv.x,4.6)-2.3),0.,.02,pix);
+  sc=vec3(.33,.32,.295)*(.74+.4*obFbm(vRW.xz*.5)+.6*grit)*(1.-.5*joint*kd);
+  heightField=.4*grit-joint;
+}
+if(code==7. && flg==3.) {
+  float aggregate=texture2D(uAsphalt,vRW.xz/3.).r;
+  sc*=clamp(.72+1.3*(aggregate-.35),.45,1.4);
+  heightField=aggregate*.8;
+}
+if(code==7. && flg>.5) {
+  // a grooved rail set flush: dressed edge, bright worn head, dark slot for the wheel flange on the inner side
+  float r=abs(ruv.y), bed=obLine(r,.735,.30,pix), head=obLine(r,.752,.062,pix), slot=obLine(r,.698,.044,pix);
+  float chipped=obNoise(vec2(ruv.x*2.3,sign(ruv.y)*7.));
+  if(flg==1.) sc=mix(sc,vec3(.205,.2,.185)*(.7+.35*chipped+.6*grit),bed*.8*step(.25,chipped));
+  sc=mix(sc,vec3(.024,.022,.02),max(slot,obLine(r,.80,.025,pix)*.75));
+  sc=mix(sc,vec3(.37,.385,.4)*(.86+.2*obNoise(vec2(ruv.x*.7,1.))),head);
+  iron=head;
+  heightField=mix(heightField,.6,max(head,bed*.5))-slot;
+}
+if(code==7. && flg<.5) {
   float rail=obLine(abs(ruv.y),.718,.074,pix);
   float tie=obLine(mod(ruv.x,.62),.31,.206,pix)*step(abs(ruv.y),1.18);
   sc=mix(vec3(.16,.145,.132)*(.8+1.1*grit),vec3(.089,.066,.05),tie);
@@ -351,13 +394,14 @@ roughnessFactor = mix(roughnessFactor, 0.75, sn);`)
 normal=normalize(normal+.28*(1.-smoothstep(.035,.16,pixelWidth))*(dFdx(heightField)*normalize(dFdx(vViewPosition))+dFdy(heightField)*normalize(dFdy(vViewPosition))));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 // illustrative streetlight pools at night (lamp positions are not mapped data)
-if (uNight > 0.01 && code < 1.5) {
+if (uNight > 0.01 && (code < 1.5 || code == 12. || (code == 7. && flg > .5))) {
   float a = fract(ruv.x / 34.0) - 0.5;
   float pool = exp(-a * a * 34.0 * 34.0 / 60.0) * (0.55 + 0.45 * exp(-ruv.y * ruv.y / (hw * hw + 4.0)));
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * uNight * (0.1 + 0.55 * pool) * (code > 0.5 ? 0.45 : 1.0) * (1.0 + 0.6 * uWet);
+  if (code == 7.) pool = .3; // strips side by side must match
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * uNight * (0.1 + 0.55 * pool) * (code == 1. ? 0.45 : 1.0) * (1.0 + 0.6 * uWet);
 }`);
   };
-  m.customProgramCacheKey = () => 'ob-road-v5' + (bike ? 'b' : '');
+  m.customProgramCacheKey = () => 'ob-road-v6' + (bike ? 'b' : '');
   return m;
 }
 
@@ -367,6 +411,72 @@ function topOf(pos: number[], from: number, to: number): Top {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(from, to), 3));
   return riderSurface([new THREE.Mesh(g)], () => -Infinity);
+}
+
+type Rail = World['transit']['rails'][number];
+/** Is (x, y) within d metres of the middle of a Light Rail track? */
+function nearTrack(rails: Rail[]) {
+  const segs = rails.filter((r) => r.kind === 'light_rail' && !r.tunnel).flatMap((r) => Array.from({ length: r.c.length / 2 - 1 }, (_, i) => r.c.slice(i * 2, i * 2 + 4)));
+  return (x: number, y: number, d: number) => segs.some(([ax, ay, bx, by]) => {
+    if (x < Math.min(ax, bx) - d || x > Math.max(ax, bx) + d || y < Math.min(ay, by) - d || y > Math.max(ay, by) + d) return false;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1e-9)));
+    return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) < d;
+  });
+}
+const TRACK = 2.65, BED = { ties: 0, sett: 1, slab: 2, street: 3 };
+/** The part of a track between two distances along it. */
+function cut(c: number[], from: number, to: number) {
+  const out: number[] = [];
+  let s = 0;
+  for (let i = 0; i + 3 < c.length; i += 2) {
+    const [ax, ay, bx, by] = c.slice(i, i + 4), len = Math.hypot(bx - ax, by - ay);
+    const a = Math.max(0, from - s), b = Math.min(len, to - s);
+    if (b > a + 1e-6) { if (!out.length) out.push(ax + (bx - ax) * a / len, ay + (by - ay) * a / len); out.push(ax + (bx - ax) * b / len, ay + (by - ay) * b / len); }
+    s += len;
+  }
+  return out;
+}
+/**
+ * The Light Rail's track: `track` gets a ribbon under each pair of rails, and `sides` the paving
+ * beside them, out to the middle between two tracks or a little past the rail.
+ */
+function layTrack(rails: Rail[], track: RibbonBuilder, sides: RibbonBuilder, ground: Ground, road: Top, over?: Top) {
+  // never under the street it runs in, whose surface is flat between coarser points
+  const on = (raise: number): Ground => (x, y) => Math.max(ground(x, y) + .33 + raise, road(x, y) + .025);
+
+  const lines = rails.filter((r) => r.kind === 'light_rail' && !r.tunnel), c = new THREE.Color('#3f3e3a'), real = new THREE.Color(REAL_COLOURS.minor), half = TRACK / 2;
+  const segs = rails.flatMap((r, o) => (lines.includes(r) ? Array.from({ length: r.c.length / 2 - 1 }, (_, k) => [...r.c.slice(k * 2, k * 2 + 4), o]) : []));
+  rails.forEach((r, i) => {
+    if (!lines.includes(r)) return;
+    const total = r.c.reduce((n, _, k) => (k % 2 || k < 2 ? n : n + Math.hypot(r.c[k] - r.c[k - 2], r.c[k + 1] - r.c[k - 1])), 0), top = on(r.bridge ? .6 : 0);
+    // how far the paving goes on the side that (nx, ny) points to
+    const reach = (x: number, y: number, nx: number, ny: number) => {
+      let far = 2.25;
+      for (const [ax, ay, bx, by, o] of segs) {
+        if (o === i || x < Math.min(ax, bx) - 6.5 || x > Math.max(ax, bx) + 6.5 || y < Math.min(ay, by) - 6.5 || y > Math.max(ay, by) + 6.5) continue;
+        const l = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l));
+        const dx = ax + (bx - ax) * t - x, dy = ay + (by - ay) * t - y, d = Math.hypot(dx, dy);
+        if (d < 6.5 && dx * nx + dy * ny > d * .9) far = d / 2;
+      }
+      return Math.max(half, far);
+    };
+    const parts: [number, number, keyof typeof BED][] = [];
+    let at = 0;
+    for (const [a, b, bed] of [...(r.beds ?? []), [total, total, 'ties'] as [number, number, 'ties']]) {
+      if (a - at > .05) parts.push([at, a, 'ties']);
+      if (b - a > .05) parts.push([a, b, bed]);
+      at = b;
+    }
+    for (const [a, b, bed] of parts) {
+      const line = cut(r.c, a, b), info = [7, half, BED[bed], 0];
+      track.add(line, TRACK, 0, c, i, 0, top, real, info, 2);
+      if (bed === 'ties') continue;
+      sides.add(line, TRACK, 0, c, i, 0, top, real, info, 2, (x, y, nx, ny) => [reach(x, y, nx, ny), half]);
+      sides.add(line, TRACK, 0, c, i, 0, top, real, info, 2, (x, y, nx, ny) => [-half, -reach(x, y, -nx, -ny)]);
+      // the rails carry on through the crosswalks laid over them
+      if (over) for (const [l, q] of [[.83, .66], [-.66, -.83]]) sides.add(line, TRACK, 0, c, i, 0, (x, y) => Math.max(top(x, y), over(x, y)) + .006, real, info, 1, () => [l, q]);
+    }
+  });
 }
 
 export interface StreetLayers { streets: THREE.Mesh; bike: THREE.Mesh; roadTop: Top; setRealistic: (on: boolean) => void }
@@ -379,15 +489,19 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
   const order = (r: Road) => (r.kind === 'road' ? 0 : r.kind === 'crossing' ? 2 : 1);
   const idx = roads.map((_, i) => i).sort((a, b) => order(roads[a]) - order(roads[b]));
   let start = performance.now();
+  const onTrack = nearTrack(rails);
   // Crossings and lane paint follow the asphalt they lie on (and the track bed where they cross it).
-  const tracks = new RibbonBuilder(ground);
-  for (const t of rails) if (t.kind === 'light_rail' && !t.tunnel) tracks.add(t.c, 2.65, .33 + (t.bridge ? .6 : 0), c, 0);
-  const trackTop = topOf(tracks.pos, 0, tracks.pos.length);
-  let roadTop: Top = () => -Infinity;
+  let trackTop: Top = () => -Infinity, roadTop: Top = () => -Infinity;
   let laidRoads = false;
   const laid = (lift: number, over: number): Ground => (x, y) => Math.max(roadTop(x, y), trackTop(x, y), ground(x, y) + lift) + over;
   for (const i of idx) {
-    if (!laidRoads && roads[i].kind !== 'road') { laidRoads = true; roadTop = topOf(sb.pos, 0, sb.pos.length); }
+    if (!laidRoads && roads[i].kind !== 'road') {
+      laidRoads = true;
+      roadTop = topOf(sb.pos, 0, sb.pos.length);
+      const tracks = new RibbonBuilder(ground);
+      layTrack(rails, tracks, tracks, ground, roadTop);
+      trackTop = topOf(tracks.pos, 0, tracks.pos.length);
+    }
     if (performance.now() - start > 12) {
       await nextFrame();
       start = performance.now();
@@ -409,7 +523,7 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
     const lift = r.kind === 'road' ? 0.3 : 0.4;
     const major = ['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link'].includes(r.hw);
     const flags = r.kind === 'road' ? (!r.oneway && (major || (r.lanes ?? 0) >= 2 && r.hw !== 'residential') ? 1 : 0) | (r.oneway && (r.lanes ?? 1) >= 2 ? 2 : 0) | (major ? 4 : 0) : 0;
-    sb.add(r.c, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
+    sb.add(r.c, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [r.sett ? 12 : SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
     // Bridge the orthophoto gap only on the road-facing side of parallel
     // sidewalks. Recess the infill below lane paint and the sidewalk lip.
     if(r.kind==='sidewalk') {
@@ -422,6 +536,9 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
         if(gap<-.2 || gap>4.8) continue;
         const side=dx*(near.py-y)-dy*(near.px-x)>0?1:-1;
         const width=Math.max(.55,gap+.72);
+        // tracks between the street and the sidewalk bring their own paving
+        const off=side*(r.w/2+width/2-.09), px=(x+bx)/2-dy/len*off, py=(y+by)/2+dx/len*off;
+        if(onTrack(px,py,width/2+1)) continue;
         sb.add([x,y,bx,by],width,.245,c,i,side*(r.w/2+width/2-.09),undefined,
           rc.set('#505052'),[9,width/2,side,0]);
       }
@@ -479,19 +596,15 @@ export function buildParcelLines(world: World, ground: Ground): THREE.LineSegmen
 
 export const RAIL_COLOUR = '#2f6fa8';
 
-export function buildTransitLines(world: World, ground: Ground): THREE.Group {
+export function buildTransitLines(world: World, ground: Ground, streets: StreetLayers): THREE.Group {
   const grp = new THREE.Group();
   grp.name = 'transit';
-  const rb = new RibbonBuilder(ground);
-  const c = new THREE.Color();
-  world.transit.rails.forEach((r, i) => {
-    if (r.tunnel) return;
-    const w = r.kind === 'rail' ? 3.2 : 2.65;
-    rb.add(r.c, w, (r.kind === 'light_rail' ? .33 : .38) + (r.bridge ? 0.6 : 0), c.set(r.kind === 'rail' ? '#8a8378' : '#3f3e3a'), i,0,undefined,undefined,[7,w/2,0,0]);
-  });
+  const rb = new RibbonBuilder(ground), sides = new RibbonBuilder(ground);
+  layTrack(world.transit.rails, rb, sides, ground, streets.roadTop, riderSurface([streets.streets], () => -Infinity));
   const rails = rb.build(ribbonMaterial(-8), 'rails');
-  const thematicRails=rails.material, track=roadMaterial(-8);
-  grp.add(rails);
+  const thematicRails=rails.material, track=roadMaterial(-8), paved=sides.build(track,'track-paving');
+  paved.visible=false;
+  grp.add(rails,paved);
   const routes = buildRouteLines(world, ground);
   grp.add(routes, buildPlatforms(world, ground));
   // bus routes as thin draped lines
@@ -512,6 +625,9 @@ export function buildTransitLines(world: World, ground: Ground): THREE.Group {
   grp.userData.streetView=(on:boolean)=>{
     routes.visible=busLines.visible=!on;
     rails.material=on?track:thematicRails;
+    rails.geometry.setAttribute('color',on?rails.geometry.userData.colours.real:rails.geometry.userData.colours.thematic);
+    paved.geometry.setAttribute('color',paved.geometry.userData.colours.real);
+    paved.visible=on;
   };
   return grp;
 }
@@ -604,7 +720,8 @@ export function buildStops(world: World, heights: Map<object, number>, net: Road
 
 // Footprints arrive one refinement stage after roads. Keep inferred walks
 // separate so the mapped network can already be displayed during download.
-export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import('./footprints').Footprints) {
+export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import('./footprints').Footprints, rails: Rail[]) {
+  const onTrack = nearTrack(rails);
   const rb = new RibbonBuilder(ground), walks: import('./paving').Walk[] = [];
   const thematic = new THREE.Color(ROAD_COLOURS.sidewalk), real = new THREE.Color(REAL_COLOURS.sidewalk);
   let start = performance.now();
@@ -627,7 +744,7 @@ export async function buildMissingWalks(net: RoadNet, ground: Ground, fp: import
             (t, lateral) => lateral * side * (s.hx*t.hx + s.hy*t.hy) < 0) &&
           !net.nearest(cx, cy, 23, t => t.drive && t.ri !== s.ri && !net.roads[t.ri].bridge && !net.roads[t.ri].tunnel,
             (t, _, dist) => dist < t.halfW + Math.abs(s.hx*t.hy - s.hy*t.hx)*step/2 + width/2) &&
-          !fp.overlaps(cx, cy, s.hx, s.hy, step/2, width/2);
+          !fp.overlaps(cx, cy, s.hx, s.hy, step/2, width/2) && !onTrack(cx, cy, width/2 + 1.4);
         if (clear && run < 0) run = i;
         if (!clear && run >= 0) {
           const point = (k: number) => [s.ax + s.hx*k*step, s.ay + s.hy*k*step];

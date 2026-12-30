@@ -1372,7 +1372,7 @@ async function main() {
     updateSun();
     await nextFrame();
     if (!transit && world.transit.rails.length) {
-      transit = buildTransitLines(world, ground);
+      transit = buildTransitLines(world, ground, streets!);
       scene.add(transit);
     }
     applyLayers();
@@ -1397,7 +1397,7 @@ async function main() {
   async function refineBuildings() {
     footprints ??= new Footprints(world.buildings);
     if (!infill) {
-      infill = await buildMissingWalks(roadNet, ground, footprints);
+      infill = await buildMissingWalks(roadNet, ground, footprints, world.transit.rails);
       scene.add(infill.mesh);
       applyLook();
     }
@@ -1426,7 +1426,7 @@ async function main() {
       scene.add(paving.mesh, parked.group);
       applyLook();
     }
-    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('track-paving') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
     if (!garages.length) for (const v of world.life?.venues ?? []) {
       const g = new Garage(v, drawn), bi = world.buildings.findIndex((b) => b.id === v.building);
       garages.push(g);

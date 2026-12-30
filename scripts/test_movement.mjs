@@ -732,6 +732,20 @@ async function streetDetail() {
     // up to the houses along other streets, without a jolt and on concrete
     out.steps = [[84, -20], [-26, -20], [-60, 175], [-120, -128], [-60, 100], [-150, -30]].map(([x, y]) => { let worst = 0; for (const h of [0, 90, 180, 270]) { ob.walkAt(x, y, h); ob.walk.keys.add('KeyW'); let z = cam.position.y; for (let i = 0; i < 240; i++) { ob.walk.update(1 / 60); worst = Math.max(worst, Math.abs(cam.position.y - z)); z = cam.position.y; } ob.walk.keys.clear(); } return +worst.toFixed(3); });
     ob.walkAt(...at(60, 0), 99); await frames(20);
+    // light rail: nothing lies over the rails, not even a crosswalk, and no made-up sidewalk runs between them
+    const cells = new Map(), hidden = [];
+    for (const name of ['streets', 'Estimated sidewalks', 'rails', 'track-paving']) ob._three.scene.traverse((m) => {
+      if (m.name !== name) return;
+      const P = m.geometry.getAttribute('position');
+      for (let i = 0; i < P.count; i += 3) {
+        const t = [0, 1, 2].map((k) => [P.getX(i + k), -P.getZ(i + k), P.getY(i + k)]), xs = t.map((q) => q[0] / 5), ys = t.map((q) => q[1] / 5), it = { t, rail: /^(rails|track)/.test(name) };
+        for (let a = Math.floor(Math.min(...xs)); a <= Math.max(...xs); a++) for (let b = Math.floor(Math.min(...ys)); b <= Math.max(...ys); b++) { const k = `${a},${b}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); }
+      }
+    });
+    const tops = (x, y) => { const z = [-1e9, -1e9]; for (const { t: [A, B, C], rail } of cells.get(`${Math.floor(x / 5)},${Math.floor(y / 5)}`) ?? []) { const d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]), u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / d, v = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / d; if (u >= 0 && v >= 0 && u + v <= 1) z[+rail] = Math.max(z[+rail], u * A[2] + v * B[2] + (1 - u - v) * C[2]); } return z; };
+    out.railSpots = 0;
+    for (const r of tracks) for (const [a, b] of r.beds ?? []) { let s = 0; for (let i = 0; i + 3 < r.c.length; i += 2) { const [ax, ay, bx, by] = r.c.slice(i, i + 4), l = Math.hypot(bx - ax, by - ay), hx = (bx - ax) / l, hy = (by - ay) / l; for (let k = .4; k < l; k += 2.5) if (s + k > a + 1 && s + k < b - 1) for (const o of [-.74, .74]) { const [other, rail] = tops(ax + hx * k - hy * o, ay + hy * k + hx * o); out.railSpots++; if (other > rail) hidden.push([r.id, Math.round(s + k), +(other - rail).toFixed(3)]); } s += l; } }
+    out.hidden = hidden;
     const kinds = ob.trees.group.getObjectByName('species-trees'), own = kinds.children.reduce((n, m) => n + m.count, 0) / 2;
     out.trees = own; out.shown = kinds.visible;
     // a block tree can still be picked and inspected, on foot and in the air
@@ -750,6 +764,7 @@ async function streetDetail() {
   assert(r.jolt < 0.12, `no jolt walking up to the houses: ${r.jolt}`);
   assert(r.tested > 200 && r.bare === 0, `paving reaches the houses: ${JSON.stringify([r.bare, r.tested])}`);
   assert(r.trees >= 20 && r.shown && r.jet && !r.atlas && /London Plane/i.test(r.record), `the block's trees show at street level and in the air: ${JSON.stringify([r.trees, r.shown, r.jet, r.atlas])}`);
+  assert(r.railSpots > 1500 && r.hidden.length < r.railSpots * .01, `the rails show in the street: ${JSON.stringify([r.railSpots, r.hidden.length, r.hidden.slice(0, 8)])}`);
   assert(r.off === false && r.free > 5, 'switching the cars off clears the way');
   // the photo walls: all six pictures arrive and replace the plain colours
   const photos = await page.evaluate(async () => {
@@ -763,7 +778,7 @@ async function streetDetail() {
   await old.waitForFunction(() => window.ob?.ready);
   assert(await old.evaluate(() => !ob.parked && !ob.paving && !ob.trees.group.getObjectByName('species-trees')), '?block=off shows the street as it was');
   await old.close();
-  console.log(`street detail passed: ${r.all} parked cars (${r.cars} on the Sussex block), ${r.trees} shaped trees around it, ${r.tested} spots of paving`);
+  console.log(`street detail passed: ${r.all} parked cars (${r.cars} on the Sussex block), ${r.trees} shaped trees around it, ${r.tested} spots of paving, rails in view at ${r.railSpots - r.hidden.length} of ${r.railSpots} spots`);
   await page.close();
 }
 

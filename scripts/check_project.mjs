@@ -290,6 +290,11 @@ ok(off.length / buildings.length < 0.02, `lidar ground and terrain agree within 
   ok([...stations, ...entrances, ...busStops].every((q) => inArea(q.x, q.y) && finite(q.g)), 'stations, entrances and stops are in the area and have a ground height');
   ok(stations.filter((q) => q.mode === 'path').every((q) => q.underground && q.entrances > 0), 'PATH stations are marked underground and have street entrances');
   ok(rails.some((q) => q.kind === 'subway') && rails.filter((q) => q.kind === 'subway').every((q) => q.tunnel), 'PATH track is all in tunnel here');
+  const trackLength = (c) => c.reduce((n, _, i) => (i % 2 || i < 2 ? n : n + Math.hypot(c[i] - c[i - 2], c[i + 1] - c[i - 1])), 0), beds = JSON.parse(text('config/local_features.json')).trackBeds;
+  const paved = rails.filter((q) => q.beds);
+  ok(beds.every((b) => ['sett', 'slab'].includes(b.bed) && ['verified', 'estimated'].includes(b.bedSrc) && b.why && b.source && b.date), 'paved track says how it is known');
+  ok(paved.length >= 2 && paved.every((q) => q.kind === 'light_rail' && q.beds.every(([a, b, bed], i) => ['sett', 'slab', 'street'].includes(bed) && a < b && a >= (q.beds[i - 1]?.[1] ?? 0) && b <= trackLength(q.c) + .1)) && rails.every((q) => q.kind !== 'light_rail' || q.beds || trackLength(q.c) < 60), `paved light rail track: ${paved.map((q) => `${Math.round(q.beds.reduce((n, [a, b]) => n + b - a, 0))} of ${Math.round(trackLength(q.c))} m`).join(', ')}`);
+  ok(roads.filter((f) => f.tracks).length >= 3 && roads.every((f) => !f.tracks || f.sett) && roads.every((f) => !f.sett || ['paving_stones', 'sett', 'cobblestone'].includes(f.surface)), `streets shared with light rail are cobbled, and only streets mapped as stone are: ${[...new Set(roads.filter((f) => f.tracks).map((f) => f.name))].join(', ')}`);
   const lost = platforms.filter((p) => { const c = pts(p.c), x = c.reduce((s, q) => s + q[0], 0) / c.length, y = c.reduce((s, q) => s + q[1], 0) / c.length; return !stations.some((q) => q.mode === 'light_rail' && Math.hypot(q.x - x, q.y - y) < 60); });
   ok(platforms.length >= 4 && !lost.length, `Light Rail platforms belong to a station (${platforms.length} platforms, ${lost.length} do not)${few(lost)}`);
   const roofs = buildings.filter((f) => f.open);

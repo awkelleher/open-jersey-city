@@ -178,3 +178,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Trader Joe's has a "Coming 2027" sign at street level, and its record says it is not open yet.
 - [ ] Which part of the building the store is in is not known.
 - [ ] When it opens, remove `opens` and `opensWhy` from its entry in `config/local_features.json`.
+
+## 2026-12-30: light rail in cobblestones
+
+- [x] The rails run flush through cobblestones from the bend west of Essex Street to just past Exchange Place, and Essex Street's roadway shares them.
+- [x] Rails bend smoothly, carry on through the crosswalks, and are no longer hidden by the street. A made-up sidewalk between the two tracks is gone.
+- [ ] No cars drive in the model, so none drive on the tracks.
+- [ ] What the track is paved with at the Marin Boulevard and Harborside stations is not known.

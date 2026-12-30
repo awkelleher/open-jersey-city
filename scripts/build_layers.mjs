@@ -382,7 +382,7 @@ for (const e of hw.elements) {
   // A way that leaves the area and comes back becomes several pieces; the ~n suffix keeps ids unique.
   pieces.forEach((pts, piece) => roads.push({
     id: `osm-way-${e.id}${piece ? `~${piece + 1}` : ''}`, kind, hw: t.highway, name: t.name, ref: t.ref,
-    w: r1(width), wSrc: widthSource, osmWidthSuspect, lanes, oneway, maxspeed: t.maxspeed, surface: t.surface,
+    w: r1(width), wSrc: widthSource, osmWidthSuspect, lanes, oneway, maxspeed: t.maxspeed, surface: t.surface, tracks: t.embedded_rails === 'light_rail' || undefined,
     bike: bike.length ? [...new Set(bike)].join(', ') : undefined, bikeKind: kind === 'road' ? bikeKind : undefined, bikeContra,
     ...(kind === 'road' ? { parkL: parkTag('left'), parkR: parkTag('right') } : {}),
     bikeL: kind === 'road' ? sL : undefined, bikeR: kind === 'road' ? sR : undefined, bikeLDir: kind === 'road' && sL ? dL : undefined, bikeRDir: kind === 'road' && sR ? dR : undefined,
@@ -509,6 +509,16 @@ for (const p of LOCAL.places) {
 }
 // Anything standing on a pier is placed on its deck.
 const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
+// Paving stones on a street that the light rail shares are cobblestones; so are those of the streets that carry on from it.
+{
+  const stone = roads.filter((r) => r.kind === 'road' && r.hw !== 'service' && ['paving_stones', 'sett', 'cobblestone'].includes(r.surface));
+  const ends = (r) => [r.c.slice(0, 2), r.c.slice(-2)], names = new Set(roads.filter((r) => r.tracks).map((r) => r.name));
+  for (const r of stone) if (r.tracks || r.surface !== 'paving_stones' || names.has(r.name)) r.sett = true;
+  for (let more = true; more;) {
+    more = false;
+    for (const r of stone) if (!r.sett && stone.some((o) => o.sett && ends(o).some(([x, y]) => ends(r).some(([u, v]) => Math.hypot(x - u, y - v) < 1)))) r.sett = more = true;
+  }
+}
 const deckAt = (x, y) => r1(stages.find((s) => pointInPolygon([x, y], s.rings))?.deck ?? ground(x, y));
 const inArea = (x, y) => x > AREA_RECT[0] && x < AREA_RECT[2] && y > AREA_RECT[1] && y < AREA_RECT[3];
 
@@ -517,11 +527,20 @@ const tr = raw('osm_transit.json'), busDoc = raw('osm_bus_routes.json');
 const segGapTo = ([x, y], ring) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l)); return Math.hypot(x - a[0] - t * (b[0] - a[0]), y - a[1] - t * (b[1] - a[1])); }));
 const lineOf = lineOfWay;
 const NJT = 'NJ Transit', PATH = 'PATH (Port Authority of New York and New Jersey)';
+// Track is mapped as straight pieces. Rails bend, so each corner is rounded, never more than 0.3 m from the mapped line.
+const roundBends = (pts) => pts.flatMap((p, i) => {
+  if (!i || i === pts.length - 1) return [p];
+  const [a, b] = [pts[i - 1], pts[i + 1]].map(([x, y]) => { const len = Math.hypot(x - p[0], y - p[1]) || 1e-9; return { len, x: (x - p[0]) / len, y: (y - p[1]) / len }; });
+  const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y)));
+  if (bend < .01 || bend > 1.2) return [p];
+  const t = Math.min(a.len * .49, b.len * .49, .6 / Math.sin(bend / 2)), n = Math.max(2, Math.ceil(bend / .035));
+  return Array.from({ length: n + 1 }, (_, k) => { const u = k / n, v = (1 - u) ** 2 * t, w = u ** 2 * t; return [p[0] + a.x * v + b.x * w, p[1] + a.y * v + b.y * w]; });
+});
 const rails = [], platforms = [], stations = [], entrances = [], ferries = [];
 for (const e of tr.elements) {
   const t = e.tags, id = `osm-${e.type}-${e.id}`;
   if (e.type === 'way' && ['light_rail', 'subway'].includes(t.railway)) {
-    clipLine(simplify(lineOf(e), 0.1), AREA_RECT).forEach((pts, i) => rails.push({ id: `${id}${i ? `~${i + 1}` : ''}`, kind: t.railway, name: t.name, tunnel: t.tunnel === 'yes' || undefined, bridge: t.bridge === 'yes' || undefined, wire: t.electrified === 'contact_line' || undefined, c: flat(pts) }));
+    clipLine(simplify(lineOf(e), 0.1), AREA_RECT).forEach((pts, i) => rails.push({ id: `${id}${i ? `~${i + 1}` : ''}`, kind: t.railway, name: t.name, tunnel: t.tunnel === 'yes' || undefined, bridge: t.bridge === 'yes' || undefined, wire: t.electrified === 'contact_line' || undefined, c: t.railway === 'light_rail' ? roundBends(pts).flatMap((p) => p.map((v) => Math.round(v * 100) / 100)) : flat(pts) }));
   } else if (e.type === 'way' && t.railway === 'platform' && t.location !== 'underground') {
     const ring = stripClosing(lineOf(e)), [x, y] = ringCentroid(ring);
     if (e.nodes[0] === e.nodes.at(-1) && inArea(x, y)) platforms.push({ id, shelter: t.shelter === 'yes' || undefined, c: flat(ring) });
@@ -578,6 +597,50 @@ const busStops = tr.elements.filter((e) => e.tags.highway === 'bus_stop').map((e
   const routes = busRoutes.filter((r) => r.segs.some((s) => segGap(x, y, s) < 14)).map((r) => r.ref);
   return { id: `osm-node-${e.id}`, name: t.name.replace(/\bMont(omery|romery)\b/, 'Montgomery'), operator: NJT, stopNumber: t.ref, routes: routes.length ? routes : undefined, shelter: t.shelter === 'yes' || undefined, x: r1(x), y: r1(y), g: deckAt(x, y) };
 });
+// What the light rail runs through, as [from, to, bed] in metres along the track. Anywhere else has ties in gravel.
+const along = (c, x, y) => {
+  let best = [Infinity, 0], s = 0;
+  for (let i = 0; i + 3 < c.length; i += 2) {
+    const [ax, ay, bx, by] = c.slice(i, i + 4), len = Math.hypot(bx - ax, by - ay) || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len ** 2));
+    const d = Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y);
+    if (d < best[0]) best = [d, s + len * t];
+    s += len;
+  }
+  return best;
+};
+const setts = roads.filter((r) => r.sett);
+for (const r of rails.filter((q) => q.kind === 'light_rail' && !q.tunnel)) {
+  const beds = LOCAL.trackBeds.flatMap((b) => {
+    const [[d, p], [e, q]] = [b.from, b.to].map((g) => along(r.c, ...project(...g)));
+    return Math.max(d, e) < 12 && Math.abs(p - q) > 1 ? [[Math.min(p, q), Math.max(p, q), b.bed]] : [];
+  }).sort((a, b) => a[0] - b[0]);
+  // Where an asphalt street crosses the cobbles, its surface carries on between the rails.
+  const cross = [];
+  let s = 0;
+  for (let i = 0; i + 3 < r.c.length; i += 2) {
+    const [ax, ay, bx, by] = r.c.slice(i, i + 4), len = Math.hypot(bx - ax, by - ay);
+    for (let k = 0; k < len; k += .5) {
+      const x = ax + (bx - ax) * k / len, y = ay + (by - ay) * k / len, hx = (bx - ax) / len, hy = (by - ay) / len;
+      const over = roads.some((o) => o.kind === 'road' && o.hw !== 'service' && !o.sett && !o.tunnel && !o.bridge && o.c.some((_, j) => {
+        if (j % 2 || j + 3 >= o.c.length) return false;
+        const [px, py, qx, qy] = o.c.slice(j, j + 4), l = Math.hypot(qx - px, qy - py) || 1e-9, ux = (qx - px) / l, uy = (qy - py) / l, t = (x - px) * ux + (y - py) * uy;
+        return t > -.5 && t < l + .5 && Math.abs(ux * hy - uy * hx) > .6 && Math.abs((x - px) * uy - (y - py) * ux) < o.w / 2;
+      }));
+      if (over && beds.some(([a, b, bed]) => bed === 'sett' && s + k > a && s + k < b)) { const l = cross.at(-1); if (l && s + k - l[1] < 1.5) l[1] = s + k; else cross.push([s + k, s + k]); }
+    }
+    s += len;
+  }
+  r.beds = beds.flatMap(([a, b, bed]) => {
+    const out = [];
+    let at = a;
+    for (const [p, q] of bed === 'sett' ? cross.filter(([p, q]) => q > a && p < b && q - p > 2) : []) { if (p - at > 1) out.push([at, p, bed]); out.push([Math.max(at, p), Math.min(b, q), 'street']); at = Math.min(b, q); }
+    if (b - at > 1) out.push([at, b, bed]);
+    return out;
+  }).map(([a, b, bed]) => [r1(a), r1(b), bed]);
+  if (!r.beds.length) delete r.beds;
+}
+const bedMetres = (bed) => Math.round(rails.flatMap((r) => r.beds ?? []).filter((b) => b[2] === bed).reduce((n, b) => n + b[1] - b[0], 0));
+console.log(`  light rail beds, metres of track: cobbles ${bedMetres('sett')}, crossing streets ${bedMetres('street')}, concrete ${bedMetres('slab')}; ${setts.length} cobbled streets`);
 console.log(`  transit: ${stations.length} stations and landings, ${entrances.length} PATH entrances, ${rails.length} track pieces, ${platforms.length} platforms, ${busRoutes.length} bus routes, ${busStops.length} bus stops, ${ferries.length} ferry routes`);
 
 // ---------------------------------------------------------------- trees
@@ -1055,8 +1118,8 @@ const layers = [
     id: 'transit', title: 'PATH, Light Rail, buses & ferries', file: 'public/data/transit.json', group: 'Transit', source: 'OpenStreetMap railway, public_transport and route relations', ...OSM,
     snapshot: osmSnap, featureCount: stations.length + busStops.length + entrances.length + rails.length + platforms.length, provenance: 'measured+estimated+illustrative',
     breakdown: { stationsAndLandings: stations.length, pathEntrances: entrances.length, trackPieces: rails.length, platforms: platforms.length, busStops: busStops.length, busRoutes: busRoutes.length, ferryRoutes: ferries.length },
-    estimated: 'A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams.',
-    notes: 'Canopies are mapped outlines at their lidar height. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams, inside and out, are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.',
+    estimated: 'A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams. Paved track ends where the 2025 aerial shows ties begin; what it is paved with at Marin Boulevard and Harborside is not known, so it is drawn as concrete.',
+    notes: 'Canopies are mapped outlines at their lidar height. Along Essex and Hudson Streets the rails are set in cobblestones, as a resident says and OpenStreetMap tags on Essex Street; the size and colour of the stones are illustrative. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams, inside and out, are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.',
     gaps: 'PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.',
   },
   ...(!skyline ? [] : [{

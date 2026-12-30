@@ -127,6 +127,10 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 ## Transit
 
 - **Bus stops** list the routes mapped within 14 m. This is an *estimate* by position.
+- **Track** follows OpenStreetMap, with corners rounded by at most 0.3 m, because rails bend and the mapped line is made of straight pieces.
+- **Paved track** is listed under `trackBeds` in `config/local_features.json`. A resident says, with a photograph, that the rails run through cobblestones and that cars share the track on Essex Street. OpenStreetMap agrees: it tags Essex Street `surface=paving_stones` and `embedded_rails=light_rail`. The paved stretch was measured on the 2025 state aerial, where ties show at both ends of it. At Marin Boulevard and Harborside the aerial shows paving but not what kind, so concrete is *estimated*. Everywhere else has ties in gravel.
+- Where an asphalt street crosses the cobbles its surface is drawn through, an *estimate*. The size and colour of the stones and the rails' profile are *illustrative*.
+- A street mapped as `paving_stones` is drawn as cobbles only if it shares the track or carries on from a street that does.
 - **Platforms** are drawn 0.33 m above the rail, a typical low-floor height. *Estimated*.
 - **Open roofs**: a mapped building that lies on a Light Rail platform, or is tagged as a shelter, is drawn as a roof on posts. Shelters with no measured height are 2.6 m, *estimated*.
 - A ferry landing lists the routes that begin or end within 40 m of it.

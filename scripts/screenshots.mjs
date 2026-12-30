@@ -327,6 +327,8 @@ try {
   await shot('55-sussex-street', () => window.ob.walkAt(22, -55.3, 99, 0.02));
   await shot('56-sussex-brick', () => window.ob.walkAt(84, -56.5, 30, 0.1));
   await shot('59-grand-street', () => { const b = window.ob.world.buildings.find((b) => b.address === '104 Grand Street'), f = window.ob.buildings.facades, s = f.stoops.find((s) => window.ob.world.buildings[s.bi] === b), x = s.w.ax + s.w.dx * s.mid + s.w.dy * 10 - s.w.dx * 7, y = s.w.ay + s.w.dy * s.mid - s.w.dx * 10 - s.w.dy * 7; window.ob.walkAt(x, y, (Math.atan2(s.w.ax + s.w.dx * s.mid - x, s.w.ay + s.w.dy * s.mid - y) * 180 / Math.PI + 360) % 360, 0.14); });
+  await shot('64-track-in-cobbles', () => window.ob.walkAt(247, -160, 190, -0.12));
+  await shot('65-essex-street', () => window.ob.walkAt(-150, -190, 98, -0.1));
   await shot('63-trader-joes', () => window.ob.walkAt(233, -122, 235, 0.14));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));

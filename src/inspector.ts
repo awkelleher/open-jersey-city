@@ -206,6 +206,7 @@ export function renderInspector(sel: Selection, world: World): string {
           ['One-way', r.oneway ? 'Yes' : undefined],
           ['Speed limit', esc(r.maxspeed)],
           ['Surface', esc(r.surface)],
+          ['Shared with', r.tracks ? 'Light Rail: tracks in the street' : undefined],
           ['Bike facility', esc(r.bike)],
           ['OSM width tag', r.osmWidthSuspect ? `${esc(r.osmWidthSuspect)} <small>ignored: looks like a right-of-way width</small>` : undefined],
           ['Bridge', r.bridge ? 'Yes' : undefined],

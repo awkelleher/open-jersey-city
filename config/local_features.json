@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named. 'buildings' are ones missing from OpenStreetMap: each is drawn from the outline of its tax lot, only where the lidar shows a roof over that lot.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'trackBeds' are stretches of light rail set in paving, between two points on the line; the rest has ties in gravel. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named. 'buildings' are ones missing from OpenStreetMap: each is drawn from the outline of its tax lot, only where the lidar shows a roof over that lot.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -92,6 +92,56 @@
     "source": "Local knowledge, with a photograph",
     "date": "2026-12-30"
   },
+  "trackBeds": [
+    {
+      "id": "track-paulus-hook",
+      "bed": "sett",
+      "from": [
+        -74.04177,
+        40.713789
+      ],
+      "to": [
+        -74.034341,
+        40.717667
+      ],
+      "bedSrc": "verified",
+      "why": "A resident says the rails run through cobblestones here, with a photograph, and that cars share the track on Essex Street. OpenStreetMap tags Essex Street as paving stones with light rail tracks in it. Where the paving ends is read from the 2025 state aerial.",
+      "source": "Local knowledge, with a photograph; OpenStreetMap; New Jersey orthoimagery",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "track-marin",
+      "bed": "slab",
+      "from": [
+        -74.043943,
+        40.714519
+      ],
+      "to": [
+        -74.04287,
+        40.714399
+      ],
+      "bedSrc": "estimated",
+      "why": "The 2025 state aerial shows paved track through the station and across Marin Boulevard. What it is paved with is not known, so it is drawn as plain concrete.",
+      "source": "New Jersey orthoimagery",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "track-harborside",
+      "bed": "slab",
+      "from": [
+        -74.034029,
+        40.719111
+      ],
+      "to": [
+        -74.033948,
+        40.720471
+      ],
+      "bedSrc": "estimated",
+      "why": "The 2025 state aerial shows paved track around the station, partly in shadow. What it is paved with is not known, so it is drawn as plain concrete.",
+      "source": "New Jersey orthoimagery",
+      "date": "2026-12-30"
+    }
+  ],
   "openFronts": [
     {
       "id": "front-lobster-garage",

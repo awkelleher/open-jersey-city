@@ -448,7 +448,7 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   // Publishing: only by hand, and the link preview must point at this repository's own page.
   const repo = text('src/config.ts').match(/repoUrl: 'https:\/\/github\.com\/([\w-]+)\/([\w.-]+)'/), site = repo && `https://${repo[1]}.github.io/${repo[2]}/`, page = text('index.html');
   ok(site && page.includes(`property="og:url" content="${site}"`) && page.includes(`property="og:image" content="${site}share.jpg"`) && fs.existsSync(path.join(ROOT, 'public/share.jpg')), `the link preview points at ${site}`);
-  const on = text('.github/workflows/publish.yml').match(/^on:\n((?:[ \t].*\n|\n)+)/m)?.[1] ?? '';
+  const on = text('.github/workflows/publish.yml').replace(/\r/g, '').match(/^on:\n((?:[ \t].*\n|\n)+)/m)?.[1] ?? '';
   ok(/^\s*workflow_dispatch:\s*$/.test(on.replace(/#.*$/gm, '')), 'the site is published by hand only, never by a push');
   ok(/Open Brookline contributors/.test(text('LICENSE')) && /Permission is hereby granted/.test(text('LICENSE')), 'LICENSE keeps the original MIT notice');
   ok(/Open Brookline/.test(text('README.md')) && /Open Cambridge/.test(text('README.md')) && /ODbL/.test(text('README.md')), 'README credits Open Brookline, Open Cambridge and OpenStreetMap');

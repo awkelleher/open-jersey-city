@@ -132,7 +132,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A resident's corrections: Amelia's Bistro, Buddy's JC and Liberty Prime have closed, Viva Mexico Taqueria is My Mexico In Downtown, and Sky Thai is 62 Secret Kitchen. Bistro La Source, Speedy's and The Iron Monkey were already marked closed.
 - [x] 87 Sussex added. It is not on OpenStreetMap.
 - [x] Closed places no longer have a shop sign.
-- [ ] Mantra and Yaso are marked closed from listings and news; the resident has not said either way.
+- [x] Mantra has gone and Shoo Loong Kan has its space. Yaso stays closed: it is not on the resident's own list either.
 - [ ] Magnolia Bakery is due at 247 Washington Street in winter 2027.
 
 ## 2026-12-30: photo walls everywhere
@@ -141,3 +141,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Walls leave out relief and wear once they are too far away to show it, and railings are built only on stoops within about 60 m.
 - [x] On a simulated slow phone, loading takes 14.9 and 15.3 s, against 17.1 and 16.4 s before. Drawing costs about 6% more on average at phone settings, and up to about half more at very large sizes on a computer.
 - [ ] Not tried on a real phone.
+
+## 2026-12-30: restaurants, second pass
+
+- [x] A resident's list of 362 restaurants compared with the model: 60 are in the area. Names only were used, because the list was made from Google Places.
+- [x] New tenants: Perquín (was Speedy's), Shoo Loong Kan (was Mantra), The Indian Tapas (was Pizza Pie La Cantina).
+- [x] Added: Nigiri, South Lions, Muteki Ramen, &pizza, City Diner, Bistro La Source at 299 Marin, Ibby's Falafel, El Sazon De Las Americas and Grand Sichuan.
+- [ ] No building is mapped at 31 Montgomery Street, so City Diner has no front to put a sign on.
+- [ ] Left out: food trucks, and Vu at the Hyatt, which the hotel's own site now seems to call The Exchange.

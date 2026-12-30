@@ -1,0 +1,44 @@
+{
+  "about": "New places in spots whose old tenant has gone. The resident's list gave the names only: it was made from Google Places, so nothing else in it was copied.",
+  "corrections": [
+    {
+      "id": "c-20261230-perquin",
+      "target": "osm-node-9655078608",
+      "set": {
+        "name": "Perquín",
+        "address": "84 1/2 Morris Street"
+      },
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://jerseydigs.com/perquin-jersey-city-reopens/",
+      "date": "2026-12-30",
+      "note": "Reopened in October 2025 in the storefront Speedy's had left."
+    },
+    {
+      "id": "c-20261230-shoo-loong-kan",
+      "target": "osm-node-9661577655",
+      "set": {
+        "name": "Shoo Loong Kan",
+        "address": "253 Washington Street"
+      },
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://jerseydigs.com/shoo-loong-kan-hot-pot-jersey-city/",
+      "date": "2026-12-30",
+      "note": "Took the space Mantra had left."
+    },
+    {
+      "id": "c-20261230-indian-tapas",
+      "target": "osm-node-10101217081",
+      "set": {
+        "name": "The Indian Tapas",
+        "address": "101 Greene Street"
+      },
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://theindiantapas.com/",
+      "date": "2026-12-30",
+      "note": "At the address of Pizza Pie La Cantina Italiana, which directories list as closed. That it is the same storefront is an estimate."
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named.",
+  "about": "Things that no public dataset records, described by someone who knows the place. Each needs a source and a date. A fence runs along the mapped shoreline between the two features named in 'from' and 'to', by the shorter way. Leave gaps to the bake: it opens the fence at docks and paths. 'people' says who is out walking. 'robots' are the delivery robots on the same sidewalks. 'openFronts' are places whose front opens onto the street; positions run along the front (positive to the right when you face it) and out from it, in metres. 'places' are businesses missing from the map; each goes on the street front of the building named, or in the middle of a tax lot where no building is mapped.",
   "fences": [
     {
       "id": "fence-morris-canal-basin",
@@ -148,6 +148,114 @@
       "source": "Local knowledge",
       "sourceUrl": "https://87sussex.com/",
       "date": "2026-12-30"
+    },
+    {
+      "id": "local-nigiri",
+      "name": "Nigiri",
+      "kind": "restaurant",
+      "addr": "95 Greene Street",
+      "building": "bldg-w333171743",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from the restaurant's own site, and the building has the same one. Where it is along the front is estimated.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://www.nigirijc.com/"
+    },
+    {
+      "id": "local-south-lions",
+      "name": "South Lions",
+      "kind": "restaurant",
+      "addr": "105 Greene Street",
+      "building": "bldg-w259782475",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from the restaurant's own site. Two buildings share it: this is the larger, on the corner.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://jerseydigs.com/south-lions-dim-sum-jersey-city/"
+    },
+    {
+      "id": "local-muteki-ramen",
+      "name": "Muteki Ramen",
+      "kind": "restaurant",
+      "addr": "100 York Street",
+      "building": "bldg-w404929544",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from the restaurant's own site, and the building has the same one. Where it is along the front is estimated.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://mutekiramen.com/"
+    },
+    {
+      "id": "local-and-pizza",
+      "name": "&pizza",
+      "kind": "fast_food",
+      "addr": "30 Montgomery Street",
+      "building": "bldg-w259774432",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from the chain's own site, and the building has the same one. Where it is along the front is estimated.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://andpizza.com/locations/jersey-city-nj/"
+    },
+    {
+      "id": "local-bistro-la-source",
+      "name": "Bistro La Source",
+      "kind": "restaurant",
+      "addr": "299 Marin Boulevard",
+      "building": "bldg-w264970766",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from a news report. No building is mapped with it: this is the one on Marin Boulevard at that point.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://jerseydigs.com/bistro-la-source-jersey-city/"
+    },
+    {
+      "id": "local-ibbys-falafel",
+      "name": "Ibby's Falafel",
+      "kind": "restaurant",
+      "addr": "303 Grove Street",
+      "building": "bldg-w407233537",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from the restaurant's own site. Two buildings share it: this one has the front on Grove Street.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://ibbysfalafels.com/"
+    },
+    {
+      "id": "local-el-sazon",
+      "name": "El Sazon De Las Americas",
+      "kind": "restaurant",
+      "addr": "305 Grove Street",
+      "building": "bldg-w407250224",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from the restaurant's own site. Three buildings share it: this one is on Grove Street and has no other shop.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://elsazonnj.com/"
+    },
+    {
+      "id": "local-grand-sichuan",
+      "name": "Grand Sichuan",
+      "kind": "restaurant",
+      "addr": "342 Grove Street",
+      "building": "bldg-w409608114",
+      "buildingSrc": "measured",
+      "buildingWhy": "The address is from the restaurant's own site, and the building has the same one. Where it is along the front is estimated.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://www.grandsichuannje.com/"
+    },
+    {
+      "id": "local-city-diner",
+      "name": "City Diner",
+      "kind": "restaurant",
+      "addr": "31 Montgomery Street",
+      "lot": "parcel-14501-1",
+      "buildingSrc": "estimated",
+      "buildingWhy": "The address is from news reports. No building is mapped there, so it is placed on the tax lot with that address and has no shopfront.",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "date": "2026-12-30",
+      "sourceUrl": "https://www.hobokengirl.com/city-diner-jersey-city/"
     }
   ]
 }

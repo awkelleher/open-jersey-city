@@ -156,7 +156,7 @@ export interface Poi extends Correctable {
   /** Reported closed or moved, with the page that says so. */
   closed?: string; closedSrc?: string;
   /** Not on the map: added from local knowledge. `placed` says how its building was chosen. */
-  local?: { source: string; sourceUrl?: string; date: string; placed: string };
+  local?: { source: string; sourceUrl?: string; date: string; placed: string; placedSrc: 'measured' | 'estimated' };
 }
 const FOOD = new Set(['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'food_court', 'biergarten', 'bakery']);
 export const isFood = (p: Poi) => FOOD.has(p.kind ?? '');

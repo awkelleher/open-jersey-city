@@ -86,6 +86,63 @@
         "closed": "Closed"
       },
       "file": "corrections/2026-12-30-paulus-hook-restaurants.json"
+    },
+    {
+      "id": "c-20261230-perquin",
+      "date": "2026-12-30",
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://jerseydigs.com/perquin-jersey-city-reopens/",
+      "note": "Reopened in October 2025 in the storefront Speedy's had left.",
+      "fields": [
+        "name",
+        "address"
+      ],
+      "target": "osm-node-9655078608",
+      "layer": "pois",
+      "set": {
+        "name": "Perquín",
+        "addr": "84 1/2 Morris Street"
+      },
+      "file": "corrections/2026-12-30-resident-restaurant-list.json"
+    },
+    {
+      "id": "c-20261230-shoo-loong-kan",
+      "date": "2026-12-30",
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://jerseydigs.com/shoo-loong-kan-hot-pot-jersey-city/",
+      "note": "Took the space Mantra had left.",
+      "fields": [
+        "name",
+        "address"
+      ],
+      "target": "osm-node-9661577655",
+      "layer": "pois",
+      "set": {
+        "name": "Shoo Loong Kan",
+        "addr": "253 Washington Street"
+      },
+      "file": "corrections/2026-12-30-resident-restaurant-list.json"
+    },
+    {
+      "id": "c-20261230-indian-tapas",
+      "date": "2026-12-30",
+      "method": "documentary",
+      "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
+      "sourceUrl": "https://theindiantapas.com/",
+      "note": "At the address of Pizza Pie La Cantina Italiana, which directories list as closed. That it is the same storefront is an estimate.",
+      "fields": [
+        "name",
+        "address"
+      ],
+      "target": "osm-node-10101217081",
+      "layer": "pois",
+      "set": {
+        "name": "The Indian Tapas",
+        "addr": "101 Greene Street"
+      },
+      "file": "corrections/2026-12-30-resident-restaurant-list.json"
     }
   ],
   "errors": []

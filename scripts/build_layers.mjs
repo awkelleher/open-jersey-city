@@ -480,10 +480,10 @@ for (const e of poiRaw) {
 }
 // Businesses nobody has mapped, from config/local_features.json.
 for (const p of JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'local_features.json'), 'utf8')).places) {
-  const b = buildings.find((f) => f.id === p.building), link = LINKS.places[p.id];
-  if (!b) throw new Error(`${p.id}: no building ${p.building}`);
-  const [x, y] = b.c;
-  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy } });
+  const b = buildings.find((f) => f.id === p.building), lot = parcels.findIndex((f) => f.id === p.lot), link = LINKS.places[p.id];
+  if (!b && lot < 0) throw new Error(`${p.id}: no building ${p.building ?? ''} or lot ${p.lot ?? ''}`);
+  const [x, y] = b ? b.c : ringCentroid(parcelPolys[lot][0][0]);
+  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc } });
 }
 // Anything standing on a pier is placed on its deck.
 const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
@@ -738,7 +738,13 @@ for (const p of pois) {
   if (bi < 0) { shopless++; continue; }
   const walls = wallsOf(bi).filter((w) => w.len >= 2);
   const street = walls.filter((w) => faces[bi].some((a) => turn(a, Math.atan2(w.ny, w.nx) * 180 / Math.PI) < 35));
-  const w = (street.length ? street : walls).sort((a, b) => segDist(p.x, p.y, a) - segDist(p.x, p.y, b))[0];
+  let w = (street.length ? street : walls).sort((a, b) => segDist(p.x, p.y, a) - segDist(p.x, p.y, b))[0];
+  if (p.local) { // no mapped spot: the part of its own street's front that is farthest from the other shops
+    const own = streetKey(p.addr), spot = walls.filter((q) => streetKey(streetFrom(bi, q)) === own).flatMap((q) => [.2, .35, .5, .65, .8].map((k) => ({ q, x: q.ax + (q.bx - q.ax) * k, y: q.ay + (q.by - q.ay) * k })))
+      .map((s) => ({ ...s, room: Math.min(14, ...shopsOf[bi].map((o) => Math.hypot(o.x - s.x, o.y - s.y))), off: Math.hypot(s.x - p.x, s.y - p.y) })).sort((a, b) => b.room - a.room || a.off - b.off)[0];
+    if (spot) { w = spot.q; p.x = r1(spot.x); p.y = r1(spot.y); }
+    else console.log(`   ! ${p.name}: no wall on its own street`);
+  }
   const t = Math.max(0, Math.min(1, ((p.x - w.ax) * (w.bx - w.ax) + (p.y - w.ay) * (w.by - w.ay)) / w.len ** 2));
   shopsOf[bi].push({ name: p.name, poi: p.id, shut: p.closed ? true : undefined, local: p.local ? true : undefined, x: r1(w.ax + (w.bx - w.ax) * t), y: r1(w.ay + (w.by - w.ay) * t) });
 }

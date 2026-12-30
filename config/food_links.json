@@ -41,7 +41,7 @@
     "osm-node-9654087802": {"name":"Bobwhite Counter","website":"https://www.bobwhitecounter.com/","how":"opened"},
     "osm-node-9654087803": {"name":"Krispy Pizza","website":"https://www.krispypizza.com/","menu":"https://www.krispypizza.com/jersey-city-menu","how":"opened"},
     "osm-node-9654087804": {"name":"Yaso","website":null,"closed":"Closed, and replaced by East Hudson Café","source":"https://jerseydigs.com/east-hudson-cafe-jersey-city/"},
-    "osm-node-9655078608": {"name":"Speedy's Burgers & Bowls","website":null,"closed":"Left Paulus Hook for Journal Square, then closed in July 2026","source":"https://patch.com/new-jersey/jersey-city/amp/34568048/nj-burger-restaurant-run-by-nyc-owner-closes-for-good-heres-why"},
+    "osm-node-9655078608": {"name":"Perquín","website":"https://perquinjc.com/","how":"opened","note":"Was Speedy's Burgers & Bowls."},
     "osm-node-9655078609": {"name":"White Star","website":"https://www.whitestarbar.com/location/white-star-warren-st/","menu":"https://www.whitestarbar.com/location/white-star-warren-st/#dinner-menu-warren","how":"opened"},
     "osm-node-9659314876": {"name":"Semicolon Cafe","website":"https://www.semicoloncafe.com/nj-jerser-city","menu":"https://www.semicoloncafe.com/drinks","how":"opened"},
     "osm-node-9659314879": {"name":"Maman","website":"https://mamannyc.com/locations/jersey-city","menu":"https://order.mamannyc.com/109/jersey-city","how":"opened"},
@@ -52,7 +52,7 @@
     "osm-node-9659618269": {"name":"Subway","website":"https://restaurants.subway.com/united-states/nj/jersey-city/1-exchange-pl","menu":"https://www.subway.com/en-us/menunutrition/menu","how":"opened"},
     "osm-node-9659618270": {"name":"Honshu Sushi","website":"https://www.honshulounge.com/","menu":"https://www.honshulounge.com/menu/","how":"opened"},
     "osm-node-9661577654": {"name":"Buddy's JC","website":null,"note":"Closed: see corrections/."},
-    "osm-node-9661577655": {"name":"Mantra","website":null,"closed":"Listed as permanently closed","source":"https://www.opentable.com/r/mantra-restaurant-jersey-city"},
+    "osm-node-9661577655": {"name":"Shoo Loong Kan","website":"https://shooloongkan.us/locations/","menu":"https://shooloongkan.us/menu/","how":"opened","note":"Was Mantra."},
     "osm-node-9661577656": {"name":"Greene Hook Bar & Kitchen","website":"https://greenehook.com/","menu":"https://greenehook.com/menus/late-night","how":"opened"},
     "osm-node-9661577657": {"name":"RoofTop at Exchange Place","website":"https://www.rooftopxp.com/","how":"search"},
     "osm-node-9661577658": {"name":"Liberty Prime Steakhouse","website":null,"note":"Closed: see corrections/."},
@@ -73,7 +73,7 @@
     "osm-node-10078964009": {"name":"Two Boots Pizza","website":"https://twoboots.com/","menu":"https://twoboots.com/menu/","how":"search"},
     "osm-node-10078964011": {"name":"One Dee Siam","website":"https://www.onedeesiam.com/","menu":"https://drive.google.com/file/d/14pyK15XwYCsJafnTBnRCpf0FWxnP81Yj/view","how":"opened"},
     "osm-node-10078964012": {"name":"The Ashford","website":"https://www.theashfordjc.com/","menu":"https://www.theashfordjc.com/menus/","how":"opened"},
-    "osm-node-10101217081": {"name":"Pizza Pie La Cantina Italiana","website":null},
+    "osm-node-10101217081": {"name":"The Indian Tapas","website":"https://theindiantapas.com/","menu":"https://theindiantapas.com/menu","how":"search","note":"Was Pizza Pie La Cantina Italiana."},
     "osm-node-10724806705": {"name":"Porta","website":"https://www.pizzaporta.com/jersey-city","menu":"https://www.pizzaporta.com/menus","how":"opened"},
     "osm-node-10743675283": {"name":"Gotan","website":"https://www.gotancafe.com/","how":"opened"},
     "osm-node-11048343459": {"name":"Bareburger","website":"https://bareburger.com/","menu":"https://bareburger.com/menu/","how":"opened"},
@@ -98,6 +98,15 @@
     "osm-way-277479645": {"name":"Maritime Parc","website":"https://www.maritimeparc.com/","how":"opened"},
     "osm-way-327704394": {"name":"Surf City","website":"https://surfcitybar.com/","menu":"https://surfcitybar.com/menu/","how":"opened"},
     "osm-way-1076697341": {"name":"Lobster Garage","website":null},
-    "local-87-sussex": {"name":"87 Sussex","website":"https://87sussex.com/","menu":"https://87sussex.com/menus/dinner/","how":"opened"}
+    "local-87-sussex": {"name":"87 Sussex","website":"https://87sussex.com/","menu":"https://87sussex.com/menus/dinner/","how":"opened"},
+    "local-nigiri": {"name":"Nigiri","website":"https://www.nigirijc.com/","menu":"https://www.nigirijc.com/menus/","how":"opened"},
+    "local-south-lions": {"name":"South Lions","website":"https://www.southlionsusa.com/","menu":"https://www.southlionsusa.com/jersey-city-menu/","how":"search"},
+    "local-muteki-ramen": {"name":"Muteki Ramen","website":"https://mutekiramen.com/","how":"opened"},
+    "local-and-pizza": {"name":"&pizza","website":"https://andpizza.com/locations/jersey-city-nj/","menu":"https://andpizza.com/menu-listing/","how":"opened"},
+    "local-city-diner": {"name":"City Diner","website":null},
+    "local-bistro-la-source": {"name":"Bistro La Source","website":null,"note":"Its own site was an empty page."},
+    "local-ibbys-falafel": {"name":"Ibby's Falafel","website":"https://ibbysfalafels.com/","menu":"https://www.getsauce.com/order/ibbys-falafel/menu","how":"opened"},
+    "local-el-sazon": {"name":"El Sazon De Las Americas","website":"https://elsazonnj.com/","menu":"https://elsazonnj.com/menus","how":"opened"},
+    "local-grand-sichuan": {"name":"Grand Sichuan","website":"https://www.grandsichuannje.com/","menu":"https://www.grandsichuannje.com/menu/","how":"opened"}
   }
 }

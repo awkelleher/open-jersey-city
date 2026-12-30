@@ -241,7 +241,7 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="insp-kind">Place</div>
         <h2 class="insp-title">${esc(p.name)}</h2>
         <p class="insp-sub">${esc([p.kind?.replace(/_/g, ' '), p.addr].filter(Boolean).join(' · '))}</p>
-        <div class="badges">${p.local ? badge('verified', 'Local knowledge') + badge('estimated', 'Building: estimated') : badge('measured', 'OpenStreetMap')}${p.verified ? badge('verified', 'Community-verified') : ''}</div>
+        <div class="badges">${p.local ? badge('verified', 'Local knowledge') + badge(p.local.placedSrc, p.local.placedSrc === 'measured' ? 'Building: by address' : 'Building: estimated') : badge('measured', 'OpenStreetMap')}${p.verified ? badge('verified', 'Community-verified') : ''}</div>
         ${closedNote(p)}
         ${p.baseline?.name ? `<p class="src-note">On the map as ${esc(p.baseline.name)}.</p>` : ''}
         ${p.local ? `<p class="src-note">Not on the map. ${esc(p.local.placed)}</p>` : ''}

@@ -222,6 +222,7 @@ try {
   await goto('87 Sussex'); await page.waitForTimeout(300);
   assert((await chips()).some((c) => /^Menu/.test(c.text) && /87sussex\.com/.test(c.href)), 'a place added from local knowledge has its menu');
   await shot('58-87-sussex', () => { const { x, y } = window.ob.buildings.facades.fronts.get('local-87-sussex'); window.ob.walkAt(x + 4, y + 9.5, 202, 0.1); });
+  await shot('60-perquin', () => { const f = window.ob.buildings.facades.fronts.get(window.ob.world.places.pois.find((p) => p.name === 'Perquín').id); window.ob.walkAt(f.x + f.nx * 11 + f.ny * 3, f.y + f.ny * 11 - f.nx * 3, (Math.atan2(-f.nx * 11 - f.ny * 3, -f.ny * 11 + f.nx * 3) * 180 / Math.PI + 360) % 360, 0.1); });
   await goto("Buddy's JC"); await page.waitForTimeout(300);
   assert((await chips()).some((c) => /^Reported closed/.test(c.text) && /Buddy/.test(c.text) && !c.href), 'a place a resident says has closed links nowhere');
   await goto('The Iron Monkey'); await page.waitForTimeout(300);

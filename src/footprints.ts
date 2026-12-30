@@ -61,8 +61,8 @@ export class Footprints {
   }
 
   /** Is (x, y) inside a wall for someone at street level? Courtyards and ground-level tiers are open, and so are some rooms on foot. */
-  wall(x: number, y: number, onFoot = false) {
-    if (this.clutter.some((c) => c(x, y))) return true;
+  wall(x: number, y: number, onFoot = false, clutter = true) {
+    if (clutter && this.clutter.some((c) => c(x, y))) return true;
     const i = this.at(x, y);
     if (onFoot && i >= 0 && this.rooms.get(i)?.free(x, y)) return false;
     return i >= 0 && (!this.roofAt || this.roofAt(i, x, y) > this.buildings[i].gnd + 1);

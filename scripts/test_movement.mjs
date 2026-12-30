@@ -628,6 +628,8 @@ async function streetLife() {
     out.table = go(-3.45, 4, 0, 3);
     G.update(9 * 60); out.shut = go(0, 6, 0, 4);
     G.update(14 * 60); out.wall = go(5.4, 2.4, 0, 3);
+    // from among the tables, all along the front: out of a table, but never through the wall beside the door
+    out.through = []; for (let a = -7; a <= 7; a += 0.2) if (Math.abs(a) > 2.2) { const w = go(a, 2.6, 0, 3); if (w.out < 0) out.through.push(+a.toFixed(1)); }
     ob.setMode('atlas'); ob.select(G.venue.building, false);
     out.record = document.querySelector('#inspector').innerText;
     return out;
@@ -636,7 +638,7 @@ async function streetLife() {
   assert(r.drawn > 20 && r.faces > 3 && r.hidden === false, `people are drawn and can be switched off: ${JSON.stringify([r.drawn, r.faces, r.hidden])}`);
   for (const w of r.walks) assert(w.parties > 10 && w.stuck === 0 && w.shut / w.seen < 0.01, `walkers keep moving and out of walls: ${JSON.stringify(w)}`);
   assert(r.inside.out < -3 && r.inside.out > -5.3 && Math.abs(r.inside.height) < 0.1, `you can walk in as far as the bar: ${JSON.stringify(r.inside)}`);
-  assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall])}`);
+  assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0 && !r.through.length, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall, r.through])}`);
   assert(/garage door/.test(r.record) && /Local knowledge/i.test(r.record) && /Illustrative/i.test(r.record), 'the record says where the open front comes from');
   console.log(`street life passed: ${r.day[0]} parties by day, ${r.night[0]} at 3 am; the bar stops you ${(-r.inside.out).toFixed(1)} m inside`);
   await page.close();

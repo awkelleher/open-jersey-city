@@ -38,8 +38,8 @@ export class WalkControls {
     }, () => {});
   }
 
-  private barrier(x: number, y: number): typeof this.stopped {
-    const wall = [[0, 0], [REACH, 0], [-REACH, 0], [0, REACH], [0, -REACH]].some(([dx, dy]) => this.fp.wall(x + dx, y + dy, true));
+  private barrier(x: number, y: number, clutter = true): typeof this.stopped {
+    const wall = [[0, 0], [REACH, 0], [-REACH, 0], [0, REACH], [0, -REACH]].some(([dx, dy]) => this.fp.wall(x + dx, y + dy, true, clutter));
     return wall || this.land.fenced(x, y) ? 'wall' : this.land.outside(x, y) ? 'edge' : this.land.wet(x, y) ? 'water' : '';
   }
 
@@ -109,9 +109,11 @@ export class WalkControls {
       const steps = Math.ceil(speed / 0.3), d = speed / steps / Math.hypot(f, s);
       for (let i = 0; i < steps; i++) {
         const dx = (fx * f + rx * s) * d, dy = (fy * f + ry * s) * d;
-        const stuck = !!this.barrier(x, y); // started somewhere closed off: let the walker out
-        this.stopped ||= stuck ? '' : this.barrier(x + dx, y + dy);
-        [x, y] = this.fp.slide(x, y, dx, dy, (px, py) => !stuck && !!this.barrier(px, py));
+        // started somewhere closed off: let the walker out, but out of a table is not through a wall
+        const inside = !!this.barrier(x, y, false), clutter = !this.barrier(x, y);
+        const stops = (px: number, py: number) => (inside ? '' : this.barrier(px, py, clutter));
+        this.stopped ||= stops(x + dx, y + dy);
+        [x, y] = this.fp.slide(x, y, dx, dy, (px, py) => !!stops(px, py));
       }
       this.camera.position.x = x;
       this.camera.position.z = -y;

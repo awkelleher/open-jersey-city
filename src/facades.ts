@@ -5,7 +5,7 @@
 import { PHOTO, PHOTO_GLSL, photoKey } from './photos';
 import type { Front } from './nearby';
 import * as THREE from 'three';
-import type { Building, Facade, Porch, Roof, Venue, Relief, Zone } from './data';
+import type { Building, Facade, FireEscape, FrontSteps, Porch, Roof, Venue, Relief, Zone } from './data';
 import { ridged } from './roofs';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
@@ -134,7 +134,7 @@ class Buffers {
   }
 }
 
-interface Stoop { bi: number; w: Wall; g: number; mid: number; step: number; n: number; run: number; stone: THREE.Color }
+interface Stoop { bi: number; w: Wall; g: number; mid: number; step: number; n: number; run: number; stone: THREE.Color; /** from the middle to a railing */ half?: number }
 const CELL = 24, NEAR = 60; // metres: stoops are grouped in squares, and those within NEAR get their railings
 interface Sign { poi?: string; serif?: boolean; fit?: boolean; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string; /** letters fixed to the wall, this tall, in place of a board */ letters?: number }
 export interface FacadeStats { walls: number; doors: number; shops: number; stoops: number; signs: number; triangles: number }
@@ -227,6 +227,8 @@ export class FacadeLayer {
 
     for (const r of f.relief ?? []) this.relief(bi, r, detail);
     for (const p of f.porches ?? []) this.porch(bi, p, detail);
+    for (const s of f.steps ?? []) this.frontSteps(bi, s, detail);
+    for (const e of f.escapes ?? []) this.escape(bi, e, detail);
     for (const l of f.letters ?? []) this.signs.push({ poi: l.poi, name: l.text, wall: lineWall(l.line), g: b.gnd, u: l.u, z: l.z, wide: l.wide, color: l.colour, letters: l.tall, serif: l.serif, fit: l.fit });
     for (const r of f.roofs ?? []) this.slopes(bi, r, detail, f.roofs!.filter((q) => q !== r && q.eave > r.eave));
     for (const block of this.blocks[bi]) {
@@ -345,6 +347,10 @@ export class FacadeLayer {
         if (q.arch) {
           const p = (i: number) => { const t = Math.PI * i / 10; return [u + Math.cos(t) * q.arch!, z0 + Math.sin(t) * q.arch!, q.out / 2]; };
           for (let i = 0; i < 10; i++) d.bar(w, g, p(i), p(i + 1), q.wide ?? .2, c, bi);
+        } else if (q.pickets) {
+          const a = u - (q.wide ?? w.len) / 2, b = u + (q.wide ?? w.len) / 2, n = Math.max(1, Math.round((b - a) / .14));
+          for (const h of [z0 + .12, z1 - .12]) d.bar(w, g, [a, h, q.out], [b, h, q.out], .04, c, bi);
+          for (let i = 0; i <= n; i++) { const p = a + (b - a) * i / n; d.bar(w, g, [p, z0, q.out], [p, z1 + (i % 14 ? 0 : .12), q.out], i % 14 ? .02 : .06, c, bi); }
         } else if (q.round) d.shaft({ ...w, ax: w.ax + w.dy * q.out, ay: w.ay - w.dx * q.out }, g, u, z0, z1, q.wide! / 2, c, bi);
         else {
           const wide = q.wide ?? w.len + q.out * 2;
@@ -418,7 +424,6 @@ export class FacadeLayer {
       }
     }
   }
-  /** A three-cornered balcony: deepest at one end of the wall, running out to nothing. */
   /** Balconies one above another, with white rails and a post at the open corner. */
   private porch(bi: number, p: Porch, d: Buffers) {
     const w = lineWall(p.line), g = this.buildings[bi].gnd, slab = new THREE.Color(p.colour), rail = new THREE.Color(p.rail), end = p.open === 'end' ? w.len - .08 : .08, face = p.deep - .06;
@@ -430,6 +435,34 @@ export class FacadeLayer {
     }
     if (p.open) d.box(w, g, p.open === 'end' ? w.len - .16 : .16, 7.5, p.deep - .16, .24, 15, .24, slab, bi);
   }
+  /** Steps to a front door seen in a photograph. */
+  private frontSteps(bi: number, s: FrontSteps, d: Buffers) {
+    const w = lineWall(s.line), g = this.buildings[bi].gnd, stone = new THREE.Color(s.colour), n = Math.max(2, Math.round(s.z / .19)), tread = s.run / (n - 1);
+    d.box(w, g, s.at, s.z / 2 - .02, .3, s.wide + .1, s.z, .7, stone, bi);
+    for (let i = 1; i < n; i++) { const h = s.z * (n - i) / n; d.box(w, g, s.at, h / 2, .6 + tread * (i - .5), s.wide - .1, h, tread, stone, bi); }
+    if (s.cheeks) for (const side of [-1, 1]) {
+      const u = s.at + side * (s.wide / 2 + .06), end = .6 + s.run;
+      d.bar(w, g, [u, s.z + .3, .1], [u, s.z + .3, .62], .26, stone, bi); d.bar(w, g, [u, s.z + .3, .6], [u, .5, end], .26, stone, bi); d.bar(w, g, [u, s.z - .02, .6], [u, .2, end], .26, stone, bi);
+      d.box(w, g, u, .45, end + .1, .34, .9, .34, stone, bi); d.box(w, g, u, .95, end + .1, .42, .1, .42, stone, bi);
+    } else this.stoops.push({ bi, w, g, mid: s.at, step: s.z, n, run: s.run, stone, half: s.wide / 2 - .06 });
+    this.stats.stoops++;
+  }
+  /** Landings, railings and stairs of black iron on the front of a building. */
+  private escape(bi: number, e: FireEscape, d: Buffers) {
+    const w = lineWall(e.line), g = this.buildings[bi].gnd, iron = new THREE.Color('#1c1e20'), mid = (e.from + e.to) / 2, long = e.to - e.from, face = e.deep - .04;
+    e.z.forEach((z, i) => {
+      for (const o of [.05, face]) d.bar(w, g, [e.from, z, o], [e.to, z, o], .07, iron, bi);
+      for (let o = .15; o < face; o += .13) d.bar(w, g, [e.from, z, o], [e.to, z, o], .04, iron, bi);
+      for (const u of [e.from + .15, e.to - .15]) d.bar(w, g, [u, z - .02, face], [u, z - .75, .03], .05, iron, bi);
+      for (const h of [.45, .92]) { d.bar(w, g, [e.from, z + h, face], [e.to, z + h, face], .035, iron, bi); for (const u of [e.from, e.to]) d.bar(w, g, [u, z + h, .03], [u, z + h, face], .035, iron, bi); }
+      for (let u = e.from; u < e.to + .01; u += long / Math.round(long / .16)) d.bar(w, g, [u, z, face], [u, z + .92, face], .02, iron, bi);
+      // stairs down, leaning one way and then the other
+      const low = i ? e.z[i - 1] : z - 2.6, way = i % 2 ? 1 : -1, a = mid - way * long * .3, b = mid + way * long * .22, n = Math.round((z - low) / .24);
+      for (const o of [face - .62, face - .1]) { d.bar(w, g, [a, z, o], [b, low, o], .06, iron, bi); d.bar(w, g, [a, z + .85, o], [b, low + .85, o], .03, iron, bi); }
+      for (let k = 1; k < n; k++) { const t = k / n; d.box(w, g, a + (b - a) * t, z + (low - z) * t, face - .36, .2, .03, .5, iron, bi); }
+    });
+  }
+  /** A three-cornered balcony: deepest at one end of the wall, running out to nothing. */
   private balcony(w: Wall, g: number, u: number, dir: number, h: number, long: number, d: Buffers, bi: number) {
     const slab = this.tmp.set('#a59a8e').clone(), rail = this.tmp.set('#c3ccd0').clone(), deep = 2.3, a = [TRIM, 1, 0, 1], b = [bi, 0, NONE, 1], s = [0, 0, 0, 0];
     const P = (along: number, off: number, z: number) => [w.ax + w.dx * (u + dir * along) + w.dy * off, w.ay + w.dy * (u + dir * along) - w.dx * off, g + z];
@@ -488,12 +521,12 @@ export class FacadeLayer {
   }
 
   /** Railings and treads of one stoop, drawn only when you are near it. */
-  private railings({ bi, w, g, mid, step, n, run, stone }: Stoop, d: Buffers) {
+  private railings({ bi, w, g, mid, step, n, run, stone, half = .69 }: Stoop, d: Buffers) {
     const iron = this.tmp.set('#1f2224');
     // Cast-iron rails: a newel at each end, balusters between, and a handrail on top.
     const rise = (o: number) => o < .6 ? step : step * (n - 1 - (n - 1) * Math.min(1, (o - .6) / run)) / n, end = .6 + run;
     for (const s of [-1, 1]) {
-      const u = mid + s * .69, top = step + .92, foot = .98;
+      const u = mid + s * half, top = step + .92, foot = .98;
       d.bar(w, g, [u, top, .06], [u, top, .62], .05, iron, bi);
       d.bar(w, g, [u, top, .62], [u, foot, end + .06], .05, iron, bi);
       d.bar(w, g, [u, step + .12, .06], [u, step + .12, .6], .025, iron, bi);
@@ -505,7 +538,7 @@ export class FacadeLayer {
       }
     }
     // each tread oversails the riser below it
-    for (let i = 0; i < n; i++) d.box(w, g, mid, step * (n - i) / n - .02, i ? .6 + run * (i - .5) / (n - 1) + .02 : .31, 1.36, .05, i ? run / (n - 1) + .04 : .62, stone, bi);
+    for (let i = 0; i < n; i++) d.box(w, g, mid, step * (n - i) / n - .02, i ? .6 + run * (i - .5) / (n - 1) + .02 : .31, half * 2 - .02, .05, i ? run / (n - 1) + .04 : .62, stone, bi);
   }
 
   /** Solid trim on street walls: cornices, sills, lintels, stoops and shop fascias. */
@@ -904,9 +937,9 @@ Surface surface() {
     }
     else if (style < 2.5 || style > 4.5 || shopGlass) bars = max(bars, 1.0 - smoothstep(.022, .022 + fw.x, abs(p.x - w * .5)));
     else if (style > 3.5) bars = max(bars, 1.0 - smoothstep(.03, .03 + fw.x, abs(p.x - w * (cell > .5 ? .34 : .66))));
-    if (segment && !units) bars = max(bars, max(1.0 - smoothstep(.13, .13 + fw.x, abs(p.x - w * .5)), 1.0 - smoothstep(.07, .07 + fw.y, abs(p.y - h * .68)))); // a thick post and a transom
-    if (segment && paint > 2.5) bars = max(bars, 1.0 - smoothstep(1.1, 1.1 + fw.y, p.y)); // a wooden panel under the glass
-    if (segment && paint > 1.5 && paint < 2.5) { // three painted doors under a transom
+    if (segment && !units && style > .5) bars = max(bars, max(1.0 - smoothstep(.13, .13 + fw.x, abs(p.x - w * .5)), 1.0 - smoothstep(.07, .07 + fw.y, abs(p.y - h * .68)))); // a thick post and a transom
+    if (segment && style > .5 && paint > 2.5) bars = max(bars, 1.0 - smoothstep(1.1, 1.1 + fw.y, p.y)); // a wooden panel under the glass
+    if (segment && style > .5 && paint > 1.5 && paint < 2.5) { // three painted doors under a transom
       float leaf = abs(fract(p.x / w * 3.0 + .5) - .5) * w / 3.0;
       bars = max(bars, max(1.0 - smoothstep(.16, .16 + fw.x, leaf), 1.0 - smoothstep(.55, .55 + fw.y, p.y)));
     }

@@ -677,6 +677,10 @@ for (const e of osmTrees.elements.filter((q) => q.type === 'node' && q.tags?.nat
   const [x, y] = project(e.lon, e.lat);
   if (!nearTree(x, y, 4)) addTree({ id: `tree-osm-${e.id}`, x: r1(x), y: r1(y), g: deckAt(x, y), leafType: e.tags.leaf_type, src: 'osm' });
 }
+// Trees the map still shows where the playground on the pier now is: the 2025 aerial photo has none there.
+const playground = LOCAL.promenade?.playground.ring.map(([lon, lat]) => project(lon, lat)), felled = playground ? trees.filter((t) => t.src === 'osm' && nearRing(t, playground)) : [];
+function nearRing(t, r) { return pointInPolygon([t.x, t.y], [r]) || r.some(([ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length], q = Math.max(0, Math.min(1, ((t.x - ax) * (bx - ax) + (t.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))); return Math.hypot(ax + (bx - ax) * q - t.x, ay + (by - ay) * q - t.y) < 2.5; }); }
+for (const t of felled) trees.splice(trees.indexOf(t), 1);
 // A tree mapped a little outside the shoreline stands on the bank, not in front of the sea wall.
 const BANK = 1, OFFSHORE = 3; // metres
 const pairsOf = (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]));
@@ -813,6 +817,9 @@ const objects = streetObjects(furniture, {
   Grid, rails, transitLines: [], roads, buildings, trees, stores: pois.filter((p) => p.cat === 'business'), busStops, inArea, bboxOf,
   chunk2: (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]])),
 }).filter((o) => o.provenance === 'measured' && !(o.kind === 'shelter' && buildings.some((b) => b.open && b.osm.id === o.id.replace(/^osm-(\w+)-/, '$1/')))); // those are drawn from their outlines
+const waves = new Set(LOCAL.promenade?.benches.wave.map((id) => `osm-${id.replace('/', '-')}`));
+for (const o of objects) if (waves.has(o.id)) Object.assign(o, { wave: true, angle: LOCAL.promenade.benches.facing });
+if (LOCAL.promenade && objects.filter((o) => o.wave).length !== waves.size) throw new Error('config/local_features.json promenade: a bench is not on the map');
 console.log('  street furniture', count(objects, (o) => o.kind));
 // Hydrants a resident has recorded, where the map has none.
 for (const h of LOCAL.hydrants) {
@@ -968,6 +975,7 @@ for (const q of LOCAL.fronts ?? []) {
   });
   if (q.unsigned) b.facade.unsigned = q.unsigned;
   if (q.roofs) b.facade.roofs = q.roofs.map((r) => ({ ...r, ring: local(r.ring) }));
+  for (const k of ['steps', 'escapes']) if (q[k]) b.facade[k] = q[k].map((p) => ({ ...p, line: local(p.line) }));
   if (q.porches) b.facade.porches = q.porches.map((p) => ({ ...p, line: local(p.line) }));
   if (q.yard) b.facade.yard = { ...q.yard, axis: local(q.yard.axis) };
   if (q.floors) Object.assign(b.facade, { floors: q.floors, floorsSrc: 'verified', floorsWhy: 'counted in a resident\'s photograph' });
@@ -1104,6 +1112,29 @@ const landmarks = Object.fromEntries((LOCAL.landmarks ?? []).map(({ at, osm, bui
   return [k.id, { ...k, id: poi.id, x, y, ground: poi.g, wall: toLocal(wall), seats: seats.map(toLocal) }];
 }));
 
+// What stands along the water at Exchange Place, for src/promenade.ts: every `at` becomes x and y.
+const promenade = LOCAL.promenade && (({ posts, seatWalls, walkways, memorial: m, pier, umbrellas, twinLamps, pavilions, furniture: f, playground: q, hand }) => {
+  const spot = ({ at, ...k }) => { const [x, y] = toLocal([at]); return { x, y, ...k }; }, xyz = ([lon, lat, z]) => [...toLocal([[lon, lat]]), z];
+  const park = landcover.find((l) => l.id === `osm-${pier.osm.replace('/', '-')}`), poi = pois.find((p) => p.id === `osm-${m.osm.replace('/', '-')}`);
+  if (!park || !poi) throw new Error('config/local_features.json promenade: the pier or the memorial is not among the mapped places');
+  Object.assign(poi, { drawnFrom: m.source, drawnWhy: m.why });
+  return {
+    posts: posts.at.map(spot), seatWalls: seatWalls.lines.map((l) => ({ line: toLocal(l) })),
+    walkways: walkways.map(({ id, roof, columns, top, thick }) => ({ id, roof: toLocal(roof), top, thick, columns: toLocal(columns) })),
+    memorial: { stone: spot(m.stone), beams: m.beams.map((b) => ({ ...b, path: b.path.map(xyz) })), poles: m.poles.map(spot), steps: { ...m.steps, line: toLocal(m.steps.line), back: toLocal(m.steps.back), rail: toLocal([m.steps.rail]) } },
+    pier: { ring: park.rings[0], middle: toLocal([pier.middle]), along: pier.along }, umbrellas: umbrellas.at.map(spot), twinLamps: twinLamps.at.map(spot),
+    pavilions: pavilions.map((p) => {
+      const b = buildings.find((o) => o.id === p.building);
+      if (!b?.open) throw new Error(`config/local_features.json promenade: ${p.building} is not an open roof`);
+      Object.assign(b, { drawn: 'promenade' });
+      return { building: b.id, ring: b.rings[0], peak: toLocal([p.peak]), eave: p.eave, top: p.top };
+    }),
+    tables: toLocal(f.tables), benches: f.benches.map(spot),
+    playground: { ring: toLocal(q.ring), fence: toLocal(q.fence), tower: toLocal([q.tower]), turn: q.turn, slide: q.slide.map(xyz), chute: toLocal([q.chute]), small: toLocal([q.small]), planters: q.planters.map(toLocal), pots: toLocal(q.pots) },
+    hand: { ...spot(hand), source: undefined, why: undefined },
+  };
+})(LOCAL.promenade);
+
 // ---------------------------------------------------------------- street life known locally
 const life = {
   people: (({ ring, withDogStrollerOrChild: share, ...p }) => ({ ...p, share, ring: ring.flatMap(([lon, lat]) => project(lon, lat)).map(r1) }))(LOCAL.people),
@@ -1171,7 +1202,7 @@ W('landcover.json', { count: landcover.length, features: landcover, waterways: [
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
 W('objects.json', { count: objects.length, features: objects });
-W('places.json', { neighborhoods, pois, historic: [], clock, landmarks });
+W('places.json', { neighborhoods, pois, historic: [], clock, landmarks, promenade });
 if (skyline) W('skyline.json', { count: skyline.features.length, features: skyline.features, shores, ...(statue ? { statue } : {}) });
 W('search.json', search);
 W('tour.json', tour);

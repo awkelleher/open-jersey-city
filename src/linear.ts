@@ -477,7 +477,22 @@ function layTrack(rails: Rail[], track: RibbonBuilder, sides: RibbonBuilder, gro
 
 export interface StreetLayers { streets: THREE.Mesh; bike: THREE.Mesh; roadTop: Top; setRealistic: (on: boolean) => void }
 
-export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, rails: World['transit']['rails']): Promise<StreetLayers> {
+/** The stretches of a line that are not under boards (a pier's floor is its path). */
+function outside(c: number[], under: (x: number, y: number) => boolean): number[][] {
+  if (!c.some((_, i) => i % 2 === 0 && under(c[i], c[i + 1]))) return [c];
+  const runs: number[][] = [];
+  let run: number[] = [];
+  for (let i = 0; i + 3 < c.length; i += 2) {
+    const [ax, ay, bx, by] = c.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / .5));
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n;
+      if (!under(x, y)) run.push(x, y); else if (run.length) { runs.push(run); run = []; }
+    }
+  }
+  runs.push(run);
+  return runs.filter((q) => q.length > 3);
+}
+export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, rails: World['transit']['rails'], boarded?: (x: number, y: number) => boolean): Promise<StreetLayers> {
   const sb = new RibbonBuilder(ground);
   const bb = new RibbonBuilder(ground);
   const c = new THREE.Color(), rc = new THREE.Color();
@@ -519,7 +534,7 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
     const lift = r.kind === 'road' ? 0.3 : 0.4;
     const major = ['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link'].includes(r.hw);
     const flags = r.kind === 'road' ? (!r.oneway && (major || (r.lanes ?? 0) >= 2 && r.hw !== 'residential') ? 1 : 0) | (r.oneway && (r.lanes ?? 1) >= 2 ? 2 : 0) | (major ? 4 : 0) : 0;
-    sb.add(r.c, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [r.sett ? 12 : SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
+    for (const run of (r.kind === 'path' || r.kind === 'pedestrian') && boarded ? outside(r.c, boarded) : [r.c]) sb.add(run, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [r.sett ? 12 : SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
     // Bridge the orthophoto gap only on the road-facing side of parallel
     // sidewalks. Recess the infill below lane paint and the sidewalk lip.
     if(r.kind==='sidewalk') {

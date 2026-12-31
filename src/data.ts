@@ -42,7 +42,7 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; porches?: Porch[]; yard?: Courtyard; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; porches?: Porch[]; steps?: FrontSteps[]; escapes?: FireEscape[]; yard?: Courtyard; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
 }
 /** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. An arch or a gable stands on four corners, the first two along its front. */
 /** For `ridge`, a roof with a ridge (src/roofs.ts), the first side of `ring` runs along it: `ridge` is how far across it stands (0 to 1), `slope` its rise per metre on either side, `hips` how far in from each end it stops where that end slopes too, `side` the colour under it. */
@@ -52,10 +52,27 @@ export interface Relief {
   line: [number, number][]; /** stands free of the building, as a garden wall does */ loose?: boolean;
   parts: { /** the top climbs this much from one end to the other */ climb?: number; z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
     /** left out, it runs the whole length */ wide?: number; at?: number[]; /** repeated every so many metres */ every?: number;
-    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** laid in brick, like the wall */ brick?: boolean }[];
+    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** laid in brick, like the wall */ brick?: boolean; /** an iron fence, `out` from the wall */ pickets?: boolean }[];
 }
 /** Balconies one above another. `line` runs along the wall with the outside on its right; `z` are the floors. */
 export interface Porch { line: [number, number][]; z: number[]; deep: number; colour: string; rail: string; /** the end with an open side and a post */ open?: 'start' | 'end' }
+/** Steps up to a front door, its middle `at` metres along `line` and its sill `z` above the ground. `cheeks` are stone sides in place of iron railings. */
+export interface FrontSteps { line: [number, number][]; at: number; z: number; wide: number; run: number; colour: string; cheeks?: boolean }
+/** A fire escape: landings at heights `z` between `from` and `to` metres along `line`, with stairs from one to the next. */
+export interface FireEscape { line: [number, number][]; from: number; to: number; z: number[]; deep: number }
+interface Spot { x: number; y: number }
+/** What stands along the water at Exchange Place (src/promenade.ts). Lines are x and y in turn; heights are above the ground there. */
+export interface Promenade {
+  posts: (Spot & { lamp?: boolean })[]; seatWalls: { line: number[] }[];
+  walkways: { id: string; roof: number[]; top: number; thick?: number; columns: number[] }[];
+  memorial: { stone: Spot & { turn: number }; beams: { path: [number, number, number][]; deep: number; wide: number; twist: number }[]; poles: (Spot & { top: number; flag?: 'us' | 'red' })[]; steps: { line: number[]; back: number[]; count: number; rise: number; rail: [number, number] } };
+  pier: { ring: number[]; middle: [number, number]; along: number };
+  umbrellas: (Spot & { across: number; rim: number; top: number })[]; twinLamps: (Spot & { top: number; turn: number })[];
+  pavilions: { building: string; ring: number[]; peak: [number, number]; eave: number; top: number }[];
+  tables: number[]; benches: (Spot & { turn: number })[];
+  playground: { ring: number[]; fence: number[]; tower: [number, number]; turn: number; slide: [number, number, number][]; chute: [number, number]; small: [number, number]; planters: number[][]; pots: number[] };
+  hand: Spot & { turn: number };
+}
 /** A raised courtyard with a pool. All places are metres along and in from `axis`, a line in local metres; heights are above the building's ground. */
 export interface Courtyard {
   axis: [number, number][]; z: number; terraces: number[][]; pool: number[][]; tub: [number, number, number]; beds: number[][]; evergreens: number[][]; hedges: number[][]; bushes: number[][];
@@ -82,6 +99,8 @@ export const KIND_LABELS: Record<Facade['kind'], string> = {
 export const WALL_LABELS: Record<Facade['wall'], string> = { brick: 'Brick', brownstone: 'Brownstone', stone: 'Stone', stucco: 'Stucco or painted plaster', panel: 'Metal panels', siding: 'Siding on a wood frame', concrete: 'Concrete', glass: 'Glass', metal: 'Metal' };
 
 export interface Building extends Correctable {
+  /** drawn by src/promenade.ts */
+  drawn?: 'promenade';
   /** a roof on posts with no walls, such as a station canopy */
   open?: boolean;
   facade: Facade;
@@ -206,7 +225,7 @@ export interface PlacesData {
   neighborhoods: { id: string; name: string; place: string; x: number; y: number; g: number }[];
   pois: Poi[];
   historic: Poi[];
-  clock?: ClockFacts; landmarks?: { katyn?: MemorialFacts; 'path-front'?: StationFront };
+  promenade?: Promenade; clock?: ClockFacts; landmarks?: { katyn?: MemorialFacts; 'path-front'?: StationFront };
 }
 /** The Colgate Clock: place, size and direction measured from lidar, dial and hands from published sizes. */
 /** Sizes in metres, heights above `ground`, lines as [x, y, x, y, ...] */
@@ -320,6 +339,7 @@ export interface TrafficData {
 
 export interface StreetObject {
   id: string;
+  /** a bench of black slats in a wave, told by a resident */ wave?: boolean;
   kind: 'bench'|'picnic'|'mailbox'|'lamp'|'hydrant'|'signal'|'fountain'|'bin'|'bike'|'rack'|'station'|'shelter';
   x: number; y: number; angle: number; reach?: number;
   provenance: 'measured'|'estimated'|'illustrative';

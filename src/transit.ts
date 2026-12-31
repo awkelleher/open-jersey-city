@@ -124,7 +124,7 @@ export function buildStations(world: World, ground: Ground, net: RoadNet, footpr
     }
   }
   // Bus shelters and other small roofs mapped by outline: a post at each corner.
-  for (const b of world.buildings) if (b.open && !world.transit.platforms.some((p) => p.canopy === b.id)) {
+  for (const b of world.buildings) if (b.open && !b.drawn && !world.transit.platforms.some((p) => p.canopy === b.id)) {
     stats.shelters++;
     for (const [x, y] of pairs(b.rings[0])) { const px = x + (b.c[0] - x) * .08, py = y + (b.c[1] - y) * .08; s.box(px, py, ground(px, py) - .1, b.gnd + b.h - .12, .09, .09, 0, 0x3f4a50); }
   }

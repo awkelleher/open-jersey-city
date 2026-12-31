@@ -14,9 +14,9 @@ const STREETS = new Set(['residential', 'unclassified', 'living_street', 'tertia
 const APART = 17, ALONG = 26;
 export const LAMP_HEIGHT = 3.9;
 
-/** Where the lamps stand. `free`: whether someone could stand there. `keep`: places to leave clear, with a distance. */
-export function lampPlan(world: World, net: RoadNet, free: (x: number, y: number) => boolean, keep: [number, number, number][]): Lamp[] {
-  const roads = net.roads, out: Lamp[] = world.objects.filter((o) => o.kind === 'lamp').map((o) => ({ x: o.x, y: o.y, hx: 1, hy: 0, mapped: true }));
+/** Where the lamps stand. `free`: whether someone could stand there. `keep`: places to leave clear, with a distance. `own`: lamps drawn elsewhere. */
+export function lampPlan(world: World, net: RoadNet, free: (x: number, y: number) => boolean, keep: [number, number, number][], own: Lamp[] = []): Lamp[] {
+  const roads = net.roads, out: Lamp[] = [...world.objects.filter((o) => o.kind === 'lamp').map((o) => ({ x: o.x, y: o.y, hx: 1, hy: 0, mapped: true })), ...own];
   const cell = (x: number, y: number) => Math.floor(x / 20) * 1e4 + Math.floor(y / 20), cells = new Map<number, [number, number, number][]>();
   const add = (p: [number, number, number]) => { const k = cell(p[0], p[1]); cells.set(k, [...(cells.get(k) ?? []), p]); };
   for (const p of [...keep, ...world.trees.map((t): [number, number, number] => [t.x, t.y, 2]), ...world.objects.map((o): [number, number, number] => [o.x, o.y, o.kind === 'hydrant' ? 1.8 : 1.6])]) add(p);

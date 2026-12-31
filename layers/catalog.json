@@ -1,15 +1,15 @@
 {
-  "generated": "2026-12-31T14:30:32.955Z",
+  "generated": "2026-12-31T15:26:33.869Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
     "buildingsMeasuredHeight": 565,
     "buildingsEstimatedHeight": 18,
     "buildingsVerified": 2,
-    "buildingsStepped": 125,
+    "buildingsStepped": 129,
     "buildingsForReview": 18,
-    "wallsRecorded": 414,
-    "storeysRecorded": 473,
+    "wallsRecorded": 416,
+    "storeysRecorded": 474,
     "shopsMapped": 170,
     "shopfrontsEstimated": 40,
     "parcels": 651,
@@ -35,11 +35,11 @@
     "platforms": 7,
     "ferryRoutes": 7,
     "canopies": 5,
-    "trees": 1475,
+    "trees": 1468,
     "treesCity": 1288,
-    "treesOsm": 187,
+    "treesOsm": 180,
     "stumpsSkipped": 34,
-    "objects": 237,
+    "objects": 239,
     "historyStops": 9,
     "groundImagery": 1,
     "skyline": 4230,
@@ -57,7 +57,7 @@
     "openFronts": 1,
     "eventBoards": 2,
     "curbZones": 45,
-    "hydrants": 5,
+    "hydrants": 7,
     "events": 17
   },
   "layers": [
@@ -112,7 +112,7 @@
       },
       "heightMethod": "99th percentile of lidar roof returns minus ground for buildings of 30 m or more, 95th percentile below that. Then the OpenStreetMap height tag, then levels × 4.23 m, then a one-storey default.",
       "estimated": "Heights from storey counts or the default are estimated. 4.23 m per level is the median of measured height over tagged levels here.",
-      "notes": "125 buildings are drawn in measured steps. 1 missing from OpenStreetMap is drawn from its tax lot. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
+      "notes": "129 buildings are drawn in measured steps. 1 missing from OpenStreetMap is drawn from its tax lot. 18 are flagged for review because the survey missed them, or shows no finished building there. 5 outlines are not drawn; meta.json lists them with reasons.",
       "gaps": "Roofs are drawn flat within each step. Masts and spires thinner than 1% of a roof are left out of the height. Glass roofs return few lidar points: two towers were missed completely and use other heights, and one half built at the time uses its mapped height (see BASELINE.md).",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
@@ -128,8 +128,8 @@
       "featureCount": 584,
       "provenance": "measured+estimated+illustrative",
       "breakdown": {
-        "wallsRecorded": 414,
-        "storeysRecorded": 473,
+        "wallsRecorded": 416,
+        "storeysRecorded": 474,
         "shopsMapped": 170,
         "shopfrontsEstimated": 40
       },
@@ -214,7 +214,7 @@
       "featureCount": 45,
       "provenance": "measured+estimated",
       "breakdown": {
-        "hydrants": 5
+        "hydrants": 7
       },
       "notes": "Zones, limits and hours are the city's. Where a rule about corners, crosswalks and hydrants reaches is worked out from the map, so it is estimated.",
       "gaps": "The zones were last updated on 2020-03-03. Street cleaning, meters, loading zones, disabled spaces, stop signs, most driveways and temporary signs are not in it, and few hydrants are mapped. A curb is never shown as legal. The sign on the street decides.",
@@ -321,11 +321,11 @@
       "sourceUrl": "https://data.jerseycitynj.gov/explore/dataset/2021-tree-inventory/",
       "license": "City inventory: Jersey City open data, reuse allowed with credit under the portal's general terms (the dataset names no license of its own); OpenStreetMap trees: ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2020-11 to 2021-08",
-      "featureCount": 1475,
+      "featureCount": 1468,
       "provenance": "measured+illustrative",
       "breakdown": {
         "city": 1288,
-        "openStreetMap": 187,
+        "openStreetMap": 180,
         "stumpsSkipped": 34
       },
       "notes": "Position, species, trunk width and condition are as surveyed, except that 1 mapped just outside the shoreline is drawn 1 m inside it (estimated). Crown shape, size and leaf colour are illustrative. OpenStreetMap trees closer than 4 m to a city tree are dropped. Surveyor names and comments are never downloaded.",
@@ -341,14 +341,14 @@
       "sourceUrl": "https://www.openstreetmap.org/copyright",
       "license": "ODbL-1.0 © OpenStreetMap contributors",
       "snapshot": "2026-12-29",
-      "featureCount": 237,
+      "featureCount": 239,
       "provenance": "measured+illustrative",
       "breakdown": {
         "signal": 49,
         "station": 12,
         "rack": 33,
         "bench": 111,
-        "hydrant": 5,
+        "hydrant": 7,
         "bin": 22,
         "lamp": 4,
         "shelter": 1

@@ -143,6 +143,21 @@ for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id ==
   const closed = JSON.parse(fs.readFileSync('public/data/roads.json', 'utf8')).features.filter((r) => ['osm-way-328834448', 'osm-way-333171739', 'osm-way-539095156'].includes(r.id.split('~')[0]));
   ok(closed.length && closed.every((r) => r.kind === 'pedestrian'), `streets closed to cars on the map carry none: ${closed.length} pieces of Exchange Place`);
 }
+{
+  const raw = JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).promenade, p = read('places.json').promenade;
+  if (raw) {
+    const near = (x, y, list, r) => list.some((q) => Math.hypot(q.x - x, q.y - y) < r), pier = pts(p.pier.ring), rail = read('fences.json').fences.flatMap((f) => f.pieces), said = (q) => q.source && q.why;
+    ok(/^\d{4}-\d\d-\d\d$/.test(raw.date) && [raw.posts, raw.seatWalls, raw.benches, ...raw.walkways, raw.memorial, raw.pier, raw.umbrellas, raw.twinLamps, ...raw.pavilions, raw.furniture, raw.playground, raw.hand].every(said), 'everything on the waterfront has a source, a date and a reason');
+    ok(p.posts.length === raw.posts.at.length && p.posts.every((q) => rail.some((c) => pts(c).some(([ax, ay], i, l) => { if (!i) return false; const [bx, by] = l[i - 1], t = Math.max(0, Math.min(1, ((q.x - ax) * (bx - ax) + (q.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))); return Math.hypot(ax + (bx - ax) * t - q.x, ay + (by - ay) * t - q.y) < 1; }))), `concrete posts stand in the railing: ${p.posts.length}`);
+    ok([...p.umbrellas, ...p.twinLamps, ...p.benches].every((q) => inRing(pier, q.x, q.y)) && pts(p.tables).every(([x, y]) => inRing(pier, x, y)) && p.umbrellas.every((q) => q.top > q.rim && q.rim > 2.2 && !near(q.x, q.y, p.twinLamps, 1)), `umbrellas, lamps and tables stand on the pier: ${p.umbrellas.length}, ${p.twinLamps.length}, ${p.tables.length / 2}`);
+    ok(p.walkways.every((w) => { const r = pts(w.roof), c = pts(w.columns); return c.every(([x, y]) => inRing(r, x, y) && buildings.every((f) => !(f.tiers ?? []).some((t) => t.rings?.length && inRing(pts(t.rings[0]), x, y)))); }), 'columns of the covered walkways are under their roofs and outside the walls');
+    ok(p.pavilions.every((q) => buildings.some((f) => f.id === q.building && f.drawn === 'promenade') && q.top > q.eave), 'both pavilion roofs belong to mapped buildings');
+    const m = read('places.json').pois.find((q) => q.id === `osm-${raw.memorial.osm.replace('/', '-')}`);
+    ok(m?.drawnFrom && Math.hypot(m.x - p.memorial.stone.x, m.y - p.memorial.stone.y) < 9 && !/names? of the/i.test(JSON.stringify(p.memorial)), 'the 9/11 memorial stands at its mapped place and shows no names');
+    ok(!trees.features.some((t) => inRing(pts(p.playground.ring), t.x, t.y)) && inRing(pts(p.playground.ring), ...p.playground.tower) && p.playground.slide.every(([x, y]) => inRing(pts(p.playground.ring), x, y)), 'the playground has its tower and slide inside, and no trees');
+    ok(objects.filter((o) => o.wave).length === raw.benches.wave.length, `wave benches are mapped benches: ${raw.benches.wave.length}`);
+  }
+}
 for (const d of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).roofDecks ?? []) {
   const f = buildings.find((q) => q.id === d.building), w = f?.tiers?.find((t) => t.by);
   ok(f?.deck?.source && f.deck.why && w && w.z0 === f.h && Math.abs(w.h - f.h - d.wall) < .02 && pts(f.deck.ring).every(([x, y]) => inRing(pts(f.rings[0]), x, y) && edgeDist(pts(f.rings[0]), x, y) > .2), `roof floor and wall from a resident lie inside the edge of the roof: ${d.building}`);
@@ -162,9 +177,10 @@ for (const g of AREA.lidarSteps ?? []) {
 for (const q of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).fronts ?? []) {
   const f = buildings.find((o) => o.id === q.building);
   ok(q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && f?.facade.zones?.length === q.zones.length && f.facade.zones.every((z) => z.z[0] < z.z[1] && z.z[1] <= f.h + .5 && /^#[0-9a-f]{6}$/.test(z.colour) && z.ring.some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 12)) && (f.facade.roofs ?? []).every((r) => r.top > r.eave && r.top <= f.h + .05 && r.ring.every(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < (r.shape === 'arch' ? .6 : r.shape === 'ridge' ? 1 : .2))), `front described from a photograph has a source, a date and sound zones: ${q.name}`);
-  const { relief = [], letters = [], unsigned = [], shops = [] } = f?.facade ?? {}, near = ([x, y]) => edgeDist(pts(f.rings[0]), x, y) < 1.2;
-  ok(relief.length === (q.relief ?? []).length && relief.every((r) => (r.loose || r.line.every(near)) && r.parts.every((p) => p.z[0] <= p.z[1] && p.z[1] <= f.h + .05 && p.out > 0 && p.out < 1.5 && /^#[0-9a-f]{6}$/.test(p.colour) && (p.at ?? []).every((u) => u > 0 && u < Math.hypot(r.line[1][0] - r.line[0][0], r.line[1][1] - r.line[0][1])))), `stonework from a photograph is on the walls: ${q.name}`);
-  const { yard, porches = [] } = f?.facade ?? {};
+  const { relief = [], letters = [], unsigned = [], shops = [] } = f?.facade ?? {}, near = ([x, y]) => [f.rings[0], ...(f.tiers ?? []).flatMap((t) => (t.rings ? [t.rings[0]] : []))].some((r) => edgeDist(pts(r), x, y) < 1.2);
+  ok(relief.length === (q.relief ?? []).length && relief.every((r) => (r.loose || r.line.every(near)) && r.parts.every((p) => p.z[0] <= p.z[1] && p.z[1] <= f.h + .05 && p.out > 0 && p.out < (p.pickets ? 4 : 1.5) && /^#[0-9a-f]{6}$/.test(p.colour) && (p.at ?? []).every((u) => u > 0 && u < Math.hypot(r.line[1][0] - r.line[0][0], r.line[1][1] - r.line[0][1])))), `stonework from a photograph is on the walls: ${q.name}`);
+  const { yard, porches = [], steps = [], escapes = [] } = f?.facade ?? {}, long = ({ line: [[ax, ay], [bx, by]] }) => Math.hypot(bx - ax, by - ay);
+  ok(steps.length === (q.steps ?? []).length && steps.every((s) => s.line.every(([x, y]) => edgeDist(pts(f.rings[0]), x, y) < 3) && s.at > 0 && s.at < long(s) && s.z > .2 && s.z < 3.2 && s.run > 0 && s.run < 5) && escapes.length === (q.escapes ?? []).length && escapes.every((e) => e.from >= 0 && e.to <= long(e) && e.z.every((z) => z > 2 && z < f.h)), `steps and fire escapes from a photograph are on the walls: ${q.name}`);
   ok(porches.length === (q.porches ?? []).length && porches.every((p) => p.line.every(([x, y]) => edgeDist(pts(f.rings[0]), x, y) < p.deep + .5) && p.deep > 0 && p.deep < 3 && p.z.every((z) => z > 0 && z < f.h)), `balconies from a photograph are on the walls: ${q.name}`);
   if (yard) {
     const [[ax, ay], [bx, by]] = yard.axis, l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, at = ([u, v]) => [ax + dx * u - dy * v, ay + dy * u + dx * v];
@@ -387,7 +403,7 @@ ok((AREA.ferriesRunning ?? []).every((id) => transit.ferries.some((f) => f.id ==
   ok(T.every((t) => inArea(t.x, t.y, 2) && finite(t.g) && (t.dbh === undefined || t.dbh > 0 && t.dbh < 80)), 'trees are in the area with plausible trunks');
   const indoors = T.filter((t) => buildings.some((f) => !f.open && Math.abs(f.c[0] - t.x) < 120 && Math.abs(f.c[1] - t.y) < 120 && inRing(pts(f.rings[0]), t.x, t.y) && !f.rings.slice(1).some((r) => inRing(pts(r), t.x, t.y))));
   ok(indoors.length < T.length * 0.03, `trees inside a building outline: ${indoors.length}${few(indoors)}`);
-  ok(objects.every((o) => o.provenance === 'measured' && /^osm-/.test(o.id)), 'all street furniture is mapped, none invented');
+  ok(objects.every((o) => o.provenance === 'measured' && /^osm-/.test(o.id) || /^local-hydrant-/.test(o.id)), 'all street furniture is mapped, none invented, but for the hydrants a resident recorded');
   ok(C.trees === T.length && C.objects === objects.length && C.stops === transit.stations.length + transit.busStops.length && C.groundImagery === 1, 'tree, furniture and stop counts match the data');
   for (const [f, px, mb] of [['ground_ortho.jpg', 4096, 5], ['ground_ortho_2k.jpg', 2048, 1.5]]) {
     const j = fs.readFileSync(path.join(D, f));

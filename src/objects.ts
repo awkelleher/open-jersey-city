@@ -117,6 +117,12 @@ export class StreetObjects {
       const width=({bench:2.35,picnic:2.6,bike:2,station:3.7,shelter:3.6} as Record<string,number>)[o.kind]??.99;
       part(7,0xffffff,0,.031,0,width,1.02,1,-half);
     }
+    if(o.wave) { // black slats bent in a wave: a deep seat that rises into the back
+      const wave=[[.3,.37],[.27,.42],[.22,.45],[.17,.455],[.12,.45],[.07,.44],[.02,.43],[-.03,.425],[-.08,.425],[-.13,.435],[-.18,.46],[-.22,.5],[-.25,.55],[-.275,.605],[-.3,.66],[-.32,.715],[-.345,.77],[-.375,.82],[-.41,.86],[-.455,.88],[-.5,.875]];
+      wave.forEach(([z,y],i)=>{ const [a,b]=wave[Math.max(0,i-1)],[c,d]=wave[Math.min(wave.length-1,i+1)]; box(0x1d2022,0,y,z,1.8,.055,.02,Math.atan2(b-d,a-c)); });
+      for(const s of pair) { rod(0x1d2022,.06,s*.6,-.05,-.08,s*.6,.41,-.08); box(0x1d2022,s*.6,.4,-.02,.05,.03,.5); box(0x1d2022,s*.6,.012,-.08,.2,.02,.2); }
+      return;
+    }
     if(this.models.place(o,this.heights)) {
       const support=this.heights.benchSupport.get(o);
       if(support) {

@@ -267,7 +267,32 @@
       {"name": "Essex and Washington corner", "z0": 15, "h": 16.1, "ring": [[-74.0384006, 40.713297], [-74.0382787, 40.7132833], [-74.038262, 40.7133686], [-74.038384, 40.7133823]]},
       {"name": "Morris and Washington corner", "z0": 15, "h": 16.1, "ring": [[-74.0383236, 40.7136924], [-74.0382087, 40.7136796], [-74.038191, 40.7137702], [-74.0383059, 40.7137831]]},
       {"name": "Morris Street middle", "z0": 15, "h": 16.1, "ring": [[-74.039001, 40.7137818], [-74.038858, 40.7137658], [-74.0388412, 40.713852], [-74.0389842, 40.713868]]},
-      {"name": "Morris and Warren corner", "z0": 15, "h": 16.1, "ring": [[-74.0395544, 40.7138437], [-74.0394501, 40.7138321], [-74.0394323, 40.7139236], [-74.0395366, 40.7139353]]}]}
+      {"name": "Morris and Warren corner", "z0": 15, "h": 16.1, "ring": [[-74.0395544, 40.7138437], [-74.0394501, 40.7138321], [-74.0394323, 40.7139236], [-74.0395366, 40.7139353]]}]},
+    {"osm": "way/404508664", "h": 19.2, "eave": 10.6, "towers": [], "replaces": "the Light Horse Tavern, 199 Washington Street", "why": "The plain rule drew the whole corner house at 19.4 m, the height of its chimneys. The lidar shows a flat roof at 17.2 m inside a cornice of 18.0 m, a raised part at 19.2 m from 8 m behind Washington Street, and a wing of 10.6 m along Morris Street.", 
+      "steps": [
+      {"name": "main roof", "h": 17.2, "ring": [[-74.0381068, 40.7139544], [-74.0380914, 40.7140334], [-74.0382755, 40.714054], [-74.0382908, 40.7139752]]},
+      {"name": "raised part", "h": 19.2, "ring": [[-74.0381965, 40.7139798], [-74.038184, 40.7140438], [-74.0382696, 40.7140534], [-74.0382821, 40.7139894]]}]},
+    {"osm": "way/404508663", "h": 16.9, "eave": 4.3, "towers": [], "replaces": "201 Washington Street", "why": "The plain rule drew a front of 11 m, taken from the landings of the fire escape. The lidar and a resident's photograph show a one-storey shopfront and a wall of about 16.9 m standing 1.9 m behind it, with a roof of 17.2 m and a lower back part.", 
+      "steps": [
+      {"name": "main house", "h": 16.9, "ring": [[-74.0381137, 40.714036], [-74.0381018, 40.7140944], [-74.0382763, 40.7141148], [-74.0382882, 40.7140564]]},
+      {"name": "back part", "h": 10.3, "ring": [[-74.0382882, 40.7140564], [-74.0382763, 40.7141148], [-74.0383209, 40.7141199], [-74.0383327, 40.7140616]]}]},
+    {"osm": "way/404404448", "h": 16.6, "eave": 15.2, "towers": [], "replaces": "205 Washington Street", "why": "The plain rule drew one flat block of 17.1 m. The lidar shows a roof that rises from 15.1 m at the cornice to 16.6 m from about 6 m back.", 
+      "steps": [
+      {"name": "higher part of the roof", "h": 16.6, "ring": [[-74.0381592, 40.7141768], [-74.038145, 40.7142433], [-74.0382924, 40.7142614], [-74.0383066, 40.7141949]]}]},
+    {"osm": "way/404404447", "h": 16.3, "eave": 15.1, "towers": [], "replaces": "207 Washington Street", "why": "The plain rule drew one flat block of 17.7 m. The lidar shows a roof that rises from 15.0 m at the cornice to 16.3 m from about 6 m back.", 
+      "steps": [
+      {"name": "higher part of the roof", "h": 16.3, "ring": [[-74.0381452, 40.7142423], [-74.0381322, 40.7143114], [-74.038219, 40.7143208], [-74.038232, 40.7142517]]}]},
+    {"osm": "way/404404446", "h": 18.8, "eave": 3.3, "towers": [], "replaces": "209 Washington Street", "why": "The plain rule drew one flat block of 19.8 m out to the sidewalk. The lidar shows a shopfront of 3.3 m, the wall of the house 2 m behind it with a cornice at 15.0 m, and a roof that climbs from there to 18.8 m about 8 m back. It is drawn in three steps.", 
+      "steps": [
+      {"name": "front", "h": 15.1, "ring": [[-74.0380579, 40.7143031], [-74.0380437, 40.7143723], [-74.038073, 40.7143757], [-74.0380872, 40.7143066]]},
+      {"name": "middle", "h": 16.8, "ring": [[-74.0380872, 40.7143066], [-74.038073, 40.7143757], [-74.0381058, 40.7143796], [-74.03812, 40.7143104]]},
+      {"name": "back", "h": 18.8, "ring": [[-74.03812, 40.7143104], [-74.0381058, 40.7143796], [-74.0382521, 40.7143969], [-74.0382664, 40.7143277]]}]},
+    {"osm": "way/404214926", "h": 17.6, "eave": 15.8, "towers": [], "replaces": "63 Sussex Street", "why": "The plain rule drew one flat block of 17.8 m. The lidar shows a front edge of 15.8 m and a roof of 17.6 m from about 3 m back.", 
+      "steps": [
+      {"name": "main roof", "h": 17.6, "ring": [[-74.0362873, 40.7142592], [-74.0364675, 40.7142799], [-74.0364912, 40.7141609], [-74.0363111, 40.7141402]]}]},
+    {"osm": "way/424998795", "h": 48.8, "eave": 42.1, "walls": [[-74.0334206, 40.7161112], [-74.0331587, 40.7160825], [-74.0331858, 40.7159501], [-74.0332403, 40.7159562], [-74.0332926, 40.7156701], [-74.0333484, 40.7156387], [-74.0336292, 40.715671], [-74.0335937, 40.7158354], [-74.0335854, 40.7158615], [-74.0335723, 40.7158857], [-74.0335522, 40.7159118], [-74.0335285, 40.7159351], [-74.0334882, 40.7159621], [-74.0334455, 40.7159819]], "towers": [], "replaces": "15 Exchange Place", "why": "OpenStreetMap's outline takes in the covered way along the water side. The lidar shows the wall 4.7 m behind it, and a wing at the north end that comes forward to the outline. The rest of the outline and both roof heights are unchanged.", 
+      "steps": [
+      {"name": "top floors", "h": 48.8, "ring": [[-74.0333993, 40.7159792], [-74.0333282, 40.7159522], [-74.0333638, 40.7157726], [-74.0333875, 40.7157546], [-74.0336055, 40.7157806], [-74.0335854, 40.7158615], [-74.0335723, 40.7158857], [-74.0335285, 40.7159351], [-74.0334609, 40.7159747]]}]}
   ],
   "lidarGaps": [
     {

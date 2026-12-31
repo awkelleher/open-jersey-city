@@ -33,6 +33,7 @@ import { Lookout } from './lookout';
 import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
+import { Promenade } from './promenade';
 import { roofDecks } from './roofdeck';
 import { courtyard, yardTop } from './courtyard';
 import { DepartureSign, helperUrl } from './departures';
@@ -131,7 +132,7 @@ async function main() {
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, departures: DepartureSign | undefined, riders: Riders | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, promenade: Promenade | undefined, decks: THREE.Group | undefined, departures: DepartureSign | undefined, riders: Riders | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -244,7 +245,7 @@ async function main() {
     if (trams) trams.group.visible = layerState.transit || passenger.aboard?.carrier === trams;
     if (boats) boats.group.visible = layerState.boats;
     if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
-    for (const q of [clock, katyn, pathFront]) if (q) q.group.visible = layerState.buildings;
+    for (const q of [clock, katyn, pathFront, promenade]) if (q) q.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
     if (decks) decks.visible = layerState.buildings;
     if (departures) departures.group.visible = layerState.buildings;
@@ -1268,6 +1269,7 @@ async function main() {
     const reading = !$('#inspector').hidden || !$('#modal').hidden;
     { const [px, py] = streetFocus(); passenger.update((mode === 'walk' || mode === 'bike') && !reading, mode === 'walk', px, py); }
     fences?.update(camera.position);
+    promenade?.update(camera.position);
     if (historyWalk) {
       const [px, py, heading] = streetFocus();
       historyWalk.update({ on: isStreet(mode) && !reading && !passenger.aboard, x: px, y: py, heading, up: mode === 'jet' ? ride.z - ground(px, py) : 0, camera, w: window.innerWidth, h: window.innerHeight });
@@ -1468,7 +1470,7 @@ async function main() {
     if (!roadNet) { roadNet = new RoadNet(world.roads); await fitWidths(roadNet); }
     await nextFrame();
     if (roadSketch) {
-      streets = await buildStreets(world.roads, ground, roadNet, world.transit.rails);
+      streets = await buildStreets(world.roads, ground, roadNet, world.transit.rails, world.places.promenade && Promenade.boarded(world.places.promenade));
       scene.add(streets.streets, streets.bike);
       roadSketch.removeFromParent();
       roadSketch.geometry.dispose();
@@ -1542,7 +1544,8 @@ async function main() {
       scene.add(paving.mesh, parked.group);
       applyLook();
     }
-    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('track-paving') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    if (world.places.promenade && !promenade) { promenade = new Promenade(world.places.promenade, ground); footprints.clutter.push(promenade.blocked); scene.add(promenade.group); }
+    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(promenade ? [promenade.floor, promenade.terrace] : []), ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('track-paving') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
     if (!garages.length) for (const v of world.life?.venues ?? []) {
       const g = new Garage(v, drawn), bi = world.buildings.findIndex((b) => b.id === v.building);
       garages.push(g);
@@ -1595,7 +1598,7 @@ async function main() {
     if (!lamps) {
       const boards = world.events?.boards ?? [], keep = [...world.transit.busStops.map((b) => [b.x, b.y, 3]), ...(world.history?.stops ?? []).map((q) => [q.x, q.y, 3]),
         ...garages.flatMap((g) => g.venue.tables.map((t) => [...g.at(t.along, t.out), 3])), ...boards.filter((b) => 'x' in b).map((b) => [(b as unknown as { x: number }).x, (b as unknown as { y: number }).y, 5])] as [number, number, number][];
-      lamps = new Lamps(lampPlan(world, roadNet, standable, keep), world, streetSurface);
+      lamps = new Lamps(lampPlan(world, roadNet, standable, keep, world.places.promenade && Promenade.lamps(world.places.promenade)), world, streetSurface);
       scene.add(lamps.group);
     }
     if (!people && world.life) {

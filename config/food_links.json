@@ -104,6 +104,7 @@
     "local-muteki-ramen": {"name":"Muteki Ramen","website":"https://mutekiramen.com/","how":"opened"},
     "local-and-pizza": {"name":"&pizza","website":"https://andpizza.com/locations/jersey-city-nj/","menu":"https://andpizza.com/menu-listing/","how":"opened"},
     "local-city-diner": {"name":"City Diner","website":null},
+    "local-gotham-deli": {"name":"Gotham Deli & Bakery","website":null},
     "local-bistro-la-source": {"name":"Bistro La Source","website":null,"note":"Its own site was an empty page."},
     "local-ibbys-falafel": {"name":"Ibby's Falafel","website":"https://ibbysfalafels.com/","menu":"https://www.getsauce.com/order/ibbys-falafel/menu","how":"opened"},
     "local-el-sazon": {"name":"El Sazon De Las Americas","website":"https://elsazonnj.com/","menu":"https://elsazonnj.com/menus","how":"opened"},

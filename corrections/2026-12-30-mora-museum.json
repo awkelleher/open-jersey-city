@@ -1,0 +1,29 @@
+{
+  "about": "The museum at 80 Grand Street has changed its name.",
+  "corrections": [
+    {
+      "id": "c-20261230-mora",
+      "target": "osm-way-404322369",
+      "set": {
+        "name": "MORA Museum of International Art"
+      },
+      "method": "documentary",
+      "source": "The museum's own website, after a resident confirmed it is open",
+      "sourceUrl": "https://www.moramuseum.org/",
+      "date": "2026-12-30",
+      "note": "Formerly the Museum of Russian Art."
+    },
+    {
+      "id": "c-20261230-mora-building",
+      "target": "bldg-w404322369",
+      "set": {
+        "name": "MORA Museum of International Art"
+      },
+      "method": "documentary",
+      "source": "The museum's own website, after a resident confirmed it is open",
+      "sourceUrl": "https://www.moramuseum.org/",
+      "date": "2026-12-30",
+      "note": "Formerly the Museum of Russian Art."
+    }
+  ]
+}

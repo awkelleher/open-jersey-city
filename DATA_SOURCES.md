@@ -52,9 +52,13 @@ OpenStreetMap: PATH and Light Rail tracks, stations, platforms and entrances, bu
 
 ## Restaurant websites and menus
 
-`config/food_links.json` lists 106 places to eat and drink, each looked up by 2026-12-30. It holds links and short notes only. No menu text, prices or photos are copied. 2 menus are the restaurant's own page on Toast. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from, or are a resident's, recorded in `corrections/`. `config/local_features.json` adds ten restaurants that are not on the map.
+`config/food_links.json` lists 107 places to eat and drink, each looked up by 2026-12-30. It holds links and short notes only. No menu text, prices or photos are copied. 2 menus are the restaurant's own page on Toast. `npm run links` opens every link and reports sites that are gone, moved or taken over. Reports of closures link to the article or listing they come from, or are a resident's, recorded in `corrections/`. `config/local_features.json` adds ten restaurants that are not on the map.
 
 A resident's own list of restaurants was used to find missing places. It was made from Google Places, whose terms do not allow copying into another public map. So only names were taken from it as leads. Each was then confirmed from the restaurant's own site or a news report, which is where its address comes from, and put on the building with that address. No Google coordinates, ratings, photos or identifiers are stored here, and the list itself is not in this repository.
+
+## Other businesses
+
+28 shops and offices come from [Overture Maps](https://overturemaps.org/) places, release 2026-12-16.0, used under CDLA-Permissive-2.0, with parts under Apache-2.0 (Foursquare) and CC0-1.0. Overture still lists many places that have closed, so it was used to find names, and a resident confirmed each one before it was added. Only the name, kind and street address are kept: no phone numbers, email addresses or social media pages. They are in `config/local_features.json`, each with its source.
 
 ## Colgate Clock
 

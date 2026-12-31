@@ -17,6 +17,40 @@
       "file": "corrections/2026-12-30-138-essex-roof.json"
     },
     {
+      "id": "c-20261230-mora",
+      "date": "2026-12-30",
+      "method": "documentary",
+      "source": "The museum's own website, after a resident confirmed it is open",
+      "sourceUrl": "https://www.moramuseum.org/",
+      "note": "Formerly the Museum of Russian Art.",
+      "fields": [
+        "name"
+      ],
+      "target": "osm-way-404322369",
+      "layer": "pois",
+      "set": {
+        "name": "MORA Museum of International Art"
+      },
+      "file": "corrections/2026-12-30-mora-museum.json"
+    },
+    {
+      "id": "c-20261230-mora-building",
+      "date": "2026-12-30",
+      "method": "documentary",
+      "source": "The museum's own website, after a resident confirmed it is open",
+      "sourceUrl": "https://www.moramuseum.org/",
+      "note": "Formerly the Museum of Russian Art.",
+      "fields": [
+        "name"
+      ],
+      "target": "bldg-w404322369",
+      "layer": "buildings",
+      "set": {
+        "name": "MORA Museum of International Art"
+      },
+      "file": "corrections/2026-12-30-mora-museum.json"
+    },
+    {
       "id": "c-20261230-my-mexico",
       "date": "2026-12-30",
       "method": "local-knowledge",

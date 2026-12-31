@@ -241,3 +241,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] A button that sets the model to the real date, time and weather, with a card for the day: the reading, sunrise and sunset, and events. Adding `#now=1` to the address opens it that way.
 - [ ] Trees keep their leaves in winter, and streets are dark at night where no street lights are mapped.
+
+## 2026-12-30: more businesses
+
+- [x] 28 shops and offices a resident confirmed from an Overture Maps list, each with a sign, and the new name of the MORA museum.
+- [ ] The rest of the Overture list, north of Montgomery Street and around Grove Street, has not been checked.

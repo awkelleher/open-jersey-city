@@ -515,7 +515,7 @@ for (const p of LOCAL.places) {
   const b = buildings.find((f) => f.id === p.building), link = LINKS.places[p.id];
   if (!b) throw new Error(`${p.id}: no building ${p.building}`);
   const [x, y] = b.c;
-  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc }, opens: p.opens, opensWhy: p.opensWhy });
+  pois.push({ id: p.id, name: p.name, cat: 'business', x: r1(x), y: r1(y), g: r1(ground(x, y)), kind: p.kind, addr: p.addr, website: link?.website ?? undefined, menu: link?.menu, linkSrc: link?.how, local: { source: p.source, sourceUrl: p.sourceUrl, date: p.date, placed: p.buildingWhy, placedSrc: p.buildingSrc }, side: p.side, opens: p.opens, opensWhy: p.opensWhy });
 }
 // Anything standing on a pier is placed on its deck.
 const stages = landcover.filter((l) => l.kind === 'pier').map((l) => ({ deck: l.deck, rings: l.rings.map((f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]]))) }));
@@ -841,18 +841,20 @@ const faces = buildings.map((_, i) => facesOf(i));
 // Businesses mapped at street level go on the nearest street wall of the building they are in.
 const shopsOf = buildings.map(() => []);
 const upstairs = new Set(poiRaw.filter((e) => parseFloat(e.tags.level) >= 1).map((e) => `osm-${e.type}-${e.id}`));
+const placedIn = new Map(LOCAL.places.map((p) => [p.id, p.building]));
 let shopless = 0;
 for (const p of pois) {
   if (p.cat !== 'business' || upstairs.has(p.id) || p.kind === 'farm') continue;
   const edge = (i) => Math.min(...wallsOf(i).map((w) => segDist(p.x, p.y, w)));
-  let bi = buildingAt(p.x, p.y);
+  // one from local knowledge says which building it is in; the middle of an L-shaped one can fall outside it
+  let bi = p.local ? buildings.findIndex((b) => b.id === placedIn.get(p.id)) : buildingAt(p.x, p.y);
   if (bi < 0) bi = buildings.map((b, i) => i).filter((i) => Math.hypot(buildings[i].c[0] - p.x, buildings[i].c[1] - p.y) < 80).map((i) => [edge(i), i]).filter(([d]) => d < 4).sort((a, b) => a[0] - b[0])[0]?.[1] ?? -1;
   if (bi < 0) { shopless++; continue; }
   const walls = wallsOf(bi).filter((w) => w.len >= 2);
   const street = walls.filter((w) => faces[bi].some((a) => turn(a, Math.atan2(w.ny, w.nx) * 180 / Math.PI) < 35));
   let w = (street.length ? street : walls).sort((a, b) => segDist(p.x, p.y, a) - segDist(p.x, p.y, b))[0];
   if (p.local) { // no mapped spot: the part of its own street's front that is farthest from the other shops
-    const own = streetKey(p.addr), spot = walls.filter((q) => streetKey(streetFrom(bi, q)) === own).flatMap((q) => [.2, .35, .5, .65, .8].map((k) => ({ q, x: q.ax + (q.bx - q.ax) * k, y: q.ay + (q.by - q.ay) * k })))
+    const own = streetKey(p.side ?? p.addr), spot = walls.filter((q) => streetKey(streetFrom(bi, q)) === own).flatMap((q) => [.2, .35, .5, .65, .8].map((k) => ({ q, x: q.ax + (q.bx - q.ax) * k, y: q.ay + (q.by - q.ay) * k })))
       .map((s) => ({ ...s, room: Math.min(14, ...shopsOf[bi].map((o) => Math.hypot(o.x - s.x, o.y - s.y))), off: Math.hypot(s.x - p.x, s.y - p.y) })).sort((a, b) => b.room - a.room || a.off - b.off)[0];
     if (spot) { w = spot.q; p.x = r1(spot.x); p.y = r1(spot.y); }
     else console.log(`   ! ${p.name}: no wall on its own street`);
@@ -1215,7 +1217,8 @@ const layers = [
     notes: 'Only mapped items are drawn. Their designs are illustrative.', gaps: 'Mapping is uneven: some blocks have every bench and others none. Street lights are mostly unmapped.',
   },
   {
-    id: 'places', title: 'Neighbourhood names & landmarks', file: 'public/data/places.json', group: 'Landmarks', source: 'OpenStreetMap place=* and named points of interest', ...OSM,
+    id: 'places', title: 'Neighbourhood names & landmarks', file: 'public/data/places.json', group: 'Landmarks', source: 'OpenStreetMap place=* and named points of interest; businesses from Overture Maps, each confirmed by a resident', ...OSM,
+    notes: `${LOCAL.places.filter((p) => /^Overture/.test(p.source)).length} businesses were found in Overture Maps places (overturemaps.org; CDLA-Permissive-2.0, with parts under Apache-2.0 and CC0-1.0). Names and addresses only.`,
     snapshot: fetchedDate(placesDoc), featureCount: neighborhoods.length + pois.length, provenance: 'measured', breakdown: { foodPlaces: counts.foodPlaces, websites: counts.foodWebsites, menus: counts.foodMenus, reportedClosed: counts.foodClosed }, linksChecked: LINKS.checked,
     gaps: `Names and businesses are as mapped by volunteers and can be out of date. Restaurant websites and menus were looked up on ${LINKS.checked} (config/food_links.json); links can go dead, and not every place has one.`,
   },

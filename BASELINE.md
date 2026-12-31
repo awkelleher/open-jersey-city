@@ -196,7 +196,7 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
 - A place that has not opened is shown only with a page that says it is coming. Its sign gives the year expected, its record says it is not open yet, and it has no menu link. `opens` in `config/local_features.json` holds the year. The one so far is Trader Joe's at 55 Hudson Street. Where its sign hangs is *estimated* and the sign is *illustrative*.
 - A place is shown as closed or moved only with a page that says so, or a resident's word recorded in `corrections/`. It loses its sign and menu link, and stays on the map until OpenStreetMap removes it.
-- A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. City Diner's building is one that OpenStreetMap lacks (see below).
+- A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. `side` names the street its front is on when that is not the one in its address. City Diner's building is one that OpenStreetMap lacks (see below).
 - A business that is announced but not open yet is a note on the old record, not a place of its own.
 
 ## History walk

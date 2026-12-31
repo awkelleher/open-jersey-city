@@ -348,7 +348,7 @@ function paint(g: T.BufferGeometry, c: T.Color) {
   g.setAttribute('color', new T.BufferAttribute(a, 3));
   return g;
 }
-class Clay {
+export class Clay {
   private parts: T.BufferGeometry[] = [];
   constructor(private fluff = 0) {}
   private add(g: T.BufferGeometry, c: number, fluff = this.fluff) {
@@ -424,4 +424,17 @@ export function farFigure() {
     leg: new Clay().limb([0, 0, 0], [0, -0.82, 0], 0.085, 0.055).ball(0, -0.85, 0.05, 0.05, 0.045, 0.12, 0x333333).done(),
     head: new Clay().limb([0, 1.4, 0], [0, 1.52, 0.01], 0.05, 0.05).ball(0, 1.6, 0.02, 0.078, 0.11, 0.095).ball(0, 1.64, -0.018, 0.088, 0.1, 0.095, hair).ball(0.262, 0.81, 0.045, 0.035, 0.05, 0.035).ball(-0.262, 0.81, 0.045, 0.035, 0.05, 0.035).done(),
   };
+}
+
+/** An open umbrella over the hand that holds it. */
+export function umbrella() {
+  const ribs = 8, rim = .52, skin: T.BufferGeometry[] = [];
+  for (const inside of [false, true]) {
+    const g = new T.SphereGeometry(1, ribs, 4, 0, Math.PI * 2, 0, 1.12).scale(rim / Math.sin(1.12), .42, rim / Math.sin(1.12)).translate(0, .43, 0).toNonIndexed(), p = g.getAttribute('position');
+    for (let i = 0; inside && i < p.count; i += 3) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, x, y, z); }
+    g.deleteAttribute('uv'); g.computeVertexNormals();
+    skin.push(paint(g, new T.Color(inside ? 0x9a9a9a : 0xffffff)));
+  }
+  const pole = new T.CylinderGeometry(.009, .009, .92, 5).translate(0, .4, 0).toNonIndexed(); pole.deleteAttribute('uv');
+  return mergeGeometries([...skin, paint(pole, new T.Color(0x55585c))]);
 }

@@ -9,6 +9,14 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ENV, GLSL_COMMON } from './env';
 
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain' | 'snow';
+export type Strength = 'light' | 'steady' | 'heavy';
+/** What goes with a kind of weather. `wind` is in metres a second, `from` its compass bearing. */
+export interface Sky { strength: Strength; wind: number; from: number; thunder: boolean; /** snow on the ground, 0 to 1; left out, it is as much as is falling */ lying?: number }
+const STILL: Sky = { strength: 'steady', wind: 0, from: 270, thunder: false };
+/** Against steady rain or snow: how many drops, how fast and long they are, how wet or white the ground, how thick the air. */
+const FALL: Record<Strength, { drops: number; speed: number; ground: number; air: number }> = {
+  light: { drops: .28, speed: .62, ground: .5, air: .5 }, steady: { drops: 1, speed: 1, ground: 1, air: 1 }, heavy: { drops: 1.8, speed: 1.25, ground: 1, air: 2 },
+};
 export type Quality = 'low' | 'medium' | 'high';
 /** ACES filmic exposure: sunlit brick keeps texture, shade under trees keeps detail */
 const EXPOSURE = .96;
@@ -42,7 +50,7 @@ void main() {
 }`;
 const SKY_FRAG = /* glsl */ `
 ${GLSL_COMMON}
-uniform vec3 zenith; uniform vec3 horizon; uniform vec3 groundCol; uniform vec3 sunDir; uniform float sunGlow; uniform float night;
+uniform vec3 zenith; uniform vec3 horizon; uniform vec3 groundCol; uniform vec3 sunDir; uniform float sunGlow; uniform float night; uniform float flash;
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
@@ -63,7 +71,7 @@ void main() {
   c+=vec3(.038)*smoothstep(.46,.82,obFbm(p*vec2(1.7,8.)))*sunGlow;
   c += vec3(1.0, 0.86, 0.62) * (pow(s, 900.0) * 2.2 + pow(s, 12.0) * 0.33) * sunGlow;
   c *= mix(1.0, 0.06, night);
-  c += vec3(0.02, 0.03, 0.06) * night;
+  c += vec3(0.02, 0.03, 0.06) * night + vec3(.42, .48, .62) * flash * (.4 + .6 * obFbm(p * .9));
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -105,6 +113,14 @@ function skylineBand() {
 
 export class Atmosphere {
   weather: Weather = 'clear';
+  conditions: Sky = { ...STILL };
+  /** the kind of weather with its strength worked in */
+  preset: Preset = WEATHER.clear;
+  private wind = new THREE.Vector3();
+  private hemiBase = 1; private bolt = Infinity; private nextBolt = 4;
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Lightning, 0 to 1. */
+  flash = 0;
   realistic = true;
   sky: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
@@ -123,7 +139,7 @@ export class Atmosphere {
   sheltered = false;
   private rain: THREE.LineSegments | null = null;
   private snow: THREE.Points | null = null;
-  private pUniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(140, 70, 140) }, uOpacity: { value: 0.5 } };
+  private pUniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(140, 70, 140) }, uOpacity: { value: 0.5 }, uFell: { value: 0 }, uDrift: { value: new THREE.Vector2() }, uSlant: { value: new THREE.Vector3(0, 1, 0) } };
   private sunDir = new THREE.Vector3(0, 1, 0);
   private sunEl = 45;
   fog: THREE.FogExp2;
@@ -133,7 +149,7 @@ export class Atmosphere {
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight, private hemi: THREE.HemisphereLight, public quality: Quality) {
     this.skyMat = new THREE.ShaderMaterial({
       vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
-      uniforms: { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, groundCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: 1 }, night: { value: 0 } },
+      uniforms: { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, groundCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: 1 }, night: { value: 0 }, flash: { value: 0 } },
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), this.skyMat);
     this.sky.frustumCulled = false;
@@ -153,10 +169,22 @@ export class Atmosphere {
     this.apply();
   }
 
-  get preset() { return WEATHER[this.weather]; }
+  private settle() {
+    const base = WEATHER[this.weather], c = this.conditions, f = FALL[base.particles ? c.strength : 'steady'], a = c.from * Math.PI / 180;
+    const snow = c.lying ?? base.snow * f.ground;
+    // the sky is brighter behind light rain or snow
+    const lift = base.particles && c.strength === 'light' ? WEATHER.overcast : base;
+    this.preset = { ...base, sun: (base.sun + lift.sun) / 2, hemi: lift.hemi, env: lift.env, zenith: lift.zenith, horizon: lift.horizon, wet: base.wet * f.ground, snow, fog: base.fog * f.air, haze: base.haze * f.air, grip: Math.min(1 - (1 - base.grip) * f.ground, 1 - .5 * snow) };
+    this.wind.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(c.wind);
+    ENV.uWind.value.set(this.wind.x, this.wind.z).clampLength(0, 16);
+    ENV.rain.value = base.particles === 'rain' ? f.drops : 0; ENV.snowing.value = base.particles === 'snow' ? f.drops : 0;
+    // drops lean with the wind; a streak shows how far one falls in an instant
+    this.pUniforms.uSlant.value.set(-this.wind.x * .7, 9 * f.speed, -this.wind.z * .7).multiplyScalar(.05 * f.speed);
+    for (const [o, per] of [[this.rain, 2], [this.snow, 1]] as const) o?.geometry.setDrawRange(0, Math.round(QUALITY[this.quality].particles * f.drops) * per);
+  }
   grip() { return this.preset.grip; }
 
-  setWeather(w: Weather) { this.weather = w; this.apply(); }
+  setWeather(w: Weather, sky: Partial<Sky> = {}) { this.weather = w; this.conditions = { ...STILL, ...sky }; this.apply(); }
   setRealistic(on: boolean) { if (this.realistic === on) return; this.realistic = on; this.apply(); }
   /** 1 draws every pixel; less draws fewer and stretches them. */
   setQuality(q: Quality, scale = 1) {
@@ -186,6 +214,7 @@ export class Atmosphere {
   }
 
   private apply() {
+    this.settle();
     const P = this.preset;
     const el = this.sunEl;
     const day = THREE.MathUtils.smoothstep(el, -6, 8); // 0 night … 1 day
@@ -239,6 +268,7 @@ export class Atmosphere {
       this.sky.visible = false;
       this.fog.color.copy(sky);
     }
+    this.hemiBase = this.hemi.intensity;
     if (this.rain) this.rain.visible = P.particles === 'rain';
     if (this.snow) this.snow.visible = P.particles === 'snow';
     this.envDirty = true;
@@ -247,7 +277,9 @@ export class Atmosphere {
 
   private buildParticles() {
     for (const o of [this.rain, this.snow]) if (o) { this.scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
-    const n = QUALITY[this.quality].particles;
+    const n = Math.round(QUALITY[this.quality].particles * FALL.heavy.drops);
+    // few drops on a phone, so they fall closer to you (half the box: its drift must still start over unseen)
+    if (this.quality === 'low') this.pUniforms.uBox.value.set(70, 40, 70); else this.pUniforms.uBox.value.set(140, 70, 140);
     // rain: streaks
     {
       const pos = new Float32Array(n * 2 * 3), end = new Float32Array(n * 2);
@@ -261,13 +293,13 @@ export class Atmosphere {
       const m = new THREE.ShaderMaterial({
         uniforms: this.pUniforms, transparent: true, depthWrite: false, fog: false,
         vertexShader: /* glsl */ `
-          uniform float uTime; uniform vec3 uCam; uniform vec3 uBox; attribute float aEnd; varying float vA;
+          uniform float uFell; uniform vec2 uDrift; uniform vec3 uSlant; uniform vec3 uCam; uniform vec3 uBox; attribute float aEnd; varying float vA;
           void main() {
             vec3 p = position * uBox;
-            p.y = mod(p.y - uTime * 9.0 * (0.85 + 0.3 * position.x), uBox.y);
+            p.y = mod(p.y - uFell * 9.0 * (0.85 + 0.3 * position.x), uBox.y); p.xz += uDrift * .7;
             vec3 w = vec3(mod(p.x - uCam.x, uBox.x), p.y, mod(p.z - uCam.z, uBox.z)) - uBox * 0.5 + uCam;
             w.y = uCam.y + p.y - uBox.y * 0.5;
-            w += vec3(0.06, 0.46, 0.03) * aEnd;
+            w += (vec3(0.06, 0., 0.03) + uSlant) * aEnd;
             vA = (1.0 - aEnd * 0.7)*.48;
             gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
           }`,
@@ -288,10 +320,10 @@ export class Atmosphere {
       const m = new THREE.ShaderMaterial({
         uniforms: this.pUniforms, transparent: true, depthWrite: false, fog: false,
         vertexShader: /* glsl */ `
-          uniform float uTime; uniform vec3 uCam; uniform vec3 uBox; varying float vA;
+          uniform float uTime; uniform float uFell; uniform vec2 uDrift; uniform vec3 uCam; uniform vec3 uBox; varying float vA;
           void main() {
             vec3 p = position * uBox;
-            p.y = mod(p.y - uTime * 1.1 * (0.7 + 0.6 * position.z), uBox.y);
+            p.y = mod(p.y - uFell * 1.1 * (0.7 + 0.6 * position.z), uBox.y); p.xz += uDrift * .7;
             p.x += sin(uTime * 0.7 + position.y * 40.0) * 1.2;
             p.z += cos(uTime * 0.5 + position.x * 30.0) * 1.2;
             vec3 w = vec3(mod(p.x - uCam.x, uBox.x), 0.0, mod(p.z - uCam.z, uBox.z)) - uBox * 0.5 + uCam;
@@ -350,6 +382,17 @@ export class Atmosphere {
   update(dt: number, groundUnderCamera: number, needsReflections: boolean) {
     ENV.uTime.value += dt;
     this.pUniforms.uTime.value = ENV.uTime.value;
+    this.pUniforms.uFell.value += dt * FALL[this.conditions.strength].speed;
+    const drift = this.pUniforms.uDrift.value; // the box of drops repeats, so its drift can start over
+    drift.set((drift.x + this.wind.x * dt) % 200, (drift.y + this.wind.z * dt) % 200);
+    // lightning: two soft pulses, seconds apart from the next pair, and none for visitors who ask for less motion
+    if (this.conditions.thunder && this.weather === 'rain' && !this.still.matches) {
+      if ((this.nextBolt -= dt) < 0) { this.bolt = 0; this.nextBolt = 8 + Math.random() * 14; }
+      this.bolt += dt;
+      this.flash = this.bolt < .5 ? .55 * Math.exp(-(((this.bolt - .06) / .05) ** 2)) + Math.exp(-(((this.bolt - .3) / .09) ** 2)) : 0;
+    } else this.flash = 0;
+    this.skyMat.uniforms.flash.value = this.flash;
+    this.hemi.intensity = this.hemiBase + this.flash * 1.5;
     this.pUniforms.uCam.value.copy(this.camera.position);
     if (this.rain) this.rain.visible = !this.sheltered && this.preset.particles === 'rain';
     if (this.snow) this.snow.visible = !this.sheltered && this.preset.particles === 'snow';

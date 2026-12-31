@@ -338,7 +338,7 @@ export class Driving {
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.keep(x, y, minutes, (px, py) => { this.ball.center.set(px, eye.y > 40 ? 3 : eye.y, -py); return Math.hypot(px - eye.x, py + eye.z) < 28 || Math.hypot(px - eye.x, py + eye.z, eye.y) < far && this.frustum.intersectsSphere(this.ball); });
     this.step(dt);
-    const lit = ENV.uNight.value > .35 || ENV.uWet.value > .3 || ENV.uSnow.value > .3, n = this.sets.map(() => [0, 0]);
+    const lit = ENV.uNight.value > .35 || ENV.uWet.value > .3 || ENV.snowing.value > .2, n = this.sets.map(() => [0, 0]);
     let k = 0, w = 0, l = 0;
     for (const c of this.cars) {
       const d = Math.hypot(c.x - eye.x, c.y + eye.z, eye.y - 3);

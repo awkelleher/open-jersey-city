@@ -6,7 +6,7 @@ import type { StreetLife } from './data';
 import { lampLit } from './env';
 import { contactMaterial, contactPlane, contactTexture } from './contact';
 import { ENV } from './env';
-import { breeds, dogLeg, dogTail, farFigure, KIDS, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
+import { breeds, dogLeg, dogTail, farFigure, KIDS, umbrella, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
 import { inPolygon } from './land';
 import type { RoadNet } from './roadnet';
 import { robotParts, WHEEL, type Bot } from './robots';
@@ -28,6 +28,7 @@ const CLOSE = 85;
 const HOURS = [.06, .05, .05, .05, .05, .08, .25, .55, .85, .95, 1, 1, 1, 1, 1, 1, 1, 1, 1, .92, .72, .48, .26, .12];
 const PRAMS = [0x2c4a5a, 0x3b3f45, 0x7a2f35, 0x55664a, 0xb7a58c, 0x232629];
 const TOPS: Record<string, number> = { student: 0x39487a, medical_female: 0x9fb4d6, young_professional: 0x2b2b2f, older: 0x808a6a, resident: 0x6d6273, parent_stroller: 0xc79c7c, kid: 0xffffff };
+const BROLLIES = [0x1b1c20, 0x23304f, 0x1b1c20, 0x8c2b30, 0x3d5a4a, 0xc9a24a, 0x55698a];
 const KID_TOPS = [0xc96a5a, 0x6fa8dc, 0xd8bb4c, 0x7fc276, 0xd889bd, 0xd9925a, 0x9a88d8, 0xcfd2d6];
 
 /** One person, walking with a party or sitting at a table. */
@@ -345,6 +346,7 @@ export class Pedestrians {
       breeds: dogs, bodies: dogs.map((b) => many(b.body, 90, `dog-${b.name}`)), legs: many(dogLeg(), 900, 'dog-legs'), tails: many(dogTail(), 220, 'dog-tails'),
       top: many(far.top, 300, 'far-tops'), leg: many(far.leg, 600, 'far-legs'), head: many(far.head, 300, 'far-heads'), shade, bots,
       leash: many(new T.CylinderGeometry(0.0055, 0.0055, 1, 5).translate(0, 0.5, 0).setAttribute('color', new T.Float32BufferAttribute(new Float32Array(200 * 3).fill(1), 3)), 500, 'leashes'),
+      brolly: many(umbrella(), 120, 'umbrellas'),
       pram: null as { canvas: T.InstancedMesh; frame: T.InstancedMesh } | null, many,
     };
   }
@@ -402,7 +404,7 @@ export class Pedestrians {
     for (const m of this.meshes()) m.count = 0;
     for (const p of people) this.draw(p, dt);
     for (const p of this.everyoneRigged(people)) p.fig!.root.visible = false;
-    for (const s of shown) if (s.bot) this.robot(s, s.bot, dt, player); else this.company(s);
+    for (const s of shown) if (s.bot) this.robot(s, s.bot, dt, player); else { this.company(s); if (ENV.rain.value > .15) this.shelter(s); }
     for (const m of this.meshes()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   /** Metres past the start of the stretch being walked. */
@@ -417,7 +419,7 @@ export class Pedestrians {
   }
   /** Rigs whose owner has left the view since the last choice. */
   private *everyoneRigged(shown: Person[]) { const s = new Set(shown); for (const p of this.everyone()) if (p.fig && !s.has(p)) yield p; }
-  private meshes() { const k = this.kit; return [...k.bodies, k.legs, k.tails, k.top, k.leg, k.head, k.leash, k.shade, ...k.bots, ...(k.pram ? [k.pram.canvas, k.pram.frame] : [])]; }
+  private meshes() { const k = this.kit; return [...k.bodies, k.legs, k.tails, k.top, k.leg, k.head, k.leash, k.shade, k.brolly, ...k.bots, ...(k.pram ? [k.pram.canvas, k.pram.frame] : [])]; }
 
   private draw(p: Person, dt: number) {
     const k = this.kit, size = p.kid ? 0.62 : 1;
@@ -454,6 +456,18 @@ export class Pedestrians {
     b.gaze += (look - b.gaze) * Math.min(1, dt * 5);
     this.add(b.blink < 0 ? shut : open, N.makeTranslation(b.gaze * 0.045, 0, 0).premultiply(M), 0xffffff);
     this.add(this.kit.shade, N.makeRotationY(yaw).scale(A.set(0.95, 1, 1.25)).setPosition(s.x, b.z, -s.y));
+  }
+  /** Umbrellas in the rain, for grown-ups with a hand free. About one in five goes without. */
+  private shelter(s: Party) {
+    s.people.forEach((p, i) => {
+      if (!p.shown || p.kid || p.pose !== 'walk' || (Math.floor(s.taste * 997) + i * 3) % 5 === 0) return;
+      const side = (p.hold ? -p.hold : 1) as 1 | -1, right = side * .15, z = p.z + 1.24 + Math.sin(p.phase * 2) * .012;
+      A.set(p.x + s.hx * .2 + s.hy * right, z, -(p.y + s.hy * .2 - s.hx * right));
+      if (p.fig) p.fig.reach(side, A.clone());
+      // over the head, and into the wind
+      const lean = new T.Vector3(-s.hx * .19 - s.hy * right - ENV.uWind.value.x * .022, 1, s.hy * .19 - s.hx * right - ENV.uWind.value.y * .022).normalize();
+      this.add(this.kit.brolly, N.compose(A, new T.Quaternion().setFromUnitVectors(T.Object3D.DEFAULT_UP, lean), new T.Vector3(1, 1, 1)), BROLLIES[(p.wash * 5 + i) % BROLLIES.length]);
+    });
   }
   private company(s: Party) {
     const k = this.kit, first = s.people[0], kid = s.people.find((p) => p.kid);

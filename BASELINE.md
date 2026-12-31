@@ -274,7 +274,8 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - Tree crowns, and the design of street furniture.
 - The photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains and reflections.
 - Parked and moving cars, traffic light timing, the paving between sidewalk and houses, tree limbs, leaves and the dates they turn, and street lamps.
-- Weather and sunlight colours. The sun's position is calculated.
+- Weather and sunlight colours, how trees sway, lightning, and umbrellas. The sun's position is calculated.
+- Pigeons, gulls and squirrels (`src/wildlife.ts`): how many, where, and what they do. Nobody has counted them.
 
 ## Right now
 
@@ -288,7 +289,11 @@ The model has five kinds of weather, and which one it shows is *estimated* by th
 4. A broken or overcast layer of cloud: cloudy.
 5. Anything else: clear.
 
-How each kind looks is illustrative. Snow on the ground is drawn only while snow falls, and trees follow the date. People, cars, boats and trams stay simulated.
+How hard it falls is the strongest word in the reading: light, moderate (also when it gives none) or heavy. Wind speed and direction lean the rain and move the trees, and thunder in the reading brings lightning.
+
+Snow on the ground is *measured* once a day in Central Park and read from the Weather Service's daily climate report. A report more than 36 hours old is not used. How white that makes this neighborhood is *estimated*: a trace is a dusting, 1 inch covers a little over half, and 3 inches or more covers everything. Falling snow whitens the ground by at least 15%, 50% or 85% by strength. Plowed streets and shoveled walks are not known, so none are drawn.
+
+How each kind looks is illustrative, and trees follow the date. People, cars, boats and trams stay simulated.
 
 ## Parking
 

@@ -127,6 +127,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The way between history stops follows mapped paths.** Where the map has a short gap it goes straight across. It knows nothing of steps, closures or traffic.
 - **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn by a simple rule. They follow the seasons by dates that are usual for each kind of tree, not observed here.
+- **Birds and squirrels are made up**, like the people. Snow on the ground in "Right now" is Central Park's daily measurement, not one from here, and no street is shown plowed.
 - **Street lamps are made up.** Nobody has mapped them, so they are spaced along the streets by a rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.

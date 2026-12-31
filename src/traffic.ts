@@ -309,7 +309,7 @@ export class TrafficSim {
     const nearby:Agent[]=[];
     // write instances
     const col = new THREE.Color();
-    this.lightsOn = ENV.uNight.value > 0.35 || ENV.uWet.value > 0.3 || ENV.uSnow.value > 0.3;
+    this.lightsOn = ENV.uNight.value > 0.35 || ENV.uWet.value > 0.3 || ENV.snowing.value > 0.2;
     let n = 0;
     for (const a of this.agents) {
       if (!a.alive || n >= 1200) continue;

@@ -126,6 +126,19 @@
             <button data-weather="rain">Rain</button>
             <button data-weather="snow">Snow</button>
           </div>
+          <div class="seg second" id="strength" hidden>
+            <button data-strength="light">Light</button>
+            <button data-strength="steady" class="active">Steady</button>
+            <button data-strength="heavy">Heavy</button>
+          </div>
+          <div class="row-label">Wind</div>
+          <div class="seg" id="wind">
+            <button data-wind="0" class="active">Calm</button>
+            <button data-wind="6">Breezy</button>
+            <button data-wind="13">Strong</button>
+          </div>
+          <label class="check" id="thunder-row" hidden><input type="checkbox" id="thunder" /> Lightning</label>
+          <label class="check" id="lying-row"><input type="checkbox" id="lying" /> Snow on the ground</label>
           <p class="fine" id="weather-readout"></p>
           <div id="traffic-panel" hidden><div class="row-label">Traffic</div><label class="check"><input type="checkbox" id="traffic-on" checked /> Show simulated traffic</label>
           <div id="traffic-readout" class="fine"></div></div>

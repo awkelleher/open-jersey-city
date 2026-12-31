@@ -3,6 +3,8 @@ import { riderSurface } from './rider/surface';
 import { world as riderLight } from './rider/materials';
 import { StreetObjects } from './objects';
 import { Lamps, lampPlan } from './lamps';
+import { Wildlife } from './wildlife';
+import { ENV } from './env';
 import { objectGround } from './objectGround';
 import './style.css';
 import './touch.css';
@@ -49,7 +51,7 @@ import { Footprints } from './footprints';
 import { RoadNet, type Seg } from './roadnet';
 import { fitWidths } from './roadFit';
 import { RideControls, brakingDecel, type RideKind } from './ride';
-import { Atmosphere, WEATHER, QUALITY, type Weather, type Quality } from './atmosphere';
+import { Atmosphere, WEATHER, QUALITY, type Sky, type Strength, type Weather, type Quality } from './atmosphere';
 import { TrafficSim, DAYS, MONTHS } from './traffic';
 import { loadPhotos, PHOTO } from './photos';
 import { CONFIG, STREET_DETAIL } from './config';
@@ -70,6 +72,11 @@ const PEOPLE_CAP: Record<Quality, number> = { low: 9, medium: 18, high: 26 };
 /** how far off walkers are drawn, in metres */
 const PEOPLE_RANGE: Record<Quality, number> = { low: 110, medium: 170, high: 220 };
 
+/** The parts of the weather kept in the address: "heavy.wind13.thunder.snowy". */
+function skyOf(s: string | null): Partial<Sky> {
+  const l = (s ?? '').split('.'), wind = l.map((q) => /^wind(\d{1,2})$/.exec(q)?.[1]).find(Boolean), strength = l.find((q) => q === 'light' || q === 'heavy') as Strength | undefined;
+  return { ...(strength && { strength }), ...(wind && { wind: Math.min(20, +wind), from: 270 }), ...(l.includes('thunder') && { thunder: true }), ...(l.includes('snowy') && { lying: 1 }) };
+}
 async function main() {
   function meter(id: 'loading' | 'refine', value: number) {
     const bar = $(`#${id}-bar`);
@@ -126,7 +133,7 @@ async function main() {
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
-  let lamps: Lamps | undefined;
+  let lamps: Lamps | undefined, wildlife: Wildlife | undefined;
   let parcelLines: THREE.LineSegments;
   let colour: ColourMode = 'real';
   const HOME = world.meta.home;
@@ -208,7 +215,7 @@ async function main() {
       ...(n.trees ? [{ key: 'trees' as const, name: 'Trees', sw: '#7d9b58', count: n.trees }] : []),
       ...(n.stops ? [{ key: 'transit' as const, name: 'Transit', sw: RAIL_COLOUR, count: n.stops }] : []),
       ...(n.objects ? [{ key: 'objects' as const, name: 'Street objects', sw: '#356277', count: n.objects }] : []),
-      ...(world.life ? [{ key: 'people' as const, name: 'People, dogs & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
+      ...(world.life ? [{ key: 'people' as const, name: 'People, animals & robots (illustrative)', sw: '#b5652f', count: undefined }] : []),
       ...(STREET_DETAIL ? [{ key: 'cars' as const, name: 'Cars (illustrative)', sw: '#5c6166', count: undefined }] : []),
       ...(n.docks ? [{ key: 'boats' as const, name: 'Boats & ferries (illustrative)', sw: '#1f5fa8', count: undefined }] : []),
       ...(n.skyline ? [{ key: 'skyline' as const, name: 'Skyline and Statue of Liberty', sw: '#8fa6b2', count: undefined }] : []),
@@ -364,7 +371,7 @@ async function main() {
   // ------------------------------------------------------------ right now: the real date, time and weather
   let rightNow: RightNow | null = null;
   const parking: { curbs: Curbs | null } = { curbs: null };
-  let before: { m: Moment; season: Season | null; weather: Weather } | null = null; // what was set by hand
+  let before: { m: Moment; season: Season | null; weather: Weather; sky: Partial<Sky> } | null = null; // what was set by hand
   function showTime(m: Moment, s: Season | null) {
     ({ year, month, day, dow, minutes } = m); season = s;
     $<HTMLInputElement>('#time').value = String(minutes);
@@ -374,10 +381,19 @@ async function main() {
   function ownTime() { if (rightNow?.on) { rightNow.stop(true); year = 2026; before = null; } }
 
   // ------------------------------------------------------------ weather & quality
-  function setWeather(w: Weather) {
-    atmosphere.setWeather(w);
+  let sky: Partial<Sky> = {};
+  const WINDS: [string, number][] = [['Calm', 0], ['Breezy', 6], ['Strong', 13]];
+  const NAMES: Record<Strength, Record<'rain' | 'snow', string>> = { light: { rain: 'Light rain', snow: 'Light snow' }, steady: { rain: 'Rain', snow: 'Snow' }, heavy: { rain: 'Heavy rain', snow: 'Heavy snow' } };
+  function setWeather(w: Weather, more: Partial<Sky> = {}) {
+    sky = more;
+    atmosphere.setWeather(w, more);
+    const falls = w === 'rain' || w === 'snow', c = atmosphere.conditions;
+    $('#strength').hidden = !falls; $('#thunder-row').hidden = w !== 'rain'; $('#lying-row').hidden = w === 'snow';
+    document.querySelectorAll<HTMLButtonElement>('[data-strength]').forEach((b) => b.classList.toggle('active', b.dataset.strength === c.strength));
+    document.querySelectorAll<HTMLButtonElement>('[data-wind]').forEach((b) => b.classList.toggle('active', +b.dataset.wind! === WINDS.reduce((a, q) => Math.abs(q[1] - c.wind) < Math.abs(a - c.wind) ? q[1] : a, 0)));
+    $<HTMLInputElement>('#thunder').checked = c.thunder; $<HTMLInputElement>('#lying').checked = (c.lying ?? 0) > .3;
     document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.classList.toggle('active', b.dataset.weather === w));
-    const P = WEATHER[w];
+    const P = { ...atmosphere.preset, label: falls ? NAMES[c.strength][w] : WEATHER[w].label };
     $('#weather-readout').textContent = `${P.label}. Road grip ${Math.round(P.grip * 100)}% of dry${P.grip < 1 ? ': bikes and cars brake later and slide in turns' : ''}. ${rightNow?.on ? 'Matched to the latest reading nearby.' : 'Weather is a simulation, not a forecast.'}`;
     $('#shadow-note').hidden = w === 'clear';
     $('#weather-sum').textContent = P.label;
@@ -421,7 +437,12 @@ async function main() {
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.addEventListener('click', () => { ownTime(); setWeather(b.dataset.weather as Weather); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.addEventListener('click', () => { ownTime(); const k = b.dataset.weather as Weather, { lying, ...rest } = sky, keep = k === 'rain' ? rest : { ...rest, thunder: false }; setWeather(k, k === 'snow' ? keep : sky.lying ? { ...keep, lying: 1 } : keep); }));
+  const retouch = (more: Partial<Sky>) => { ownTime(); const { lying, ...keep } = { ...sky, ...more }; setWeather(atmosphere.weather, lying ? { ...keep, lying } : keep); };
+  document.querySelectorAll<HTMLButtonElement>('[data-strength]').forEach((b) => b.addEventListener('click', () => retouch({ strength: b.dataset.strength as Strength })));
+  document.querySelectorAll<HTMLButtonElement>('[data-wind]').forEach((b) => b.addEventListener('click', () => retouch({ wind: +b.dataset.wind!, from: 270 })));
+  $<HTMLInputElement>('#thunder').addEventListener('change', (e) => retouch({ thunder: (e.target as HTMLInputElement).checked }));
+  $<HTMLInputElement>('#lying').addEventListener('change', (e) => retouch({ lying: (e.target as HTMLInputElement).checked ? 1 : 0 }));
   document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => { picked = true; setQuality(b.dataset.quality as Quality); pace.settle(); }));
   $('#shadow-clear').addEventListener('click', (e) => { e.preventDefault(); ownTime(); setWeather('clear'); });
 
@@ -702,7 +723,11 @@ async function main() {
     if (parking.curbs?.on) h.set('parking', '1');
     if (mode !== 'atlas') h.set('mode', mode);
     if (rightNow?.on) h.set('now', '1');
-    else if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
+    else {
+      if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
+      const { strength, wind, thunder, lying } = atmosphere.conditions, say = [strength === 'steady' || !WEATHER[atmosphere.weather].particles ? '' : strength, wind ? `wind${Math.round(wind)}` : '', thunder ? 'thunder' : '', lying ? 'snowy' : ''].filter(Boolean).join('.');
+      if (say) h.set('sky', say);
+    }
     if (mode === 'atlas' || mode === 'xray') {
       const t = controls.target, d = camera.position.clone().sub(t);
       const dist = d.length(), hd = (Math.atan2(-d.x, d.z) * 180) / Math.PI, pt = (Math.asin(Math.min(1, d.y / dist)) * 180) / Math.PI;
@@ -1194,7 +1219,8 @@ async function main() {
     for (const g of garages) g.update(minutes);
     { const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
       riders?.update(dt, px, py, !!people?.group.visible && !!trams?.group.visible);
-      people?.update(dt, camera, px, py, minutes, layerState.people && layerState.streets && mode !== 'xray', (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null); }
+      people?.update(dt, camera, px, py, minutes, layerState.people && layerState.streets && mode !== 'xray', (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null);
+      wildlife?.update(dt, camera, layerState.people && layerState.streets && mode !== 'xray', isStreet(mode) && !passenger.aboard && (mode !== 'jet' || camera.position.y - gCam < 6) ? { x: px, y: py } : null); }
     if (driving) {
       const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
       driving.player = (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null;
@@ -1265,8 +1291,8 @@ async function main() {
     const [x, y, d, h, p] = hash.get('view')!.split(',').map(Number);
     jumpTo(x, y, d, h, p);
   }
-  if (hash.get('weather') && hash.get('weather')! in WEATHER) setWeather(hash.get('weather') as Weather);
-  else setWeather('clear');
+  if (hash.get('weather') && hash.get('weather')! in WEATHER) setWeather(hash.get('weather') as Weather, skyOf(hash.get('sky')));
+  else setWeather('clear', skyOf(hash.get('sky')));
   if (hash.get('time')) minutes = Math.max(0, Math.min(1435, +hash.get('time')!));
   const hs = hash.get('season') as Season | null;
   if (hs && hs in SEASONS) { season = hs; month = SEASONS[hs].month; day = SEASONS[hs].day; }
@@ -1276,10 +1302,10 @@ async function main() {
   updateSun();
   rightNow = new RightNow($('#app'), world, CONFIG.stations, {
     time: (m) => {
-      if (m) { before ??= { m: { year, month, day, dow, minutes }, season, weather: atmosphere.weather }; if (m.minutes !== minutes || m.day !== day || m.month !== month || m.year !== year || season) showTime(m, null); }
+      if (m) { before ??= { m: { year, month, day, dow, minutes }, season, weather: atmosphere.weather, sky }; if (m.minutes !== minutes || m.day !== day || m.month !== month || m.year !== year || season) showTime(m, null); }
       else if (before) showTime(before.m, before.season);
     },
-    weather: (w) => { if (w) { if (w !== atmosphere.weather) setWeather(w); } else setWeather(before?.weather ?? 'clear'); },
+    weather: (w, more = {}) => { if (!w) setWeather(before?.weather ?? 'clear', before?.sky); else if (w !== atmosphere.weather || JSON.stringify(more) !== JSON.stringify(sky)) setWeather(w, more); },
     changed: () => { if (!rightNow!.on) before = null; updateHash(); },
     opened: () => parking.curbs?.show(false),
   });
@@ -1341,6 +1367,8 @@ async function main() {
     get waterfront() { return waterfront; },
     get trees() { return trees; },
     get lamps() { return lamps; },
+    get wildlife() { return wildlife; },
+    env: ENV,
     get stations() { return stations; },
     get trams() { return trams; },
     get boats() { return boats; },
@@ -1383,7 +1411,7 @@ async function main() {
       r.keys.clear();
       ride.x = x0; ride.y = y0; ride.heading = h0; ride.vx = ride.vy = 0;
       ride.obstacleAt = savedObs;
-      atmosphere.setWeather(prevW);
+      atmosphere.setWeather(prevW, sky);
       return { kind, weather, v0, distance: +dist.toFixed(2), seconds: +t.toFixed(2), decel: brakingDecel(kind, WEATHER[weather].grip) };
     },
     setLayer,
@@ -1562,6 +1590,8 @@ async function main() {
       for (const g of garages) g.seats().forEach((s) => people!.seat(s));
       people.deploy(world.life.robots);
       scene.add(people.group);
+      wildlife = new Wildlife(world, roadNet, standable, (x, y) => land.wet(x, y), streetSurface, (x, y) => footprints.inside(x, y));
+      scene.add(wildlife.group);
       void loadPhotos();
       // on a slow connection they arrive after everything else is ready, and get their shaders then
       void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });

@@ -227,13 +227,17 @@ const cards = () => ({ corners: 4, keep: .3, twig: twigs ??= twigSheet(2, 23, 2.
 function leafMaterial(map: THREE.Texture) {
   const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .4, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: ENV.uTime, uSnow: ENV.uSnow }, lampUniforms());
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vUpN; varying vec3 vLampAt;')
+    Object.assign(sh.uniforms, { uTime: ENV.uTime, uSnow: ENV.uSnow, uWind: ENV.uWind }, lampUniforms());
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind; varying float vUpN; varying vec3 vLampAt;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vUpN = normal.y;
 vLampAt = (instanceMatrix * vec4(position, 1.)).xyz - vec3(0., instanceMatrix[3].y, 0.);
 float sway = uTime * 1.3 + instanceMatrix[3].x * .7 + position.y * 5.;
-transformed.xz += .012 * position.y * vec2(sin(sway + position.z * 4.), cos(sway * .83 + position.x * 4.));
+float blow = length(uWind);
+transformed.xz += .012 * (1. + .13 * blow) * position.y * vec2(sin(sway + position.z * 4.), cos(sway * .83 + position.x * 4.));
+// the crown leans with the wind and comes back between gusts
+vec2 lean = uWind * (.011 + .009 * sin(uTime * 1.9 + dot(instanceMatrix[3].xz, vec2(.06, .04)))) * position.y * position.y;
+transformed.xz += vec2(dot(instanceMatrix[0].xz, lean), dot(instanceMatrix[2].xz, lean)) / vec2(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
 transformed.y += .0022 * sin(uTime * 3.1 + dot(position, vec3(31., 47., 23.)));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow; varying float vUpN; varying vec3 vLampAt;' + LAMP_GLSL)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * obLamp(vLampAt.xz, vLampAt.y - .8) * 1.2;')
@@ -251,6 +255,6 @@ reflectedLight.indirectDiffuse *= 1.7; // light that filters down through the cr
 #endif`);
     seasonShader(sh, cards());
   };
-  m.customProgramCacheKey = () => 'jc-leaf-v3';
+  m.customProgramCacheKey = () => 'jc-leaf-v4';
   return m;
 }

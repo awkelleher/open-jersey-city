@@ -16,6 +16,10 @@ export const ENV = {
   uInterior: { value: 1 },
   /** colour of the sky near the horizon, for cheap wet reflections */
   uSkyCol: { value: new THREE.Color('#c9d3dc') },
+  /** wind in metres a second, east and south; how hard rain and snow are falling, 0 to 1.8 */
+  uWind: { value: new THREE.Vector2() },
+  rain: { value: 0 },
+  snowing: { value: 0 },
   /** 0 = street lamps off, 1 = on, and where their light falls (lamps.ts): strength over the map, and the map's corner and size */
   uLampOn: { value: 0 },
   uLampMap: { value: blank() as THREE.Texture },

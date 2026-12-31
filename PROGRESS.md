@@ -259,3 +259,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Street lamps along the streets and paths, lit from dusk to dawn.
 - [ ] Where the real lamps stand, and what they look like, is not known. A photo would settle the look.
 - [ ] Lawns stay green in winter.
+
+## 2026-12-30: weather, birds and squirrels
+
+- [x] Light, steady and heavy rain and snow, wind that leans them and sways the trees, lightning, and snow on the ground under any sky. All can be set by hand and are kept in the address.
+- [x] "Right now" follows the reading's strength, wind and thunder, and Central Park's daily snow depth.
+- [x] People put up umbrellas in the rain.
+- [x] Pigeons, gulls and squirrels, all illustrative.
+- [ ] Streets are not shown plowed, and there is no sound.

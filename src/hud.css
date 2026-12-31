@@ -347,3 +347,5 @@ body:is(.touch, .walk, .ride).layers-open #now, body:has(#inspector:not([hidden]
 .now-card .key i { height: 7px; margin-top: 7px; border-radius: 3px; }
 /* on a phone the map is on the left, so the two buttons stand one above the other */
 .touch:is(.walk, .ride) #now-row { max-width: 236px; }
+.seg.second { margin-top: 6px; }
+#sidebar .seg[hidden], #sidebar .check[hidden] { display: none !important; }

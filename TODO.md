@@ -28,6 +28,8 @@ Last updated: 2026-12-30
 
 - [x] Bare trees in winter
 - [x] Street lamps at night. They are made up; a photo of a real one would help match the style.
+- [x] Light and heavy rain and snow, wind, lightning, umbrellas, and snow that stays on the ground
+- [x] Pigeons, gulls and squirrels
 - [ ] Winter lawns. Grass stays green all year now.
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower

@@ -227,7 +227,8 @@ export class TreeLayer {
       sh.uniforms.uSnow = ENV.uSnow;
       sh.uniforms.uReal = this.uReal;
       sh.uniforms.uTime = ENV.uTime;
-      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.uniforms.uWind = ENV.uWind;
+      sh.vertexShader = 'uniform float uTime; uniform vec2 uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         // Vary the lean, spread and upper lobes per tree. Keep the
         // lower branches fixed where they meet the trunk.
         float phase=dot(instanceMatrix[3].xz,vec2(.57,.23));
@@ -235,7 +236,7 @@ export class TreeLayer {
         transformed.x+=tip*.28*sin(phase);
         transformed.z+=tip*.23*cos(phase*3.);
         transformed.y+=.13*sin(phase+position.x*3.)*cos(position.z*3.1);
-        transformed.x += .015 * (position.y+1.2) * sin(1.65*uTime + instanceMatrix[3].x + position.z*3.);
+        transformed.x += .015 * (1. + .13 * length(uWind)) * (position.y+1.2) * sin(1.65*uTime + instanceMatrix[3].x + position.z*3.);
       `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUpN;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUpN = normal.y;');
       sh.fragmentShader = sh.fragmentShader

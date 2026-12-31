@@ -1034,14 +1034,15 @@ async function events() {
 /** "Right now": nothing asked before a tap, the real minute and the reading's weather, honest without one, and your own settings back. */
 async function now() {
   const page = await open(), asked = [];
-  let answer = {}, down = false;
+  let answer = {}, down = false, depth = '0', days = 0, reports = 0;
+  const report = () => ({ issuanceTime: new Date(Date.now() - days * 86400_000).toISOString(), productText: `...THE CENTRAL PARK NY CLIMATE SUMMARY FOR JANUARY 5 2027...\n\nSNOWFALL (IN)\n  YESTERDAY        9.0\n  SNOW DEPTH       ${depth}\n` });
   const reading = (o = {}) => ({ timestamp: new Date().toISOString(), textDescription: 'Clear', temperature: { value: 0 }, windSpeed: { value: 16.09 }, windDirection: { value: 270 }, visibility: { value: 16000 }, presentWeather: [], cloudLayers: [{ amount: 'CLR' }], ...o });
-  await page.route('https://api.weather.gov/**', (r) => { asked.push(r.request().url().split('/')[4]); return down ? r.fulfill({ status: 200, json: { properties: {} }, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ json: { properties: answer }, headers: { 'access-control-allow-origin': '*' } }); });
+  await page.route('https://api.weather.gov/**', (r) => { if (r.request().url().endsWith('/products/types/CLI/locations/NYC/latest')) { reports++; return r.fulfill({ json: down ? {} : report(), headers: { 'access-control-allow-origin': '*' } }); } asked.push(r.request().url().split('/')[4]); return down ? r.fulfill({ status: 200, json: { properties: {} }, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ json: { properties: answer }, headers: { 'access-control-allow-origin': '*' } }); });
   const state = () => page.evaluate(() => ({ ...ob.sunState(), weather: ob._three.scene && new URLSearchParams(location.hash.slice(1)).get('weather'), hash: location.hash, on: ob.rightNow.on, kind: ob.rightNow.reading?.kind, lines: ob.rightNow.lines(), pressed: document.querySelector('[data-weather].active').dataset.weather }));
   const ny = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((q) => [q.type, +q.value])); return [p.month, p.day, p.hour * 60 + p.minute]; };
   await page.evaluate(() => { ob.setTime(700); ob.setWeather('fog'); });
   await page.waitForTimeout(800);
-  assert.deepEqual(asked, [], 'nothing is asked before it is turned on');
+  assert(!asked.length && !reports, 'nothing is asked before it is turned on');
   const cases = [[{}, 'clear'], [{ cloudLayers: [{ amount: 'FEW' }, { amount: 'BKN' }], textDescription: 'Mostly Cloudy' }, 'overcast'], [{ presentWeather: [{ weather: 'rain' }], textDescription: 'Light Rain' }, 'rain'],
     [{ presentWeather: [{ weather: 'snow' }], textDescription: 'Light Snow' }, 'snow'], [{ presentWeather: [{ weather: 'fog_mist' }], textDescription: 'Fog', visibility: { value: 400 } }, 'fog'], [{ presentWeather: [{ weather: 'fog_mist' }], textDescription: 'Fog/Mist', visibility: { value: 9000 } }, 'clear']];
   for (const [o, kind] of cases) {
@@ -1056,6 +1057,21 @@ async function now() {
     const back = await state();
     assert(!back.on && back.minutes === 700 && back.pressed === 'fog' && back.season === 'equinox', `your own time and weather come back: ${JSON.stringify(back)}`);
   }
+  // strength, wind and thunder from the reading; snow on the ground from the day's report, unless that is old or has none
+  const sky = async (o, d = '0', old = 0) => {
+    answer = reading(o); depth = d; days = old; reports = 0;
+    await page.evaluate(() => ob.rightNow.start()); await page.waitForFunction(() => ob.rightNow.reading && ob.rightNow.depthDue > Date.now()); await page.waitForTimeout(250);
+    const s = await page.evaluate(() => ({ ...ob.atmosphere.conditions, snow: ob.env.uSnow.value, falling: ob.env.snowing.value, wind: ob.env.uWind.value.toArray(), line: ob.rightNow.snowLine(), first: ob.rightNow.lines()[0] }));
+    assert.equal(reports, 1, 'one question for the snow report'); await page.evaluate(() => ob.rightNow.stop());
+    return s;
+  };
+  const storm = await sky({ presentWeather: [{ weather: 'thunderstorms' }, { weather: 'rain', intensity: 'heavy' }], windGust: { value: 48.3 } });
+  assert(storm.strength === 'heavy' && storm.thunder && Math.abs(storm.wind[0] - 4.47) < .05 && Math.abs(storm.wind[1]) < .01 && storm.snow === 0 && /gusts to 30$/.test(storm.first), `a storm blowing east: ${JSON.stringify(storm)}`);
+  assert.equal((await sky({ presentWeather: [{ weather: 'snow', intensity: 'light' }] })).strength, 'light');
+  const deep = await sky({}, '6'), trace = await sky({}, 'T'), stale = await sky({}, '6', 3), missing = await sky({}, 'MM');
+  assert(deep.snow === 1 && deep.falling === 0 && deep.line === '6 in of snow on the ground in Central Park, January 5', `white under a clear sky: ${JSON.stringify(deep)}`);
+  assert(trace.snow > 0 && trace.snow < .2 && /^A trace/.test(trace.line) && !stale.snow && !stale.line && !missing.snow && !missing.line, 'a trace is a dusting; an old or empty report is not used');
+  depth = '0'; days = 0;
   // an old reading is not used, nor is an empty one; the time still follows
   answer = reading({ timestamp: new Date(Date.now() - 5 * 3600_000).toISOString() }); asked.length = 0;
   await page.evaluate(() => ob.rightNow.start());
@@ -1077,7 +1093,76 @@ async function now() {
   const sun = await page.evaluate(() => [[2026, 12, 21], [2027, 6, 21], [2027, 3, 14]].map(([year, month, day]) => ob.sunTimes({ year, month, day, dow: 0, minutes: 0 })));
   for (const [i, [rise, set]] of [[7 * 60 + 17, 16 * 60 + 32], [5 * 60 + 25, 20 * 60 + 31], [7 * 60 + 10, 19 * 60 + 2]].entries()) assert(Math.abs(sun[i].rise - rise) <= 2 && Math.abs(sun[i].set - set) <= 2, `sunrise and sunset: ${JSON.stringify(sun[i])}`);
   await page.close();
-  console.log('right now passed: nothing asked before a tap, six skies, old readings refused, your settings back');
+  console.log('right now passed: nothing asked before a tap, six skies, storms, snow on the ground, old readings refused, your settings back');
+}
+
+/** Weather has strengths, wind, lightning and lying snow, and grown-ups put up umbrellas in the rain. */
+async function weather() {
+  const page = await open();
+  const r = await page.evaluate(async () => {
+    const frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); }, A = ob.atmosphere, E = ob.env, out = {};
+    const see = async (w, sky) => { ob.setWeather(w, sky); await frames(3); return { drops: (w === 'snow' ? A.snow : A.rain).geometry.drawRange.count, fog: A.preset.fog, wet: E.uWet.value, snow: E.uSnow.value, grip: A.preset.grip }; };
+    ob.setTime(720); ob.walkAt(-60, -55, 99);
+    for (const w of ['rain', 'snow']) out[w] = [await see(w, { strength: 'light' }), await see(w), await see(w, { strength: 'heavy' })];
+    out.lying = await see('clear', { lying: 1 }); out.falling = E.snowing.value;
+    let k; for (const c of A.scene?.children ?? ob._three.scene.children) if (c.getObjectByName?.('umbrellas')) k = c.getObjectByName('umbrellas');
+    ob.setWeather('rain'); await frames(40); out.umbrellas = k.count; ob.setWeather('clear'); await frames(5); out.dry = k.visible ? k.count : 0;
+    // lightning: never in plain rain, and no more than two pulses close together
+    const flashes = async (sky, n) => { ob.setWeather('rain', sky); A.nextBolt = 0; let top = 0, ups = 0, was = false; const from = performance.now(); while (performance.now() - from < n) { await frames(1); top = Math.max(top, A.flash); if (A.flash > .3 !== was) { was = !was; ups += was; } } return [top, ups]; };
+    out.calm = await flashes({}, 700); out.storm = await flashes({ thunder: true }, 2500);
+    // the panel: a strength for rain, a wind, and all of it in the address
+    const $ = (s) => document.querySelector(s); $('[data-weather=clear]').click(); out.hidden = getComputedStyle($('#strength')).display;
+    $('[data-weather=rain]').click(); $('[data-strength=heavy]').click(); $('[data-wind="13"]').click(); $('#thunder').click(); out.set = { ...A.conditions }; out.sum = $('#weather-sum').textContent;
+    return out;
+  });
+  for (const w of ['rain', 'snow']) assert(r[w][0].drops < r[w][1].drops && r[w][1].drops < r[w][2].drops && r[w][0].fog < r[w][1].fog && r[w][1].fog < r[w][2].fog, `${w} in three strengths: ${JSON.stringify(r[w])}`);
+  assert(r.rain[1].wet === 1 && Math.abs(r.rain[1].grip - .68) < 1e-6 && r.snow[1].snow === 1 && Math.abs(r.snow[1].grip - .45) < 1e-6 && r.snow[0].grip > .45, 'steady is as it was');
+  assert(r.lying.snow === 1 && r.falling === 0 && r.lying.grip === .5, `snow stays under a clear sky: ${JSON.stringify(r.lying)}`);
+  assert(r.umbrellas > 0 && r.dry === 0, `umbrellas in the rain only: ${r.umbrellas}, ${r.dry}`);
+  assert(r.calm[0] === 0 && r.storm[0] > .6 && r.storm[1] >= 1 && r.storm[1] <= 2, `lightning: ${JSON.stringify([r.calm, r.storm])}`);
+  assert(r.hidden === 'none' && r.set.strength === 'heavy' && r.set.wind === 13 && r.set.thunder && r.sum === 'Heavy rain', `the panel: ${JSON.stringify([r.hidden, r.set, r.sum])}`);
+  await page.waitForFunction(() => /sky=heavy\.wind13\.thunder/.test(location.hash), null, { timeout: 5000 });
+  await page.reload(); await page.waitForFunction(() => window.ob?.fullReady, null, { timeout: 60000 });
+  assert.deepEqual(await page.evaluate(() => { const c = ob.atmosphere.conditions; return [ob.atmosphere.weather, c.strength, c.wind, c.thunder]; }), ['rain', 'heavy', 13, true]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.evaluate(async () => { const A = ob.atmosphere; A.nextBolt = 0; let top = 0; for (let i = 0; i < 40; i++) { await new Promise(requestAnimationFrame); top = Math.max(top, A.flash); } return top; }), 0, 'no lightning for those who ask for less motion');
+  await page.close();
+  console.log(`weather passed: three strengths, wind, lightning, lying snow, ${r.umbrellas} umbrellas nearby, kept in the address`);
+}
+
+/** Pigeons fly off when you come close, squirrels climb, gulls keep over the water, and all hide at night. */
+async function wildlife() {
+  const page = await open();
+  const r = await page.evaluate(async () => {
+    const frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); }, W = ob.wildlife, until = async (f, ms) => { const from = performance.now(); while (!f() && performance.now() - from < ms) await frames(1); return !!f(); }, out = {};
+    const cam = ob._three.camera, near = (l, q) => l.filter((a) => ob.world.trees.length && Math.hypot(...q(a)) < 420);
+    ob.setTime(720); ob.setWeather('clear');
+    out.made = [W.flocks.length, W.gulls.length, W.squirrels.length];
+    const net = ob.roadNet, bad = (x, y) => !W.free(x, y);
+    out.badSpots = W.flocks.flatMap((f) => f.spots).filter(([x, y]) => bad(x, y)).length;
+    out.inRoad = W.flocks.flatMap((f) => f.spots).filter(([x, y]) => net.nearest(x, y, 20, (q) => q.drive, (q, _, d) => d < q.halfW + 3)).length;
+    out.gullsIn = W.gulls.filter((g) => !g.afloat && [0, 1, 2, 3, 4, 5, 6, 7].some((i) => W.roofed(g.cx + Math.cos(i * .785) * g.r, g.cy + Math.sin(i * .785) * g.r))).length;
+    // walk up to a flock
+    const f = W.flocks[0], home = [...f.spots[f.at]]; let put = false;
+    for (let a = 0; a < 360 && !put; a += 20) { const t = a * Math.PI / 180, x = home[0] - Math.sin(t) * 9, y = home[1] - Math.cos(t) * 9; ob.walkAt(x, y, a); put = Math.hypot(cam.position.x - x, -cam.position.z - y) < .5; }
+    await frames(30); out.pecking = !f.birds.some((b) => b.fly) && W.kit.pigeon.count > 0;
+    ob.walkAt(home[0], home[1] - 2.5, 0); out.flew = await until(() => f.birds.some((b) => b.fly && b.fly.t > .2), 2500);
+    out.landed = await until(() => f.birds.every((b) => !b.fly), 15000); const now = f.spots[f.at];
+    out.moved = Math.hypot(now[0] - home[0], now[1] - home[1]); out.grouped = f.birds.every((b) => Math.hypot(b.x - now[0], b.y - now[1]) < 2.5 && W.free(b.x, b.y));
+    // and to a squirrel
+    const s = W.squirrels[0]; ob.walkAt(s.home[0] + 3, s.home[1], 270); out.climbed = await until(() => s.state === 'high', 8000); out.up = s.up;
+    ob.walkAt(s.home[0] + 40, s.home[1], 270); out.down = await until(() => s.state === 'about', 14000);
+    ob.setTime(60); await frames(5); out.night = W.group.visible; ob.setTime(720); await frames(5); out.day = W.group.visible;
+    const box = document.querySelector('[data-layer=people]'); box.click(); await frames(3); out.off = W.group.visible; box.click();
+    ob.setWeather('rain', { strength: 'heavy' }); await frames(3); out.storm = W.kit.running.count + W.kit.sitting.count + W.kit.pigeon.count;
+    return out;
+  });
+  assert(r.made.every((n) => n > 20) && !r.badSpots && !r.inRoad && !r.gullsIn, `all on open ground or over water: ${JSON.stringify(r)}`);
+  assert(r.pecking && r.flew && r.landed && r.moved > 15 && r.grouped, `pigeons: ${JSON.stringify(r)}`);
+  assert(r.climbed && r.up > 2 && r.down, `squirrels: ${JSON.stringify(r)}`);
+  assert(!r.night && r.day && !r.off && !r.storm, `hidden by night, with the people, and in a storm: ${JSON.stringify(r)}`);
+  await page.close();
+  console.log(`wildlife passed: ${r.made.join(', ')} flocks, gulls and squirrels; they keep away from you, the roads and the night`);
 }
 
 /** Trees follow the date, and street lamps stand clear of everything and light up at dusk. */
@@ -1160,7 +1245,7 @@ async function parking() {
   console.log('parking passed: red matches the measured distances, zones and hours are the city\'s, no curb is called legal');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, weather, wildlife, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

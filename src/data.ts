@@ -63,7 +63,8 @@ export interface FireEscape { line: [number, number][]; from: number; to: number
 interface Spot { x: number; y: number }
 /** What stands along the water at Exchange Place (src/promenade.ts). Lines are x and y in turn; heights are above the ground there. */
 export interface Promenade {
-  posts: (Spot & { lamp?: boolean })[]; seatWalls: { line: number[] }[];
+  posts: (Spot & { lamp?: boolean })[]; seatWalls: { line: number[]; bed: number; /** from, to and depth of the part that reaches further back */ wide?: [number, number, number] }[];
+  /** `ring`, `bands` and `panels` are metres along `axis` and in from it; a box is from, to, from, to */ paving: { axis: number[]; ring: number[]; bands: number[][]; panels: { box: number[]; ring?: number[] }[] }; planter: { ring: number[]; top: number };
   walkways: { id: string; roof: number[]; top: number; thick?: number; columns: number[] }[];
   memorial: { stone: Spot & { turn: number }; beams: { path: [number, number, number][]; deep: number; wide: number; twist: number }[]; poles: (Spot & { top: number; flag?: 'us' | 'red' })[]; steps: { line: number[]; back: number[]; count: number; rise: number; rail: [number, number] } };
   pier: { ring: number[]; middle: [number, number]; along: number };

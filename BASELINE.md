@@ -178,7 +178,9 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 `promenade` in `config/local_features.json` holds these, each with its source and reason.
 
 - **Read from the lidar**: 14 of the 15 concrete posts in the railing, the walkways' roofs, 15 umbrellas, 16 lamps with two heads, both pavilion roofs, and the playground's tower and the top of its slide.
-- **Read from the 2025 aerial photo**: the seat walls, the memorial's stone and beams, the edge of its terrace and the playground's floor.
+- **Read from the 2025 aerial photo**: the memorial's stone and beams, the edge of its terrace and the playground's floor.
+- **The boardwalk's paving** (`paving`, drawn by `src/boardwalk.ts`): the brick panels, stone bands and stone edges are read from the 2025 aerial photo, to about 0.2 m. The herringbone and the colours follow a photograph of the middle stretch. Brick and slab sizes (15 by 30 cm, 30 by 95 cm) are *estimated* from it. That the southern stretch has the same pattern, and how the light paving behind the beds is laid, are *estimated*. Single stones and their wear are *illustrative*.
+- **The raised beds**: walls, heights (0.42 and 0.88 m, and 1 m in the south) and ends are read from the lidar; how far back they reach comes from the lidar and the aerial photo. Granite is *estimated* where no photograph shows it, and the planting is *illustrative*.
 - **Worked out from photographs**, to about 0.5 m: the memorial's stone, flagpoles and steps, and the bronze hand.
 - ***Illustrative***: the lamps on two posts, tables and benches on the pier, the slide's lower half, and the playground's fence, pots and netting.
 - **Left out on purpose**: the names on the memorial's stone, writing on banners, and things that are there only for a season.

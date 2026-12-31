@@ -376,6 +376,39 @@ if(code==11.) {
   sc*=.66+.34*smoothstep(-.25,.65,vRInfo.z-ruv.y);
   heightField=.3*agg*kd-joint*1.2+.12*tone;
 }
+if(code==13. || code==14.) {
+  // the boardwalk: stone slabs, and brick in a herringbone. ruv is metres from the middle of the panel; hw and vRInfo.z are half its size
+  float fade=1.-smoothstep(.03,.16,pixelWidth), gap, tone; vec2 id;
+  float side=code==14. ? hw+ruv.y : 1.;                       // from the edge towards the river
+  vec2 e=vec2(vRInfo.z,hw)-abs(ruv);
+  if(code==13.) {
+    float course=floor(ruv.y/.3), along=vRInfo.w>.5 ? ruv.x+.475 : ruv.x+.95*obH21(vec2(course,5.)), v=fract(ruv.y/.3);
+    id=vec2(floor(along/.95),course+vRInfo.w*31.); float u=fract(along/.95);
+    gap=min(min(u,1.-u)*.95,min(v,1.-v)*.3);
+  } else if(side<.3) {
+    vec2 q=vec2(ruv.x/.2,side/.15), f=fract(q); id=floor(q)+91.; f=min(f,1.-f)*vec2(.2,.15); gap=min(f.x,f.y);
+  } else if(min(e.x,e.y)<.15) {
+    // one course laid lengthwise round the panel
+    bool end=e.x<e.y; float a=(end?ruv.y:ruv.x)/.3, f=fract(a), w=end?e.x:e.y;
+    id=vec2(floor(a),end?sign(ruv.x)*7.:23.); gap=min(min(f,1.-f)*.3,min(w,.15-w));
+  } else {
+    vec2 q=vec2(ruv.y+ruv.x,ruv.y-ruv.x)*.70711/.15, c=floor(q), f=q-c; float k=mod(c.x-c.y,4.);
+    if(k<1.5) { f.x+=k; c.x-=k; gap=min(min(f.x,2.-f.x),min(f.y,1.-f.y))*.15; }
+    else { f.y+=3.-k; c.y-=3.-k; gap=min(min(f.y,2.-f.y),min(f.x,1.-f.x))*.15; }
+    id=c+vRInfo.w*57.;
+  }
+  tone=mix(.5,obH21(id),fade);
+  float hue=mix(.5,obH21(id+19.),fade), joint=1.-smoothstep(.0035,.0035+max(.005,.8*pixelWidth),gap), agg=obNoise(vRW.xz*57.);
+  // worn along the middle of the walk, dirt and moss where nobody treads
+  float blot=obFbm(vRW.xz*.4);
+  vec3 block=diffuseColor.rgb*(code==14. ? mix(vec3(.96,.98,1.05),vec3(1.06,1.,.95),hue) : mix(vec3(1.03,1.,.95),vec3(.97,1.,.98),hue));
+  sc=block*(code==14. ? .82+.34*tone : .9+.2*tone)*(.8+.38*blot)*mix(1.,.8+.4*agg,kd)*(1.+.5*grit);
+  if(side<.3) sc*=1.13;
+  float gum=smoothstep(.9,.93,obNoise(vRW.xz*6.1))*fade;
+  sc*=1.-.22*gum;
+  sc=mix(sc,code==14. ? vec3(.045,.045,.043) : vec3(.1,.098,.085),joint*(code==14. ? mix(.24,.86,fade) : mix(.08,.7,fade)));
+  heightField=(.35*agg*kd+.3*tone-joint*1.1)*fade;
+}
 float flake = smoothstep(.47,.74,obNoise(axis*9.)+.25*grit);
 paint *= (1.-.64*flake*kd)*(1.-smoothstep(.75,4.,pixelWidth));
 sc = mix(sc,paintCol,clamp(paint*(.46+.32*kd)*(1.-.72*damage)*(.82+.34*grit),0.,1.));
@@ -397,7 +430,7 @@ normal=normalize(normal+.28*(1.-smoothstep(.035,.16,pixelWidth))*(dFdx(heightFie
 if (uNight > 0.01) totalEmissiveRadiance += diffuseColor.rgb * (vec3(1.0, 0.82, 0.6) * uNight * .06 + obLamp(vRW.xz, 0.)) * (1.0 + 0.6 * uWet);
 `);
   };
-  m.customProgramCacheKey = () => 'ob-road-v7' + (bike ? 'b' : '');
+  m.customProgramCacheKey = () => 'ob-road-v8' + (bike ? 'b' : '');
   return m;
 }
 
@@ -534,12 +567,13 @@ export async function buildStreets(roads: Road[], ground: Ground, net: RoadNet, 
     const lift = r.kind === 'road' ? 0.3 : 0.4;
     const major = ['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link'].includes(r.hw);
     const flags = r.kind === 'road' ? (!r.oneway && (major || (r.lanes ?? 0) >= 2 && r.hw !== 'residential') ? 1 : 0) | (r.oneway && (r.lanes ?? 1) >= 2 ? 2 : 0) | (major ? 4 : 0) : 0;
-    for (const run of (r.kind === 'path' || r.kind === 'pedestrian') && boarded ? outside(r.c, boarded) : [r.c]) sb.add(run, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [r.sett ? 12 : SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
+    const runs = (r.kind === 'path' || r.kind === 'pedestrian' || r.kind === 'sidewalk') && boarded ? outside(r.c, boarded) : [r.c];
+    for (const run of runs) sb.add(run, r.w, lift + bridgeLift, c.set(ROAD_COLOURS[key] || ROAD_COLOURS.minor), i, 0, undefined, rc.set(REAL_COLOURS[key] || REAL_COLOURS.minor), [r.sett ? 12 : SURFACE[key] ?? 0, r.w / 2, flags, r.lanes ?? (r.oneway ? 1 : 2)]);
     // Bridge the orthophoto gap only on the road-facing side of parallel
     // sidewalks. Recess the infill below lane paint and the sidewalk lip.
-    if(r.kind==='sidewalk') {
-      for(let j=0;j+3<r.c.length;j+=2){
-        const [x,y,bx,by]=r.c.slice(j,j+4), dx=bx-x,dy=by-y;
+    if(r.kind==='sidewalk') for(const run of runs) {
+      for(let j=0;j+3<run.length;j+=2){
+        const [x,y,bx,by]=run.slice(j,j+4), dx=bx-x,dy=by-y;
         const len=Math.hypot(dx,dy);
         const near=net.nearest((x+bx)/2,(y+by)/2,18,s=>s.drive && Math.abs(s.hx*dx+s.hy*dy)>=.79*len);
         if(!near || len<.05) continue;

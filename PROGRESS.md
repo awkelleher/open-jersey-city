@@ -328,7 +328,9 @@ From ten photographs by a resident.
 - [x] The 9/11 memorial: the beams, the stone, three flagpoles and the steps. The stone shows the date and no names.
 - [x] The pier: grey boards, umbrellas, lamps with two heads, both pavilions, and the playground with its tower and tube slide.
 - [x] Two fire hydrants on Washington Street.
-- [ ] Brick paving on the boardwalk, and the artwork at the end of the pier.
+- [x] The boardwalk's paving: grey brick in a herringbone between bands of stone, from the 2025 aerial photo and a photograph. The bands stand at the posts.
+- [x] All four beds of trees by the boardwalk, and the long one south of Morris Street, are raised behind granite walls, with heights from the lidar. The first two walls moved 0.3 m to where the lidar shows them.
+- [ ] The artwork at the end of the pier.
 
 ## 2026-12-31: Windsor's second building
 

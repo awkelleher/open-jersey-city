@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Promenade as Plan } from './data';
 import { pairs } from './data';
+import { Boardwalk } from './boardwalk';
 import { ENV, lampLit } from './env';
 import { inPolygon } from './land';
 import { Solid, toShape } from './waterfront';
@@ -63,8 +64,8 @@ export class Promenade {
   static lamps(p: Plan) {
     return [...p.posts.filter((q) => q.lamp), ...p.twinLamps].map((q) => ({ x: q.x, y: q.y, hx: 1, hy: 0, mapped: true }));
   }
-  /** Where the pier's boards and the playground lie: no path is drawn there. */
-  static boarded(p: Plan) { return (x: number, y: number) => x > 400 && (inPolygon([p.pier.ring], x, y) || inPolygon([p.playground.fence], x, y)); }
+  /** Where the pier's boards, the playground and the boardwalk's own paving lie: no path is drawn there. */
+  static boarded(p: Plan) { const paved = Boardwalk.covers(p.paving); return (x: number, y: number) => paved(x, y) || x > 400 && (inPolygon([p.pier.ring], x, y) || inPolygon([p.playground.fence], x, y)); }
   /** The pier's boards, to stand on. */
   readonly floor: THREE.Mesh;
   /** The memorial's terrace and its steps, to stand on. */
@@ -96,14 +97,40 @@ export class Promenade {
       }
     }
     // two steps of granite to sit on, along the beds of trees
+    const bed = ([x, y]: [number, number], l: number, w: number, a: number, top: number, z: number) => s.box(x, y, z - .3, z + top, l, w, a, 0x5d5a41);
     for (const w of p.seatWalls) {
       const [[ax, ay], [bx, by]] = pairs(w.line), l = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax), n = Math.round(l / 1.8), nx = Math.sin(a), ny = -Math.cos(a);
       for (let i = 0; i < n; i++) {
         const t = (i + .5) / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = ground(x + nx * .8, y + ny * .8), c = [GRANITE, 0xa29e96, 0xafaba2][(i * 7) % 3];
         s.box(x, y, z - .1, z + .86, l / n - .012, .42, a, c); s.box(x + nx * .46, y + ny * .46, z - .1, z + .43, l / n - .012, .5, a, c);
-        s.box(x - nx * .8, y - ny * .8, z, z + .78, l / n, 1.2, a, 0x5a5142);
       }
-      this.lines.push([ax, ay, bx, by, .75]);
+      // the raised bed behind, and a low wall at each end of it
+      const ux = Math.cos(a), uy = Math.sin(a), deep = w.bed, mid = (o: number, v: number): [number, number] => [ax + ux * o - nx * v, ay + uy * o - ny * v];
+      bed(mid(l / 2, .2 + deep / 2), l - .8, deep, a, .84, ground(...mid(l / 2, -.8)));
+      s.box(...mid(l / 2, deep), ground(...mid(l / 2, -.8)) - .3, ground(...mid(l / 2, -.8)) + .92, l, .42, a, 0xaba79d);
+      for (const o of [.2, l - .2]) { const [x, y] = mid(o, (deep - .5) / 2), z = ground(...mid(o, -.9)); s.box(x, y, z - .3, z + .92, .42, deep + .92, a, 0xaba79d); }
+      if (w.wide) {
+        const [o0, o1, far] = w.wide, m = (o0 + o1) / 2, z = ground(...mid(m, -.8)), half = (far - deep) / 2;
+        bed(mid(m, deep + half), o1 - o0 - .6, far - deep, a, .84, z);
+        s.box(...mid(m, far), z - .3, z + .92, o1 - o0, .42, a, 0xaba79d);
+        for (const o of [o0 + .2, o1 - .2]) s.box(...mid(o, deep + half), z - .3, z + .92, .42, far - deep, a, 0xaba79d);
+        const r = Math.min(o1 - o0, far) / 2; this.lines.push([...mid(o0 + r, far - r), ...mid(o1 - r, far - r), r]);
+      }
+      this.lines.push([...mid(0, -.1), ...mid(l, -.1), .68], [...mid(deep / 2, deep / 2), ...mid(l - deep / 2, deep / 2), deep / 2]);
+    }
+
+    // a longer bed further south, behind one plain wall
+    {
+      const [A, B, C, D] = pairs(p.planter.ring), l = Math.hypot(B[0] - A[0], B[1] - A[1]), wide = Math.hypot(D[0] - A[0], D[1] - A[1]), a = Math.atan2(B[1] - A[1], B[0] - A[0]), n = Math.round(l / 8), top = p.planter.top;
+      const at = (u: number, v: number): [number, number] => [A[0] + (B[0] - A[0]) * u + (D[0] - A[0]) * v, A[1] + (B[1] - A[1]) * u + (D[1] - A[1]) * v];
+      for (let i = 0; i < n; i++) {
+        const z = ground(...at((i + .5) / n, -.1)), m = 4;
+        bed(at((i + .5) / n, .5), l / n, wide - .6, a, top - .08, z);
+        for (const v of [.2 / wide, 1 - .2 / wide]) for (let j = 0; j < m; j++) s.box(...at((i + (j + .5) / m) / n, v), z - .6, z + top, l / n / m - .012, .4, a, [GRANITE, 0xa29e96, 0xafaba2][(i + j * 2) % 3]);
+      }
+      for (const u of [.2 / l, 1 - .2 / l]) { const z = ground(...at(u, 0)); s.box(...at(u, .5), z - .6, z + top, .4, wide, a, GRANITE); }
+      const r = wide / 2; this.lines.push([...at(r / l, .5), ...at(1 - r / l, .5), r + .05]);
+      for (const [P, Q] of [[A, D], [B, C]]) this.lines.push([P[0], P[1], Q[0], Q[1], .3]);
     }
 
     // ---- covered walkways: stone columns, steel beams and a glass roof

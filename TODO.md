@@ -42,8 +42,8 @@ Last updated: 2026-12-31
 - [x] Pigeons, gulls and squirrels
 - [x] The two potbellied pigs. Their colors, and which pig is whose, are made up; a photo or a description would fix that.
 - [x] Winter lawns
-- [ ] The grass beside the river walkway looks icy and shows pavement cracks. It should look like the other winter lawns.
-- [ ] The boardwalk's brick paving, in a herringbone with bands of stone. It is drawn as concrete.
+- [x] The grass beside the river walkway looked icy and showed pavement cracks. The aerial photo shows paving there, so it is paved now.
+- [x] The boardwalk's brick paving, in a herringbone with bands of stone, and the raised beds beside it. A photograph of the southern stretch, past Morris Street, would show whether its brick is the same.
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
 - [ ] Warren Street ferry landing

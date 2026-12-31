@@ -1114,13 +1114,17 @@ const landmarks = Object.fromEntries((LOCAL.landmarks ?? []).map(({ at, osm, bui
 }));
 
 // What stands along the water at Exchange Place, for src/promenade.ts: every `at` becomes x and y.
-const promenade = LOCAL.promenade && (({ posts, seatWalls, walkways, memorial: m, pier, umbrellas, twinLamps, pavilions, furniture: f, playground: q, hand }) => {
+const promenade = LOCAL.promenade && (({ posts, seatWalls, paving: pv, planter, walkways, memorial: m, pier, umbrellas, twinLamps, pavilions, furniture: f, playground: q, hand }) => {
   const spot = ({ at, ...k }) => { const [x, y] = toLocal([at]); return { x, y, ...k }; }, xyz = ([lon, lat, z]) => [...toLocal([[lon, lat]]), z];
   const park = landcover.find((l) => l.id === `osm-${pier.osm.replace('/', '-')}`), poi = pois.find((p) => p.id === `osm-${m.osm.replace('/', '-')}`);
   if (!park || !poi) throw new Error('config/local_features.json promenade: the pier or the memorial is not among the mapped places');
   Object.assign(poi, { drawnFrom: m.source, drawnWhy: m.why });
+  // panels of brick lie between one band of stone and the next
+  const w = pv.band / 2, bands = pv.stretches.flatMap(({ bands: b, brick: [v0, v1] }) => b.map((u) => [u - w, u + w, v0, v1])), panels = pv.stretches.flatMap(({ bands: b, brick: [v0, v1] }) => b.slice(1).map((u, i) => ({ box: [b[i] + w, u - w, v0, v1] })));
+  const paving = { axis: toLocal(pv.axis), ring: pv.edge.flat(), bands: bands.map((q) => q.map(r2)), panels: [...panels, ...pv.panels].map((q) => ({ box: q.box.map(r2), ring: q.ring?.flat() })) };
   return {
-    posts: posts.at.map(spot), seatWalls: seatWalls.lines.map((l) => ({ line: toLocal(l) })),
+    paving, planter: { ring: toLocal(planter.ring), top: planter.top },
+    posts: posts.at.map(spot), seatWalls: seatWalls.lines.map((l) => ({ line: toLocal(l), bed: seatWalls.bed })).map((q) => { const [ax, ay, bx, by] = paving.axis, l = Math.hypot(bx - ax, by - ay), u = (i) => ((q.line[i] - ax) * (bx - ax) + (q.line[i + 1] - ay) * (by - ay)) / l, [a, b] = [u(0), u(2)], w = seatWalls.wide.find(([p, r]) => p > a - .5 && r < b + .5); return { ...q, ...(w && { wide: [Math.max(0, w[0] - a), Math.min(b - a, w[1] - a), w[2]].map(r2) }) }; }),
     walkways: walkways.map(({ id, roof, columns, top, thick }) => ({ id, roof: toLocal(roof), top, thick, columns: toLocal(columns) })),
     memorial: { stone: spot(m.stone), beams: m.beams.map((b) => ({ ...b, path: b.path.map(xyz) })), poles: m.poles.map(spot), steps: { ...m.steps, line: toLocal(m.steps.line), back: toLocal(m.steps.back), rail: toLocal([m.steps.rail]) } },
     pier: { ring: park.rings[0], middle: toLocal([pier.middle]), along: pier.along }, umbrellas: umbrellas.at.map(spot), twinLamps: twinLamps.at.map(spot),

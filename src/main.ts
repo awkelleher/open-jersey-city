@@ -23,6 +23,7 @@ import { buildCoarseTerrain, buildTerrain, pickGround, LANDCOVER_COLORS } from '
 import { BuildingLayer, USE_COLOURS, PROV_COLOURS, AGE_RAMP, HEIGHT_RAMP, type ColourMode } from './buildings';
 import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, buildStops, STREET_LEGEND, RAIL_COLOUR } from './linear';
 import { TreeLayer } from './trees';
+import { Boardwalk } from './boardwalk';
 import { buildPaving } from './paving';
 import { ParkedCars, parkingPlan } from './parking';
 import { curbFacts, curbPlan, Curbs } from './curbs';
@@ -130,6 +131,7 @@ async function main() {
   scene.add(terrainSketch, massing, roadSketch);
 
   let terrain: Awaited<ReturnType<typeof buildTerrain>>;
+  let boardwalk: Boardwalk | undefined;
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
@@ -230,6 +232,7 @@ async function main() {
   function applyLayers() {
     if (infill) infill.mesh.visible = layerState.streets;
     if (paving) paving.mesh.visible = layerState.streets;
+    for (const m of boardwalk?.meshes ?? []) m.visible = layerState.streets;
     // made-up cars would hide the curbs, and seem to say where you may park
     if (parked) { parked.group.visible = layerState.cars && layerState.streets && !parking.curbs?.on; parked.refresh(); }
     if (parking.curbs?.mesh) parking.curbs.mesh.visible = parking.curbs.on && layerState.streets;
@@ -316,6 +319,7 @@ async function main() {
     streets?.setRealistic(real);
     infill?.setRealistic(real);
     paving?.setRealistic(real);
+    boardwalk?.setRealistic(real);
     buildings?.facades.setStreet(isStreet(mode));
     trees?.setRealistic(real);
   }
@@ -1473,6 +1477,7 @@ async function main() {
     if (roadSketch) {
       streets = await buildStreets(world.roads, ground, roadNet, world.transit.rails, world.places.promenade && Promenade.boarded(world.places.promenade));
       scene.add(streets.streets, streets.bike);
+      if (world.places.promenade) { boardwalk = new Boardwalk(world.places.promenade.paving, ground); scene.add(...boardwalk.meshes); }
       roadSketch.removeFromParent();
       roadSketch.geometry.dispose();
       roadSketch.material.dispose();
@@ -1546,7 +1551,7 @@ async function main() {
       applyLook();
     }
     if (world.places.promenade && !promenade) { promenade = new Promenade(world.places.promenade, ground); footprints.clutter.push(promenade.blocked); scene.add(promenade.group); }
-    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(promenade ? [promenade.floor, promenade.terrace] : []), ...(paving ? [paving.mesh] : []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('track-paving') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
+    const drawn = riderSurface([streets.streets, streets.bike, infill.mesh, ...(promenade ? [promenade.floor, promenade.terrace] : []), ...(paving ? [paving.mesh] : []), ...(boardwalk?.meshes ?? []), ...(transit ? [transit.getObjectByName('rails') as THREE.Mesh, transit.getObjectByName('track-paving') as THREE.Mesh, transit.getObjectByName('platforms') as THREE.Mesh] : [])], ground);
     if (!garages.length) for (const v of world.life?.venues ?? []) {
       const g = new Garage(v, drawn), bi = world.buildings.findIndex((b) => b.id === v.building);
       garages.push(g);
@@ -1592,7 +1597,7 @@ async function main() {
   }
 
   async function refineObjects() {
-    const heights = objectGround(world, ground, [streets.streets, streets.bike]);
+    const heights = objectGround(world, ground, [streets.streets, streets.bike, ...(boardwalk?.meshes ?? [])]);
     await nextFrame();
     objects ??= new StreetObjects(world.objects, heights);
     stops ??= buildStops(world, heights, roadNet, streetSurface);

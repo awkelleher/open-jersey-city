@@ -58,6 +58,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/roofdeck.ts`: floors laid on roofs, with their doors and furniture, from `roofDecks` in `config/local_features.json`. The wall round the edge is a step of the building, so it is solid.
 - `src/roofs.ts`: roofs with a ridge, for drawing and for landing on. A big roof is several of them standing in one another.
 - `src/promenade.ts`: the boardwalk's posts and seat walls, the 9/11 memorial, the walkways beside 15 Exchange Place, and the pier with its playground, from `promenade` in `config/local_features.json`. The memorial shows its date only: do not add the names without asking. Its lamps go into the picture of light through `Promenade.lamps`.
+- `src/boardwalk.ts`: the boardwalk's brick and stone, from `paving` under `promenade`, in metres along the railing and in from it. The patterns are surfaces 13 and 14 in `roadMaterial` (`src/linear.ts`). No path or sidewalk is drawn where it lies.
 - `src/courtyard.ts`: courtyards raised above the street, from `yard` under `fronts`. Each of its `entrances` gets the same steps, gate and sign; the pool is optional. `raised` in `src/footprints.ts` makes it solid.
 - `src/entry.ts`: a main entrance with a porch, steps and a ramp that doubles back, from `entry` under `fronts`.
 - `src/departures.ts`: the live PATH sign. `helper/`: the small Cloudflare Worker that feeds it, with its own README.

@@ -751,12 +751,18 @@ async function waterfront() {
     const m = p.memorial, [ax, ay] = pairs(m.steps.line)[3], heights = []; for (let i = -2; i < 9; i++) heights.push(+S(ax + i * .45, ay - i * .07).toFixed(2));
     const pots = p.umbrellas.map((q) => free(q.x, q.y)), f = pairs(p.playground.fence).slice(0, -1).map(([x, y], i) => { const [u, v] = pairs(p.playground.fence)[i + 1]; return free((x + u) / 2, (y + v) / 2); });
     const out = p.umbrellas.map((q) => S(q.x + 1, q.y)), scene = ob._three.scene;
-    return { walks, heights, pots, f, boards: [Math.min(...out), Math.max(...out)], tower: free(...p.playground.tower), stone: free(m.stone.x, m.stone.y), hand: free(p.hand.x, p.hand.y), post: free(p.posts[4].x, p.posts[4].y), mid: free(...mid(p.playground.ring)),
-      names: ['pier-boards', 'pier-umbrellas', 'promenade-lamps', 'memorial-beams', 'memorial-date', 'playground-slide', 'bronze-hand', 'walkway-roofs', 'pavilion-roofs'].filter((n) => !scene.getObjectByName(n)) };
+    // the boardwalk's paving: a step above the ground everywhere, and the raised beds are solid
+    const v = p.paving, [ax0, ay0, bx0, by0] = v.axis, l = Math.hypot(bx0 - ax0, by0 - ay0), dx = (bx0 - ax0) / l, dy = (by0 - ay0) / l, on = (u, w) => [ax0 + dx * u - dy * w, ay0 + dy * u + dx * w], rise = [];
+    for (const { box: [u0, u1, v0, v1], ring } of v.panels) if (!ring) for (const s of [.1, .5, .9]) for (const t of [.1, .5]) { const q = on(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t); rise.push(S(...q) - ob.groundAt(...q)); }
+    const beds = p.seatWalls.map(({ line: [x, y, a, b] }) => { const c = (x + a) / 2 - dy * 1.3, d = (y + b) / 2 + dx * 1.3; return free(c, d); }), planter = free(...mid(p.planter.ring));
+    return { paved: [Math.min(...rise), rise.sort((a, b) => a - b)[Math.floor(rise.length * .8)]], beds, planter, walks, heights, pots, f, boards: [Math.min(...out), Math.max(...out)], tower: free(...p.playground.tower), stone: free(m.stone.x, m.stone.y), hand: free(p.hand.x, p.hand.y), post: free(p.posts[4].x, p.posts[4].y), mid: free(...mid(p.playground.ring)),
+      names: ['pier-boards', 'pier-umbrellas', 'promenade-lamps', 'memorial-beams', 'memorial-date', 'playground-slide', 'bronze-hand', 'walkway-roofs', 'pavilion-roofs', 'boardwalk-slabs', 'boardwalk-panels'].filter((n) => !scene.getObjectByName(n)) };
   });
   assert(!r.names.length, `the waterfront is drawn: ${r.names}`);
   assert(r.walks.flat().every(Boolean), `you can walk the length of both covered walkways: ${JSON.stringify(r.walks)}`);
   assert(!r.pots.some(Boolean) && !r.f.some(Boolean) && !r.tower && !r.stone && !r.hand && !r.post, `umbrellas, the playground's fence and tower, the memorial's stone, the hand and the posts are solid: ${JSON.stringify(r)}`);
+  assert(r.paved[0] > .06 && r.paved[1] < .2, `the boardwalk's brick is what you stand on, just above the ground: ${r.paved}`);
+  assert(!r.beds.some(Boolean) && !r.planter, `the raised beds of trees are solid: ${r.beds}, ${r.planter}`);
   assert(r.boards[1] - r.boards[0] < .1, `the pier's boards are level: ${r.boards}`);
   const down = r.heights.slice(1).map((z, i) => r.heights[i] - z);
   assert(r.heights[0] - r.heights.at(-1) > .3 && Math.max(...down) < .3 && Math.min(...down) > -.05, `the memorial's steps lead down to the boardwalk: ${r.heights}`);

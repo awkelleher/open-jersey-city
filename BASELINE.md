@@ -171,7 +171,7 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 
 - 199 to 209 Washington Street, with the Light Horse Tavern, and 63 to 75 Sussex Street: one to three photographs each, taken from across the street. Each camera was solved from the mapped outlines and lidar roofs. Doors, windows, steps, bays and cornices are read from the pictures and are *estimated*, to about 0.2 m. Backs are drawn to match. Six of these houses have roof steps from the lidar.
 - 15 Exchange Place, the water side: OpenStreetMap's outline takes in a covered way. The lidar shows the wall 4.7 m behind it and a wing that comes forward, so the walls stand there and the walkway is open.
-- 70 and 90 Hudson Street: tall arches, plain windows and a row of arches at the top. Roof heights are *measured*; floors are spaced evenly and the number of windows is *estimated* from their spacing.
+- 70 and 90 Hudson Street: big flat arches at street level, plain windows and a row of tall arches at the top. Roof heights are *measured*. Window and arch sizes on the Hudson Street side of 90 are *estimated* from a photograph, with the camera placed from the wall's mapped length and the lidar's roof. The windows and arches by the memorial are counted in photographs; the sides nobody has photographed are drawn to match (*estimated*).
 
 ## Boardwalk, memorial and pier at Exchange Place
 

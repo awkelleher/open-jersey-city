@@ -957,10 +957,10 @@ for (const q of LOCAL.fronts ?? []) {
   b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: local(ring) }));
   for (const z of b.facade.zones) if (z.line) z.line = local(z.line);
   if (q.relief) b.facade.relief = q.relief.map((r) => ({ ...r, line: local(r.line) }));
-  // a wall the photograph shows flat is drawn flat: the lidar traces its upper outline only roughly. Garden walls and ramps (`loose`) stand clear of it
+  // a wall the photograph shows flat is drawn flat: the lidar traces its upper outline only roughly, to within `flat` metres. Garden walls and ramps (`loose`) stand clear of it
   for (const { line: [[ax, ay], [bx, by]] } of (b.facade.relief ?? []).filter((r) => !r.loose)) for (const t of b.tiers ?? []) for (const r of t.rings ?? []) for (let i = 0; i < r.length; i += 2) {
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, u = (r[i] - ax) * dx + (r[i + 1] - ay) * dy, off = (r[i] - ax) * dy - (r[i + 1] - ay) * dx;
-    if (u > -1 && u < l + 1 && Math.abs(off) < 1) { r[i] = Math.round((r[i] - dy * off) * 100) / 100; r[i + 1] = Math.round((r[i + 1] + dx * off) * 100) / 100; }
+    if (u > -1 && u < l + 1 && Math.abs(off) < (q.flat ?? 1)) { r[i] = Math.round((r[i] - dy * off) * 100) / 100; r[i + 1] = Math.round((r[i + 1] + dx * off) * 100) / 100; }
   }
   // letters say where a shop is along the front
   if (q.letters) b.facade.letters = q.letters.map((l) => {

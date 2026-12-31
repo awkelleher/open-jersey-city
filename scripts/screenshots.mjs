@@ -397,6 +397,7 @@ try {
   await shot('91-dudley-entrance', () => window.ob.walkAt(-144.6, -270.5, 8, 0.2));
   await shot('92-boardwalk-brick', () => window.ob.walkAt(362.3, -69.6, 8.7, -0.12));
   await shot('93-boardwalk-south', () => window.ob.walkAt(369.5, -140, 190, -0.08));
+  await shot('95-90-hudson', () => window.ob.walkAt(247, 29, 98, .42));
   await shot('77-sugar-house', () => window.ob.walkAt(-66, -222, 115, 0.3));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));

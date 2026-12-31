@@ -25,7 +25,7 @@ Last updated: 2026-12-31
 - [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong: a photo shows dark glass.
 - [x] Light Horse Tavern, 201 to 209 Washington, and 63 to 75 Sussex
 - [ ] The liquor store at Washington and Essex
-- [x] The boardwalk, the 9/11 memorial, and 70 and 90 Hudson on either side of it. Still to photograph: the Hudson Street sides.
+- [x] The boardwalk, the 9/11 memorial, and 70 and 90 Hudson on either side of it. 90 Hudson's street side, with Sweetgreen, is measured from a photo. Still to photograph: the corner to the right of Sweetgreen, and 70 Hudson's street side, with CVS.
 - [x] The pier by the PATH station and its playground. The large artwork at the far end is missing, for want of a photo.
 - [x] The Trader Joe's corner, 55 Hudson. Still to photograph: the Hudson and Morris Street sides, and the rest of Sussex Street.
 - [x] 87 Sussex, and 81 next door

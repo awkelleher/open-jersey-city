@@ -52,7 +52,7 @@ export interface Relief {
   line: [number, number][]; /** stands free of the building, as a garden wall does */ loose?: boolean;
   parts: { /** the top climbs this much from one end to the other */ climb?: number; z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
     /** left out, it runs the whole length */ wide?: number; at?: number[]; /** repeated every so many metres */ every?: number;
-    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** laid in brick, like the wall */ brick?: boolean; /** an iron fence, `out` from the wall */ pickets?: boolean }[];
+    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** a flatter arch: how high it climbs */ rise?: number; /** laid in brick, like the wall */ brick?: boolean; /** an iron fence, `out` from the wall */ pickets?: boolean }[];
 }
 /** Balconies one above another. `line` runs along the wall with the outside on its right; `z` are the floors. */
 export interface Porch { line: [number, number][]; z: number[]; deep: number; colour: string; rail: string; /** the end with an open side and a post */ open?: 'start' | 'end' }
@@ -91,7 +91,7 @@ export interface Zone {
   ring: [number, number][]; z: [number, number]; /** windows are counted along this line, so they carry on across a wall mapped in pieces */ line?: [number, number][]; kind?: Facade['kind']; /** no windows or doors, even at street level */ bare?: boolean; wall: Facade['wall']; colour: string;
   /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
   /** windows with sizes of their own, in metres; `first` is the height of the lowest floor and `floor` the step to the next */
-  windows?: { /** `pane` is plain glass with one post, `shop` a shopfront under `first`, `units` rows of small-paned sashes side by side */ style: 'sash' | 'grid' | 'pane' | 'shop' | 'units'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown'; /** no blinds or curtains */ clear?: boolean };
+  windows?: { /** `pane` is plain glass with one post, `shop` a shopfront under `first`, `units` rows of small-paned sashes side by side, `porch` an opening with no glass and shaded wall behind */ style: 'sash' | 'grid' | 'pane' | 'shop' | 'units' | 'porch'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; /** `low` rises a fifth of its width, `basket` a third */ arch?: 'round' | 'segment' | 'low' | 'basket'; /** `steel` is a thick dark post, or heavy bars across a big window */ frame?: 'green' | 'red' | 'brown' | 'steel'; /** no blinds or curtains */ clear?: boolean };
   /** small dark vents in a glass wall */ vents?: boolean;
   /** heights of stone bands */ belts?: number[];
   /** round shafts up the wall, at its ends or `every` so many metres */ pipes?: { z: [number, number]; width: number; ends?: boolean; every?: number; colour: string };

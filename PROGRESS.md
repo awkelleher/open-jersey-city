@@ -347,3 +347,10 @@ A resident says 100 Dudley Street looks the same as 115 Morris Street, and that 
 - [x] Walk, ride or hover up to a home and look at it: an icon opens it on Zillow. A house opens its own page; an apartment building opens the map of what is for sale there. The Z key does the same.
 - [x] One home at a time, after any menu icons, and none while you look along the street.
 - [x] Named apartment buildings such as The Sugar House now open that map from their record too. Zillow would have picked one unit at random.
+
+## 2026-12-31: 90 Hudson Street, from the street
+
+- [x] The side with Sweetgreen is measured from a resident's photograph: 14 windows across, six rows under a row of tall arches, louvres, and big flat arches at street level with a doorway under the fourth. It had been drawn with twelve floors; there are nine.
+- [x] Its twin, 70 Hudson, is corrected to match. The sides by the memorial have 16 windows and six arches, counted in an earlier photograph.
+- [x] Walls can now have flatter arches (`low`, `basket`), heavy steel window frames (`steel`) and open porches (`porch`).
+- [ ] Not seen yet: the corner to the right of Sweetgreen, left plain, and the street side of 70 Hudson.

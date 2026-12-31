@@ -240,7 +240,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-30: right now
 
 - [x] A button that sets the model to the real date, time and weather, with a card for the day: the reading, sunrise and sunset, and events. Adding `#now=1` to the address opens it that way.
-- [ ] Trees keep their leaves in winter, and streets are dark at night where no street lights are mapped.
+- [x] Trees follow the date and street lamps light the streets (see below).
 
 ## 2026-12-30: more businesses
 
@@ -252,3 +252,10 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A button that colours the curbs: no parking by state law, permit zones from the city's list, and not known. Tap a curb for its rule.
 - [ ] Only 5 hydrants are mapped. A resident is recording more.
 - [ ] Street cleaning, meters, loading zones and stop signs are not known.
+
+## 2026-12-30: seasons and street lamps
+
+- [x] Trees are bare in winter, flower and come into leaf in spring, and turn in autumn, each kind in its own time.
+- [x] Street lamps along the streets and paths, lit from dusk to dawn.
+- [ ] Where the real lamps stand, and what they look like, is not known. A photo would settle the look.
+- [ ] Lawns stay green in winter.

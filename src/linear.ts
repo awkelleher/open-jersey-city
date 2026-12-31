@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import type { Road, World } from './data';
 import { nextFrame, pairs } from './data';
-import { ENV, GLSL_COMMON, surfaceWear } from './env';
+import { ENV, GLSL_COMMON, LAMP_GLSL, lampUniforms, surfaceWear } from './env';
 import { bikeLanes } from './bikelane';
 import { riderSurface } from './rider/surface';
 import { buildPlatforms, buildRouteLines, MODE_COLOUR } from './transit';
@@ -187,7 +187,7 @@ export function roadMaterial(offsetUnits: number, bike = false) {
   }
   const m = new THREE.MeshStandardMaterial({ side:THREE.DoubleSide, vertexColors: true, roughness: 0.92, metalness: 0, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: offsetUnits });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uAsphalt:{value:scan},uWear:{value:surfaceWear()}, uWet: ENV.uWet, uSnow: ENV.uSnow, uNight: ENV.uNight });
+    Object.assign(sh.uniforms, { uAsphalt:{value:scan},uWear:{value:surfaceWear()}, uWet: ENV.uWet, uSnow: ENV.uSnow, uNight: ENV.uNight }, lampUniforms());
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aRUv; attribute vec4 aRInfo; varying vec2 vRUv; varying vec4 vRInfo; varying vec3 vRW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRUv = aRUv; vRInfo = aRInfo; vRW = (modelMatrix * vec4(position, 1.0)).xyz;');
@@ -195,7 +195,7 @@ export function roadMaterial(offsetUnits: number, bike = false) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uAsphalt; uniform sampler2D uWear; uniform float uWet; uniform float uSnow; uniform float uNight; varying vec2 vRUv; varying vec4 vRInfo; varying vec3 vRW;
-${GLSL_COMMON}
+${GLSL_COMMON}${LAMP_GLSL}
 float obLine(float x, float c, float w, float pix) { return 1.0 - smoothstep(w * 0.5, w * 0.5 + min(pix,.16), abs(x - c)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float code = floor(vRInfo.x+.5); float hw = vRInfo.y; float flg = floor(vRInfo.z+.5); float lanes = vRInfo.w;
@@ -393,15 +393,11 @@ roughnessFactor = mix(roughnessFactor, 0.75, sn);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 normal=normalize(normal+.28*(1.-smoothstep(.035,.16,pixelWidth))*(dFdx(heightField)*normalize(dFdx(vViewPosition))+dFdy(heightField)*normalize(dFdy(vViewPosition))));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-// illustrative streetlight pools at night (lamp positions are not mapped data)
-if (uNight > 0.01 && (code < 1.5 || code == 12. || (code == 7. && flg > .5))) {
-  float a = fract(ruv.x / 34.0) - 0.5;
-  float pool = exp(-a * a * 34.0 * 34.0 / 60.0) * (0.55 + 0.45 * exp(-ruv.y * ruv.y / (hw * hw + 4.0)));
-  if (code == 7.) pool = .3; // strips side by side must match
-  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * uNight * (0.1 + 0.55 * pool) * (code == 1. ? 0.45 : 1.0) * (1.0 + 0.6 * uWet);
-}`);
+// a little light everywhere at night, and pools under the illustrative street lamps
+if (uNight > 0.01) totalEmissiveRadiance += diffuseColor.rgb * (vec3(1.0, 0.82, 0.6) * uNight * .06 + obLamp(vRW.xz, 0.)) * (1.0 + 0.6 * uWet);
+`);
   };
-  m.customProgramCacheKey = () => 'ob-road-v6' + (bike ? 'b' : '');
+  m.customProgramCacheKey = () => 'ob-road-v7' + (bike ? 'b' : '');
   return m;
 }
 

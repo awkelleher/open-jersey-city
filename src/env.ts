@@ -2,6 +2,8 @@
 // atmosphere.ts writes them each frame from the weather and the time of day.
 import * as THREE from 'three';
 
+function blank() { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; }
+
 export const ENV = {
   uTime: { value: 0 },
   /** 0 = full daylight, 1 = night (drives lit windows) */
@@ -14,6 +16,10 @@ export const ENV = {
   uInterior: { value: 1 },
   /** colour of the sky near the horizon, for cheap wet reflections */
   uSkyCol: { value: new THREE.Color('#c9d3dc') },
+  /** 0 = street lamps off, 1 = on, and where their light falls (lamps.ts): strength over the map, and the map's corner and size */
+  uLampOn: { value: 0 },
+  uLampMap: { value: blank() as THREE.Texture },
+  uLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   /** how fast far-off things fade into the sky, per metre */
   uHaze: { value: 1 / 7000 },
 };
@@ -30,6 +36,36 @@ float obNoise(vec2 p) {
 }
 float obFbm(vec2 p) { return obNoise(p) * 0.55 + obNoise(p * 2.13 + 7.1) * 0.3 + obNoise(p * 4.7 + 3.3) * 0.15; }
 `;
+
+/** Light from the street lamps on whatever stands at `xz`, `up` metres above the street. One picture for all of them: real lamps would cost far more. */
+export const LAMP_GLSL = /* glsl */ `
+uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox;
+vec3 obLamp(vec2 xz, float up) {
+  float l = texture2D(uLampMap, vec2(xz.x - uLampBox.x, uLampBox.y - xz.y) / uLampBox.zw).r * uLampOn, h = max(0., up - 2.6) / 2.7;
+  return l * exp(-h * h) * vec3(1.0, .74, .45);
+}`;
+export const lampUniforms = () => ({ uLampOn: ENV.uLampOn, uLampMap: ENV.uLampMap, uLampBox: ENV.uLampBox });
+/** Lets the street lamps light a material that has no shader of its own. The height is taken from where each copy stands. */
+const lit = new WeakSet<THREE.Material>();
+export function lampLit<M extends THREE.Material>(m: M, share = .5): M {
+  if (lit.has(m)) return m;
+  lit.add(m);
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    Object.assign(sh.uniforms, lampUniforms());
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampAt;').replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 lp = vec4(transformed, 1.); float base = 0.;
+#ifdef USE_INSTANCING
+lp = instanceMatrix * lp; base = instanceMatrix[3].y;
+#endif
+lp = modelMatrix * lp; vLampAt = vec3(lp.x, lp.y - modelMatrix[3].y - base, lp.z); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampAt;${LAMP_GLSL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * obLamp(vLampAt.xz, vLampAt.y) * ${share.toFixed(2)};`);
+  };
+  m.customProgramCacheKey = () => key() + '-lamp' + share;
+  return m;
+}
 
 // Packed linear texture. R is aggregate, G is unsealed cracks, B is tar repairs.
 // World-space sampling keeps wear continuous across adjoining road ribbons.

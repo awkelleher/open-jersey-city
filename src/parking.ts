@@ -3,6 +3,7 @@
 // cars wherever traffic still fits past them, clear of corners, crossings, stops, tracks and bike lanes.
 import * as THREE from 'three';
 import type { World } from './data';
+import { lampLit } from './env';
 import { carContact, contactPlane } from './contact';
 import type { Footprints } from './footprints';
 import { carLamps, carShapes, mergeGeos } from './ride';
@@ -120,8 +121,8 @@ export function carKit(wheels = true) {
     marks.push(tint(new THREE.CircleGeometry(0.21, 8).rotateY(x * Math.PI / 2).translate(x * 0.945, 0.33, z), '#77797b'));
   }
   for (const end of [1, -1]) for (const x of [-0.56, 0.56]) marks.push(tint(new THREE.PlaneGeometry(0.42, 0.09).rotateY(end > 0 ? 0 : Math.PI).translate(x, end > 0 ? 0.68 : 0.78, 2.3 * end), end > 0 ? '#dfe4e5' : '#6d1512'));
-  const paint = new THREE.MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
-  const dull = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
+  const paint = lampLit(new THREE.MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: 1.2 }));
+  const dull = lampLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 }));
   const pane = new THREE.MeshStandardMaterial({ color: '#10161b', roughness: 0.08, metalness: 0.55, envMapIntensity: 1.5 });
   return {
     near: [[shape.body, paint], [whole(shape.glass), pane], [join(parts), dull]] as [THREE.BufferGeometry, THREE.Material][],

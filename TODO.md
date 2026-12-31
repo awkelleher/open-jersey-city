@@ -26,8 +26,9 @@ Last updated: 2026-12-30
 
 ## Make it look more real
 
-- [ ] Bare trees in winter. They keep their leaves all year now.
-- [ ] More street lights. Many streets are very dark at night because few lights are mapped.
+- [x] Bare trees in winter
+- [x] Street lamps at night. They are made up; a photo of a real one would help match the style.
+- [ ] Winter lawns. Grass stays green all year now.
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
 - [ ] Warren Street ferry landing

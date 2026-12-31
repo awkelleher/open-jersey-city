@@ -2,6 +2,7 @@ import { fieldNotes, type Pin } from './notes';
 import { riderSurface } from './rider/surface';
 import { world as riderLight } from './rider/materials';
 import { StreetObjects } from './objects';
+import { Lamps, lampPlan } from './lamps';
 import { objectGround } from './objectGround';
 import './style.css';
 import './touch.css';
@@ -125,6 +126,7 @@ async function main() {
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
+  let lamps: Lamps | undefined;
   let parcelLines: THREE.LineSegments;
   let colour: ColourMode = 'real';
   const HOME = world.meta.home;
@@ -279,7 +281,7 @@ async function main() {
     const rows = (o: Record<string, { label: string; color: string }>) => Object.values(o).map((v) => `<div class="legend-row"><i style="background:${v.color}"></i>${v.label}</div>`).join('');
     const rampRow = (r: { from: number; to: number; stops: string[] }, unit: string) => `<div class="legend-ramp" style="background:linear-gradient(90deg,${r.stops.join(',')})"></div><div class="legend-ends"><span>${r.from}${unit}</span><span>${r.to}${unit}+</span></div>`;
     let html = '';
-    if (m === 'real') html = '<p class="fine">Fronts are drawn from recorded facts where there are any: wall material and storeys from tax records and historic surveys, shop names from OpenStreetMap. Colours, windows, doors, stoops, cornices and signs are illustrative. Select a building to see what is known.</p>';
+    if (m === 'real') html = '<p class="fine">Fronts are drawn from recorded facts where there are any: wall material and storeys from tax records and historic surveys, shop names from OpenStreetMap. Colours, windows, doors, stoops, cornices, signs and street lamps are illustrative, and so are the dates trees change through the year. Select a building to see what is known.</p>';
     if (m === 'plain') html = '<p class="fine">Plain blocks: OpenStreetMap footprints raised to lidar heights, with steps where a roof has clear levels.</p>';
     if (m === 'use') html = rows(USE_COLOURS);
     if (m === 'provenance') {
@@ -318,7 +320,7 @@ async function main() {
   // ------------------------------------------------------------ sun & shadows
   // the date drives the sun; the month and weekday also drive simulated traffic
   let season: Season | null = 'equinox';
-  let month = 3, day = 20; // 1-12, day of month
+  let month = 9, day = 22; // 1-12, day of month
   let dow = 2; // 0 = Monday
   const defaultMinutes = 10 * 60 + 30; // morning light on the waterfront
   let minutes = defaultMinutes, year = 2026;
@@ -331,6 +333,7 @@ async function main() {
     const sp = solarPositionOn(lat, lon, month, day, minutes, year);
     sunDir.set(...solarDirection(sp.azimuth, sp.elevation));
     atmosphere.setSun(sunDir, sp.elevation);
+    trees?.setDate(month, day);
     const up = sp.elevation > 0;
     $('#time-label').textContent = formatTime(minutes);
     const dateLabel = season ? SEASONS[season].label : `${MONTHS[month - 1]} ${day}`;
@@ -390,7 +393,7 @@ async function main() {
       camera.lookAt(x + seg.hx * 30, ground(x, y) + 3, -(y + seg.hy * 30));
       trees?.updateLod(camera.position, true);
       parked?.update(camera.position);
-      objects?.update(camera.position, true, 1.7);
+      objects?.update(camera.position, true, 1.7); lamps?.update(camera.position, true);
       people?.update(0.02, camera, x, y, 720, true, null);
       camera.updateMatrixWorld();
     }
@@ -1186,6 +1189,7 @@ async function main() {
 
     const gCam = ground(camera.position.x, -camera.position.z);
     const tfx = isStreet(mode) ? camera.position.x : controls.target.x, tfy = isStreet(mode) ? -camera.position.z : -controls.target.z;
+    lamps?.update(camera.position, layerState.objects && layerState.streets && atmosphere.realistic && camera.position.y - gCam < 700);
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     for (const g of garages) g.update(minutes);
     { const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
@@ -1336,6 +1340,7 @@ async function main() {
     get objects() { return objects; },
     get waterfront() { return waterfront; },
     get trees() { return trees; },
+    get lamps() { return lamps; },
     get stations() { return stations; },
     get trams() { return trams; },
     get boats() { return boats; },
@@ -1528,6 +1533,7 @@ async function main() {
     if (!trees) {
       trees = new TreeLayer(world, streets.streets, streets.bike, footprints, streetSurface, roadNet);
       trees.quality = atmosphere.quality;
+      trees.setDate(month, day);
       scene.add(trees.group);
     }
     world.trees.forEach((f, index) => idIndex.set(f.id, { kind: 'tree', index, f }));
@@ -1542,8 +1548,14 @@ async function main() {
     await nextFrame();
     objects ??= new StreetObjects(world.objects, heights);
     stops ??= buildStops(world, heights, roadNet, streetSurface);
+    if (!lamps) {
+      const boards = world.events?.boards ?? [], keep = [...world.transit.busStops.map((b) => [b.x, b.y, 3]), ...(world.history?.stops ?? []).map((q) => [q.x, q.y, 3]),
+        ...garages.flatMap((g) => g.venue.tables.map((t) => [...g.at(t.along, t.out), 3])), ...boards.filter((b) => 'x' in b).map((b) => [(b as unknown as { x: number }).x, (b as unknown as { y: number }).y, 5])] as [number, number, number][];
+      lamps = new Lamps(lampPlan(world, roadNet, standable, keep), world, streetSurface);
+      scene.add(lamps.group);
+    }
     if (!people && world.life) {
-      const things = [...world.trees.map((t) => ({ x: t.x, y: t.y, r: 0.3 })), ...world.objects.map((o) => ({ x: o.x, y: o.y, r: o.kind === 'bench' || o.kind === 'station' ? 0.9 : 0.35 })),
+      const things = [...lamps.made.map((l) => ({ x: l.x, y: l.y, r: .3 })), ...world.trees.map((t) => ({ x: t.x, y: t.y, r: 0.3 })), ...world.objects.map((o) => ({ x: o.x, y: o.y, r: o.kind === 'bench' || o.kind === 'station' ? 0.9 : 0.35 })),
         ...garages.flatMap((g) => g.venue.tables.map((t) => { const [x, y] = g.at(t.along, t.out); return { x, y, r: 1.1 }; }))];
       people = new Pedestrians(roadNet, standable, streetSurface, world.life.people, things);
       people.cap = PEOPLE_CAP[atmosphere.quality]; people.range = PEOPLE_RANGE[atmosphere.quality];

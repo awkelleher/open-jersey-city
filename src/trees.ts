@@ -1,7 +1,8 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import type { Tree, World } from './data';
-import { ENV } from './env';
+import { ENV, lampLit } from './env';
+import { dayOfYear, dress, dressed, look, seasonal, seasonShader, seasonShadow, twigSheet, type Look } from './season';
 import { STREET_DETAIL } from './config';
 import type { RoadNet } from './roadnet';
 import { SpeciesTrees } from './species';
@@ -220,6 +221,7 @@ export class TreeLayer {
     const crownGeo = sprays(true);
     const trunkGeo = new THREE.CylinderGeometry(0.048, 0.221, 1, 10);
     trunkGeo.translate(0, 0.5, 0);
+    const twig = twigSheet(1, 57, 4), low = { corners: 6, keep: .75, twig, boost: .3 }, fine = { ...low, corners: 20 };
     const crownMat = new THREE.MeshLambertMaterial({ map:texture(true), side:THREE.DoubleSide, alphaTest:.32 });
     crownMat.onBeforeCompile = (sh) => {
       sh.uniforms.uSnow = ENV.uSnow;
@@ -248,10 +250,15 @@ diffuseColor.a*=smoothstep(.035,.19,facing)*(1.-smoothstep(.39,.48,length(vMapUv
 diffuseColor.rgb *= mix(1.,.88+.42*max(vUpN,0.),uReal);
 float lum = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum * 0.95, lum * 0.92, lum * 0.85), uSnow * 0.6);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smoothstep(0.1, 0.7, vUpN) * 0.75);`);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smoothstep(0.1, 0.7, vUpN) * 0.75 * (1. - .6 * vBare));`);
+      seasonShader(sh, low);
     };
-    this.crowns = new THREE.InstancedMesh(crownGeo, crownMat, n);
-    const trunkMat = new THREE.MeshLambertMaterial({ map: texture(false) });
+    // the fuller crowns near you have more corners to a card, and that number is built into the shader
+    const fineMat = crownMat.clone(), plain = crownMat.onBeforeCompile;
+    fineMat.onBeforeCompile = (sh, r) => { plain.call(fineMat, sh, r); sh.vertexShader = sh.vertexShader.replace('gl_VertexID) / 6.', 'gl_VertexID) / 20.'); };
+    crownMat.customProgramCacheKey = () => 'jc-crown'; fineMat.customProgramCacheKey = () => 'jc-crown-fine';
+    this.crowns = new THREE.InstancedMesh(seasonal(crownGeo.clone(), n), crownMat, n);
+    const trunkMat = lampLit(new THREE.MeshLambertMaterial({ map: texture(false) }), .8);
     this.limbs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.39,1,1,7), trunkMat, 12000);
     this.limbs.castShadow = this.limbs.receiveShadow = true;
     this.limbs.frustumCulled = false;
@@ -289,9 +296,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
     this.trunks.castShadow = true;
     this.crowns.computeBoundingSphere();
     this.trunks.computeBoundingSphere();
-    this.localCrowns = new THREE.InstancedMesh(sprays(),crownMat,n);
+    this.localCrowns = new THREE.InstancedMesh(seasonal(sprays(),n),fineMat,n);
     this.localTrunks = new THREE.InstancedMesh(trunkGeo,trunkMat,n);
-    this.farCrowns = new THREE.InstancedMesh(crownGeo,crownMat,n);
+    this.farCrowns = new THREE.InstancedMesh(seasonal(crownGeo.clone(),n),crownMat,n);
+    this.crowns.customDepthMaterial = this.farCrowns.customDepthMaterial = seasonShadow(low);
+    this.localCrowns.customDepthMaterial = seasonShadow(fine);
+    this.setDate(9, 22);
     for(const mesh of [this.localCrowns,this.farCrowns,this.localTrunks]){
       mesh.castShadow=mesh.receiveShadow=true;
       mesh.frustumCulled=false;
@@ -346,6 +356,19 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
     }
   }
 
+  /** How each tree looks on the day shown. */
+  looks: Look[] = [];
+  private day = 0;
+  setDate(month: number, date: number) {
+    const day = dayOfYear(month, date);
+    if (day === this.day) return;
+    this.day = day;
+    this.looks = this.trees.map((t, i) => look(t, i, day));
+    this.looks.forEach((l, i) => dress(this.crowns.geometry, i, l));
+    dressed(this.crowns.geometry);
+    this.refresh();
+  }
+
   /** Draw again at the next update, wherever the camera is. */
   refresh(){ this.last.x=Infinity; }
 
@@ -382,6 +405,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
         mesh.setMatrixAt(slot,m);
         this.crowns.getColorAt(i,tint);
         mesh.setColorAt(slot,tint);
+        dress(mesh.geometry,slot,this.looks[i]);
         this.trunks.getMatrixAt(i,m);
         this.localTrunks.setMatrixAt(local++,m);
       }
@@ -402,13 +426,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSnow * smooths
         for(const sign of [-1,1]) limb(fork,centre.clone().add(new THREE.Vector3(.61*Math.cos(angle+sign*.43),.05+j*.074,.61*Math.sin(angle+sign*.43)).multiplyScalar(r)),width*.43);
       }
     }
-    if(street||jet) this.grown?.update(cam,this.selected,own,full);
+    if(street||jet) this.grown?.update(cam,this.selected,own,full,this.looks);
     if(jet) this.hideOwn(own);
     if(street){
       this.localCrowns.count=near; this.farCrowns.count=far; this.localTrunks.count=local;
       for(const mesh of [this.localCrowns,this.farCrowns,this.localTrunks]){
         mesh.instanceMatrix.needsUpdate=true;
         if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+        if(mesh!==this.localTrunks) dressed(mesh.geometry);
       }
     }
     this.pits.count=beds; this.pits.instanceMatrix.needsUpdate=true;

@@ -191,6 +191,7 @@ export class Atmosphere {
     const day = THREE.MathUtils.smoothstep(el, -6, 8); // 0 night … 1 day
     const golden = 1 - THREE.MathUtils.smoothstep(el, 4, 22);
     ENV.uNight.value = 1 - THREE.MathUtils.smoothstep(el, -5, 6);
+    ENV.uLampOn.value = this.realistic ? 1 - THREE.MathUtils.smoothstep(el, -2.5, 2) : 0; // on at dusk
     ENV.uWet.value = P.wet;
     ENV.uSnow.value = P.snow;
 

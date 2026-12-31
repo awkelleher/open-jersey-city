@@ -245,6 +245,8 @@ They cover the whole area and change how things are drawn, not the data. `?block
   - Up to 14, 26 or 36 are about at low, medium and high quality, fewer at night.
   - The baked street lines are simplified and can lose the point where two streets cross. `src/roadnet.ts` puts it back where two street lines cross, or one ends within 0.5 m of another.
 - **Trees.** Species, place, trunk width and condition are the city's. Genus picks one of six growth habits (`src/species.ts`): plane, round (maple, linden), pin oak, upright (pear, hornbeam), vase (zelkova) and small (plum, redbud, lilac). The 187 trees from OpenStreetMap have no species and are drawn round. The habit scales the usual height and spread. Limbs, leaves and crown size are *illustrative*.
+- **Seasons.** Trees follow the date shown (`src/season.ts`). The kind of tree is the city's record. The dates are *illustrative*: usually leaves open from mid-April to early May, turn from mid-October and are gone by early December, moved by up to two weeks for each genus and a few days for each tree. Pears, plums, redbuds, crabapples and magnolias flower first. Conifers would stay green, but none is on record here. The equinox button means 22 September, when trees are in leaf; the sun is where it is on 20 March.
+- **Street lamps.** *Illustrative*, in place and in looks (`src/lamps.ts`). OpenStreetMap has four for the whole area and no city list was found. By rule they stand in turn on either side of a named street, 17 m apart along it, just behind the curb, and every 26 m along paths and squares. They keep clear of buildings, trees, corners, crossings, driveways, tracks, bus stops and the middle of every footpath. Like the trees, they do not stop you. They come on at dusk. The light on streets, walls, people and cars comes from one picture of where it falls.
 
 ## Zillow links
 
@@ -271,7 +273,7 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
 - The photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains and reflections.
-- Parked and moving cars, traffic light timing, the paving between sidewalk and houses, and tree limbs and leaves.
+- Parked and moving cars, traffic light timing, the paving between sidewalk and houses, tree limbs, leaves and the dates they turn, and street lamps.
 - Weather and sunlight colours. The sun's position is calculated.
 
 ## Right now
@@ -286,7 +288,7 @@ The model has five kinds of weather, and which one it shows is *estimated* by th
 4. A broken or overcast layer of cloud: cloudy.
 5. Anything else: clear.
 
-How each kind looks is illustrative. Snow on the ground is drawn only while snow falls, and trees keep their leaves all year. People, cars, boats and trams stay simulated.
+How each kind looks is illustrative. Snow on the ground is drawn only while snow falls, and trees follow the date. People, cars, boats and trams stay simulated.
 
 ## Parking
 

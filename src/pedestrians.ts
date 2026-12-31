@@ -3,6 +3,7 @@
 // nine parties in ten have a dog, a stroller or a young child with them.
 import * as T from 'three';
 import type { StreetLife } from './data';
+import { lampLit } from './env';
 import { contactMaterial, contactPlane, contactTexture } from './contact';
 import { ENV } from './env';
 import { breeds, dogLeg, dogTail, farFigure, KIDS, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
@@ -323,7 +324,7 @@ export class Pedestrians {
 
   // ------------------------------------------------------------------ drawing
   private build() {
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
+    const mat = lampLit(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }));
     const many = (g: T.BufferGeometry, n: number, name: string, material: T.Material = mat) => {
       const m = new T.InstancedMesh(g, material, n);
       m.name = name; m.count = 0; m.frustumCulled = false; m.castShadow = material === mat; m.receiveShadow = true;

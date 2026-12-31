@@ -126,7 +126,8 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The battle monument measures 10.0 m by lidar** against a published 7.6 m (25 ft). The published figure may leave out the base. Its base and rough stone are illustrative.
 - **The way between history stops follows mapped paths.** Where the map has a short gap it goes straight across. It knows nothing of steps, closures or traffic.
 - **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
-- **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn in summer leaf by a simple rule.
+- **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn by a simple rule. They follow the seasons by dates that are usual for each kind of tree, not observed here.
+- **Street lamps are made up.** Nobody has mapped them, so they are spaced along the streets by a rule.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
 - **Not every restaurant has a link.** Of 106 places to eat and drink, 70 link to a menu and 15 more to a website only. 2 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 13 nothing was found, and 8 are reported closed or moved, with the source shown. A resident went through Paulus Hook and gave a list of their own, which added 12 places. Food trucks and counters inside supermarkets are left out. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.

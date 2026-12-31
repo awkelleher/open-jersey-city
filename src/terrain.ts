@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { World } from './data';
 import { nextFrame, pairs } from './data';
-import { ENV, GLSL_COMMON, surfaceWear } from './env';
+import { ENV, GLSL_COMMON, LAMP_GLSL, lampUniforms, surfaceWear } from './env';
 
 export const LANDCOVER_COLORS: Record<string, string> = {
   park: '#cbd9a8',
@@ -247,10 +247,11 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     aerialTex = t;
     aerialMat = new THREE.MeshStandardMaterial({ map: t, alphaMap: land, alphaTest: .5, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
     aerialMat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uWet: ENV.uWet, uSnow: ENV.uSnow, uOverlay: { value: overlayTex }, uWear:{ value:surfaceWear() } });
+      Object.assign(sh.uniforms, { uWet: ENV.uWet, uSnow: ENV.uSnow, uOverlay: { value: overlayTex }, uWear:{ value:surfaceWear() } }, lampUniforms());
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float uWet; uniform float uSnow; uniform sampler2D uOverlay; uniform sampler2D uWear; varying vec3 vTW;\n${GLSL_COMMON}`)
+        .replace('#include <common>', `#include <common>\nuniform float uWet; uniform float uSnow; uniform sampler2D uOverlay; uniform sampler2D uWear; varying vec3 vTW;\n${GLSL_COMMON}${LAMP_GLSL}`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * obLamp(vTW.xz, 0.);')
         .replace('#include <map_fragment>', `#include <map_fragment>
 // slight lift so the leaf-off imagery is not too dark under the tone mapper
 diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.05)) * 0.95;

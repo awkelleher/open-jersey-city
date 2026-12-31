@@ -3,7 +3,7 @@ import type { ObjectHeights } from './objectGround';
 import { BlenderModels } from './blenderModels';
 import * as T from 'three';
 import type { StreetObject } from './data';
-import { ENV } from './env';
+import { ENV, lampLit } from './env';
 
 const iron=0x293939, steel=0x879799, wood=0xad6538, dark=0x20222a, blue=0x174780;
 const coats=[0xd75838,0x245f70,0xf1a52d,0x922f4d,0x384769,0x50876b,0xe8d8b7,0x825791];
@@ -34,7 +34,7 @@ export class StreetObjects {
     new T.CylinderGeometry(.5,.39,1,9), new T.PlaneGeometry(),
   ].map((g,i)=>{
     const mat=i===7?contactShadow():i===4?new T.MeshLambertMaterial({transparent:true,opacity:.29,depthWrite:false}):
-      i===5?this.glow:new T.MeshLambertMaterial();
+      i===5?this.glow:lampLit(new T.MeshLambertMaterial());
     const b=new T.InstancedMesh(g,mat,i<3?4096:512);
     b.frustumCulled=false;
     b.castShadow=i!==4 && i!==5 && i!==7;

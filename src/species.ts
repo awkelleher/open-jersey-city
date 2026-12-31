@@ -3,7 +3,8 @@
 // genus usually grows. Limbs and leaves are ILLUSTRATIVE: nobody has measured these trees' crowns.
 import * as THREE from 'three';
 import type { Tree } from './data';
-import { ENV } from './env';
+import { ENV, LAMP_GLSL, lampUniforms, lampLit } from './env';
+import { dress, dressed, seasonal, seasonShader, seasonShadow, twigSheet, type Look } from './season';
 
 type LeafShape = 'lobed' | 'oak' | 'oval' | 'long' | 'heart';
 interface Habit {
@@ -186,7 +187,8 @@ export class SpeciesTrees {
     (Object.entries(HABITS) as [HabitName, Habit][]).forEach(([name, h], k) => {
       const list = mine.filter((i) => habitOf(trees[i]) === name);
       if (!list.length) return;
-      const g = grow(h, 11 + k * 7), leaf = leafMaterial(leafSheet(h, 40 + k)), wood = new THREE.MeshLambertMaterial({ map: barkSheet(h, 70 + k) });
+      const g = grow(h, 11 + k * 7), leaf = leafMaterial(leafSheet(h, 40 + k)), wood = lampLit(new THREE.MeshLambertMaterial({ map: barkSheet(h, 70 + k) }), .8);
+      for (const q of g.leaves) seasonal(q, list.length);
       const colour = new THREE.Color(h.tint);
       for (const i of list) {
         const t = trees[i], f = form(t), a = i * 2.4, v = ((i * 7919) % 97) / 97;
@@ -197,48 +199,58 @@ export class SpeciesTrees {
         this.place.set(i, { m: mat, tint });
       }
       this.sets.push({ trees: list, near: [m(g.wood[0], wood, list.length), m(g.leaves[0], leaf, list.length)], far: [m(g.wood[1], wood, list.length), m(g.leaves[1], leaf, list.length)] });
+      const set = this.sets[this.sets.length - 1];
+      for (const o of [set.near[1], set.far[1]]) o.customDepthMaterial = seasonShadow(cards());
     });
   }
 
   /** `shown`: the trees to draw; those within `close` metres get every leaf. */
-  update(cam: THREE.Vector3, selected: number, shown: Set<number>, close: number) {
+  update(cam: THREE.Vector3, selected: number, shown: Set<number>, close: number, looks: Look[]) {
     const red = new THREE.Color('#ff7a4d'), plain = new THREE.Color(1, 1, 1);
     for (const s of this.sets) {
       let near = 0, far = 0;
       for (const i of s.trees) {
         if (!shown.has(i)) continue;
         const t = this.trees[i], p = this.place.get(i)!, by = Math.hypot(cam.x - t.x, cam.z + t.y, cam.y - t.g) < close, k = by ? near++ : far++;
+        dress((by ? s.near : s.far)[1].geometry, k, looks[i]);
         (by ? s.near : s.far).forEach((o, j) => { o.setMatrixAt(k, p.m); o.setColorAt(k, i === selected ? red : j ? p.tint : plain); });
       }
+      dressed(s.near[1].geometry); dressed(s.far[1].geometry);
       for (const [list, n] of [[s.near, near], [s.far, far]] as const) for (const o of list) { o.count = n; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
     }
   }
 }
 
+let twigs: THREE.Texture | undefined;
+const cards = () => ({ corners: 4, keep: .3, twig: twigs ??= twigSheet(2, 23, 2.8), boost: .3 });
+
 function leafMaterial(map: THREE.Texture) {
   const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .4, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = ENV.uTime; sh.uniforms.uSnow = ENV.uSnow;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vUpN;')
+    Object.assign(sh.uniforms, { uTime: ENV.uTime, uSnow: ENV.uSnow }, lampUniforms());
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vUpN; varying vec3 vLampAt;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vUpN = normal.y;
+vLampAt = (instanceMatrix * vec4(position, 1.)).xyz - vec3(0., instanceMatrix[3].y, 0.);
 float sway = uTime * 1.3 + instanceMatrix[3].x * .7 + position.y * 5.;
 transformed.xz += .012 * position.y * vec2(sin(sway + position.z * 4.), cos(sway * .83 + position.x * 4.));
 transformed.y += .0022 * sin(uTime * 3.1 + dot(position, vec3(31., 47., 23.)));`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow; varying float vUpN;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow; varying float vUpN; varying vec3 vLampAt;' + LAMP_GLSL)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * obLamp(vLampAt.xz, vLampAt.y - .8) * 1.2;')
       // Both sides of a leaf are lit by where it sits in the crown; flipping the back gives black blotches.
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       // pictures shrink with distance and lose their thin parts: make up for it, or the crown goes bald
-      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + .55 * clamp(log2(max(1., 512. * length(fwidth(vMapUv)))), 0., 3.);\n#include <alphatest_fragment>')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .97), uSnow * (.35 + .5 * smoothstep(.0, .7, vUpN)));')
+      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + (vBare > .5 ? 0. : .55) * clamp(log2(max(1., 512. * length(fwidth(vMapUv)))), 0., 3.);\n#include <alphatest_fragment>')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .97), uSnow * (.35 + .5 * smoothstep(.0, .7, vUpN)) * (1. - .55 * vBare));')
       // sun through the leaves, strongest when looking towards it
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 reflectedLight.indirectDiffuse *= 1.7; // light that filters down through the crown
 #if NUM_DIR_LIGHTS > 0
 { float through = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.05, 1.02, .6) * directionalLights[0].color * RECIPROCAL_PI * (.05 + .2 * through * through) * smoothstep(.55, 1., vColor.r); }
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.05, 1.02, .6) * directionalLights[0].color * RECIPROCAL_PI * (.05 + .2 * through * through) * smoothstep(.55, 1., vColor.r) * (1. - vBare); }
 #endif`);
+    seasonShader(sh, cards());
   };
-  m.customProgramCacheKey = () => 'jc-leaf-v2';
+  m.customProgramCacheKey = () => 'jc-leaf-v3';
   return m;
 }

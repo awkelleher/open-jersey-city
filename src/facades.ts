@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Building, Facade, Roof, Venue, Zone } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
-import { ENV, GLSL_COMMON } from './env';
+import { ENV, GLSL_COMMON, LAMP_GLSL, lampUniforms } from './env';
 
 type Ring = [number, number][];
 /** One prism of a building, in data coordinates and metres above sea level. */
@@ -549,22 +549,22 @@ function signMesh(signs: Sign[]) {
 function facadeMaterial(selected: { value: number }, fine: boolean) {
   const mat = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uNight: ENV.uNight, uWet: ENV.uWet, uSnow: ENV.uSnow, uInterior: ENV.uInterior, uSkyCol: ENV.uSkyCol, uSelected: selected }, fine ? PHOTO : {});
+    Object.assign(sh.uniforms, { uNight: ENV.uNight, uWet: ENV.uWet, uSnow: ENV.uSnow, uInterior: ENV.uInterior, uSkyCol: ENV.uSkyCol, uSelected: selected }, lampUniforms(), fine ? PHOTO : {});
     const world = 'mat3(viewMatrix[0].xyz, viewMatrix[1].xyz, viewMatrix[2].xyz)';
     const vary = 'varying vec2 vUvF; varying vec4 vA; varying vec4 vB; varying vec4 vW; varying vec3 vCol; varying vec3 vPos; varying vec3 vNor;';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec4 aW; attribute vec3 aCol;\n${vary}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUvF = aUv; vA = aA; vB = aB; vW = aW; vCol = aCol; vNor = normal; vPos = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}\n${fine ? '#define FINE_LOOK\n' + PHOTO_GLSL : ''}${WALLS_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float uNight; uniform float uWet; uniform float uSnow; uniform float uInterior; uniform float uSelected; uniform vec3 uSkyCol;\n${vary}\n${GLSL_COMMON}${LAMP_GLSL}\n${fine ? '#define FINE_LOOK\n' + PHOTO_GLSL : ''}${WALLS_GLSL}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nSurface sf = surface();\ndiffuseColor.rgb = sf.col;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sf.rough;')
       .replace('#include <normal_fragment_maps>', !fine ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
 if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(cross(vec3(0., 1., 0.), vNor)) * gSlope.x - vec3(0., 1., 0.) * gSlope.y));`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis + sf.col * obLamp(vPos.xz, vUvF.y) * .8;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v8-' + photoKey : 'jc-facade-v7';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v9-' + photoKey : 'jc-facade-v8';
   return mat;
 }
 

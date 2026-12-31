@@ -5,7 +5,7 @@ export type Season = 'summer' | 'equinox' | 'winter';
 
 export const SEASONS: Record<Season, { label: string; month: number; day: number }> = {
   summer: { label: 'Summer solstice (21 June)', month: 6, day: 21 },
-  equinox: { label: 'Equinox (20 March)', month: 3, day: 20 },
+  equinox: { label: 'Equinox (22 September)', month: 9, day: 22 },
   winter: { label: 'Winter solstice (21 December)', month: 12, day: 21 },
 };
 

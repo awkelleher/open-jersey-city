@@ -4,6 +4,7 @@
 // and one idle loop serve all of them, and an arm can be pointed at a pram handle or at a child's hand.
 // The dogs, the leashes and the plain figures drawn far away are made here.
 import * as T from 'three';
+import { lampLit } from './env';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -99,7 +100,7 @@ export class Wardrobe {
       if (!/_body$/.test(m.name)) return m;
       const id = `${m.name}${kid}${wash % 8}`, tint = (kid ? KID_WASH : WASH)[wash % 8];
       let c = this.cloth.get(id);
-      if (!c) { c = dye(m as T.MeshStandardMaterial, tint); this.cloth.set(id, c); }
+      if (!c) { c = lampLit(dye(m as T.MeshStandardMaterial, tint)); this.cloth.set(id, c); }
       return c;
     });
     f.root.visible = true;
@@ -137,7 +138,7 @@ export class Figure {
       // body, head and hair hang on the same bones: work those out once
       if (shared && m.skeleton.bones.length === shared.bones.length && m.skeleton.bones.every((b, i) => b === shared!.bones[i] && m.skeleton.boneInverses[i].equals(shared!.boneInverses[i]))) m.bind(shared, m.bindMatrix);
       shared ??= m.skeleton;
-      this.skins.push({ mesh: m, own: m.material as T.Material });
+      this.skins.push({ mesh: m, own: lampLit(m.material as T.Material) });
     });
     if (kid) this.bones.get('Bip01_Head')?.scale.setScalar(KID_HEAD);
     this.mixer = new T.AnimationMixer(this.body);

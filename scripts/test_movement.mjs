@@ -1080,6 +1080,43 @@ async function now() {
   console.log('right now passed: nothing asked before a tap, six skies, old readings refused, your settings back');
 }
 
+/** Trees follow the date, and street lamps stand clear of everything and light up at dusk. */
+async function seasons() {
+  const page = await open();
+  const r = await page.evaluate(async () => {
+    const frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); };
+    const T = ob.trees, trees = ob.world.trees, share = (f) => T.looks.filter(f).length / T.looks.length, out = { first: share((l) => l.leaf > .99) };
+    const on = async (month, day) => { T.setDate(month, day); await frames(3); return { leaf: share((l) => l.leaf > .95), bare: share((l) => l.leaf < .02), turned: share((l) => l.leaf > .05 && l.mix > .4) }; };
+    const by = (g) => T.looks.filter((_, i) => trees[i].genus === g);
+    out.jan = await on(1, 15); out.apr = await on(4, 7); out.pears = by('Pyrus').filter((l) => l.leaf > .4 && l.mix === 1).length / by('Pyrus').length; out.oaks = by('Quercus').filter((l) => l.leaf < .02).length / by('Quercus').length;
+    out.jul = await on(7, 15); out.nov = await on(11, 1); out.dec = await on(12, 30);
+    // the page itself changes them, not only this test
+    const pick = async (v) => { const m = document.querySelector('#month'); m.value = v; m.dispatchEvent(new Event('change')); await frames(3); return share((l) => l.leaf < .02); };
+    out.byMonth = [await pick('2'), await pick('8')];
+    ob.walkAt(-60, -55, 99); await frames(20); await pick('1'); await frames(5);
+    const drawn = []; T.group.traverse((o) => { const a = o.geometry?.getAttribute('aLeaf'); if (a && o.visible && o.count && o !== T.crowns) drawn.push(Math.max(...a.array.slice(0, o.count))); });
+    out.drawn = [drawn.length, Math.max(...drawn)];
+    const L = ob.lamps, net = ob.roadNet, roads = ob.world.roads, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    out.lamps = L.made.length;
+    out.close = L.made.filter((l, i) => L.made.some((m, j) => j > i && dist(l, m) < 10.9)).length;
+    out.trees = L.made.filter((l) => trees.some((t) => dist(l, t) < 1.9)).length;
+    out.hydrants = L.made.filter((l) => ob.world.objects.some((o) => dist(l, o) < 1.5)).length;
+    out.inRoad = L.made.filter((l) => net.nearest(l.x, l.y, 24, (q) => q.drive && !roads[q.ri].bridge && !roads[q.ri].tunnel, (q, _, d) => d < q.halfW)).length;
+    out.inPath = L.made.filter((l) => net.nearest(l.x, l.y, 6, (q) => !q.drive, (q, _, d) => d < (roads[q.ri].kind === 'sidewalk' ? .45 : .8))).length;
+    const glow = async (m) => { ob.setTime(m); await frames(3); return L.group.children[1].material.emissiveIntensity; };
+    out.glow = [await glow(720), await glow(1300)];
+    return out;
+  });
+  assert(r.first > .99, `opens in leaf: ${r.first}`);
+  assert(r.jan.bare === 1 && r.dec.bare > .99 && r.jul.leaf === 1 && r.jul.turned === 0, `bare in winter, full in summer: ${JSON.stringify(r)}`);
+  assert(r.pears > .9 && r.oaks === 1 && r.nov.turned > .7, `pears flower before oaks open, and most have turned by November: ${JSON.stringify([r.pears, r.oaks, r.nov])}`);
+  assert(r.byMonth[0] === 1 && r.byMonth[1] === 0 && r.drawn[0] > 0 && r.drawn[1] < .02, `the date on the page moves the trees that are drawn: ${JSON.stringify([r.byMonth, r.drawn])}`);
+  assert(r.lamps > 500 && !r.close && !r.trees && !r.hydrants && !r.inRoad && !r.inPath, `lamps stand apart and clear: ${JSON.stringify([r.lamps, r.close, r.trees, r.hydrants, r.inRoad, r.inPath])}`);
+  assert(r.glow[0] === 0 && r.glow[1] > 2, `off at noon, on at night: ${r.glow}`);
+  await page.close();
+  console.log(`seasons passed: bare in January, in leaf in July, turning in November; ${r.lamps} lamps, lit at night`);
+}
+
 /** "Parking": red by measured distance, blue by the city's list, never "legal", and a card for any curb. */
 async function parking() {
   const page = await open();
@@ -1123,7 +1160,7 @@ async function parking() {
   console.log('parking passed: red matches the measured distances, zones and hours are the city\'s, no curb is called legal');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

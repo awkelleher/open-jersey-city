@@ -1215,6 +1215,9 @@ async function seasons() {
     const on = async (month, day) => { T.setDate(month, day); await frames(3); return { leaf: share((l) => l.leaf > .95), bare: share((l) => l.leaf < .02), turned: share((l) => l.leaf > .05 && l.mix > .4) }; };
     const by = (g) => T.looks.filter((_, i) => trees[i].genus === g);
     out.jan = await on(1, 15); out.apr = await on(4, 7); out.pears = by('Pyrus').filter((l) => l.leaf > .4 && l.mix === 1).length / by('Pyrus').length; out.oaks = by('Quercus').filter((l) => l.leaf < .02).length / by('Quercus').length;
+    // lawns: straw in winter, green from spring to fall
+    const lawn = async (m, d) => { ob.setDate(m, d, 3); await frames(2); const l = ob.env.uLawn.value; return +(l.y / l.x).toFixed(2); };
+    out.lawns = [await lawn(1, 15), await lawn(5, 1), await lawn(7, 15), await lawn(9, 22), await lawn(12, 31)];
     out.jul = await on(7, 15); out.nov = await on(11, 1); out.dec = await on(12, 30);
     // the page itself changes them, not only this test
     const pick = async (v) => { const m = document.querySelector('#month'); m.value = v; m.dispatchEvent(new Event('change')); await frames(3); return share((l) => l.leaf < .02); };
@@ -1235,6 +1238,7 @@ async function seasons() {
   });
   assert(r.first > .99, `opens in leaf: ${r.first}`);
   assert(r.jan.bare === 1 && r.dec.bare > .99 && r.jul.leaf === 1 && r.jul.turned === 0, `bare in winter, full in summer: ${JSON.stringify(r)}`);
+  assert(r.lawns[0] < 1 && r.lawns[4] < 1 && r.lawns[1] > 1.6 && r.lawns[2] > 1.4 && r.lawns[3] > 1.6, `lawns fade in winter: ${r.lawns}`);
   assert(r.pears > .9 && r.oaks === 1 && r.nov.turned > .7, `pears flower before oaks open, and most have turned by November: ${JSON.stringify([r.pears, r.oaks, r.nov])}`);
   assert(r.byMonth[0] === 1 && r.byMonth[1] === 0 && r.drawn[0] > 0 && r.drawn[1] < .02, `the date on the page moves the trees that are drawn: ${JSON.stringify([r.byMonth, r.drawn])}`);
   assert(r.lamps > 500 && !r.close && !r.trees && !r.hydrants && !r.inRoad && !r.inPath, `lamps stand apart and clear: ${JSON.stringify([r.lamps, r.close, r.trees, r.hydrants, r.inRoad, r.inPath])}`);

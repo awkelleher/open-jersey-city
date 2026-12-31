@@ -2,7 +2,7 @@
 
 What we want to come back to. Tick things off as they are done. Finished work is in [PROGRESS.md](PROGRESS.md).
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Started, needs a next step
 
@@ -34,7 +34,7 @@ Last updated: 2026-12-30
 - [x] Light and heavy rain and snow, wind, lightning, umbrellas, and snow that stays on the ground
 - [x] Pigeons, gulls and squirrels
 - [x] The two potbellied pigs. Their colors, and which pig is whose, are made up; a photo or a description would fix that.
-- [ ] Winter lawns. Grass stays green all year now.
+- [x] Winter lawns
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
 - [ ] Warren Street ferry landing

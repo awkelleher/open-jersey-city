@@ -46,6 +46,7 @@ import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
 import { inPolygon, Land } from './land';
+import { dayOfYear, lawn } from './season';
 import { solarDirection, solarPositionOn, moonPositionOn, formatTime, SEASONS, type Season } from './sun';
 import { Footprints } from './footprints';
 import { RoadNet, type Seg } from './roadnet';
@@ -343,6 +344,7 @@ async function main() {
     atmosphere.setMoon(aim(mp.azimuth, mp.elevation), mp.lit, aim(sp.azimuth, sp.elevation));
     atmosphere.setSun(sunDir, sp.elevation);
     trees?.setDate(month, day);
+    lawn(dayOfYear(month, day), ENV.uLawn.value);
     const up = sp.elevation > 0;
     $('#time-label').textContent = formatTime(minutes);
     const dateLabel = season ? SEASONS[season].label : `${MONTHS[month - 1]} ${day}`;

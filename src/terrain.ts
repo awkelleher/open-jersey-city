@@ -161,12 +161,17 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     for (const f of world.landcover) {
       const water = f.kind === 'water' || f.kind === 'wetland';
       if (water || !opts.parks) continue;
-      if (!['park', 'grass', 'golf', 'cemetery', 'pitch', 'wood'].includes(f.kind)) continue;
+      if (!['park', 'grass', 'golf', 'cemetery', 'wood'].includes(f.kind)) continue;
       const path = polyPath(f.rings);
-      // The aerial was flown in March, before the grass greened up.
+      // Marks where lawns may be. The shader finds the grass there and gives it the season's colour.
       octx.fillStyle = 'rgba(96, 128, 62, 0.3)';
       octx.fill(path, 'evenodd');
     }
+    // courts and artificial turf look the same all year
+    octx.globalCompositeOperation = 'destination-out';
+    octx.fillStyle = '#000';
+    for (const f of world.landcover) if (f.kind === 'pitch') octx.fill(polyPath(f.rings), 'evenodd');
+    octx.globalCompositeOperation = 'source-over';
     octx.strokeStyle = 'rgba(200, 70, 40, 0.9)';
     octx.lineWidth = 5;
     octx.setLineDash([22, 14]);
@@ -247,26 +252,33 @@ export async function buildTerrain(world: World, renderer: THREE.WebGLRenderer, 
     aerialTex = t;
     aerialMat = new THREE.MeshStandardMaterial({ map: t, alphaMap: land, alphaTest: .5, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
     aerialMat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uWet: ENV.uWet, uSnow: ENV.uSnow, uOverlay: { value: overlayTex }, uWear:{ value:surfaceWear() } }, lampUniforms());
+      Object.assign(sh.uniforms, { uWet: ENV.uWet, uSnow: ENV.uSnow, uLawn: ENV.uLawn, uOverlay: { value: overlayTex }, uWear:{ value:surfaceWear() } }, lampUniforms());
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float uWet; uniform float uSnow; uniform sampler2D uOverlay; uniform sampler2D uWear; varying vec3 vTW;\n${GLSL_COMMON}${LAMP_GLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform float uWet; uniform float uSnow; uniform vec4 uLawn; uniform sampler2D uOverlay; uniform sampler2D uWear; varying vec3 vTW;\n${GLSL_COMMON}${LAMP_GLSL}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * obLamp(vTW.xz, 0.);')
         .replace('#include <map_fragment>', `#include <map_fragment>
 // slight lift so the leaf-off imagery is not too dark under the tone mapper
 diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.05)) * 0.95;
+vec4 ovl = texture2D(uOverlay, vMapUv);
+float lawn = smoothstep(.01, .055, ovl.g - ovl.b) * step(.1, ovl.a), grass = 0.;
+if (lawn > 0.) {
+  // grass in the photo is olive to straw: more colour than concrete or asphalt, less red than brick
+  vec3 seen = diffuseColor.rgb;
+  float most = max(max(seen.r, seen.g), .004);
+  grass = lawn * mix(.12, 1., smoothstep(.24, .44, (most - seen.b) / most)) * (1. - smoothstep(.24, .42, (seen.r - seen.g) / most));
+  diffuseColor.rgb = mix(seen, uLawn.rgb * clamp(.36 + 1.3 * dot(seen, vec3(.3, .59, .11)), .36, .9), grass * uLawn.a);
+}
 vec3 wear = texture2D(uWear,vTW.xz/8.).rgb;
 float fine = wear.r-.5;
-float hardscape=1.-smoothstep(.018,.06,diffuseColor.g-diffuseColor.r);
+float hardscape=(1.-smoothstep(.018,.06,diffuseColor.g-diffuseColor.r))*(1.-grass);
 diffuseColor.rgb*=1.-hardscape*(.5*wear.g+.34*wear.b);
 diffuseColor.rgb *= (1.+fine*.75*clamp(1.-length(fwidth(vTW.xz))*12.,0.,1.))*(1.0 - 0.28 * uWet);
 float snowN = obNoise(vTW.xz * 0.35) * 0.5 + obNoise(vTW.xz * 0.05) * 0.5;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.95), uSnow * smoothstep(0.15, 0.55, snowN + 0.35));
-vec4 ovl = texture2D(uOverlay, vMapUv);
-diffuseColor.rgb = mix(diffuseColor.rgb, ovl.rgb, ovl.a);
-float grass = smoothstep(.01,.055,ovl.g-ovl.b)*step(.1,ovl.a);
+diffuseColor.rgb = mix(diffuseColor.rgb, ovl.rgb, ovl.a * (1. - lawn));
 float mottling = obFbm(mod(vTW.xz,512.)*2.8);
-diffuseColor.rgb *= mix(1.,.55+.72*mottling+.47*fine,grass*(1.-uSnow));`)
+diffuseColor.rgb *= mix(1.,.5+.8*mottling+.95*fine,grass*(1.-uSnow));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(1.0, 0.55, uWet);');
     };
     renderer.initTexture(t); // hand it to the graphics chip now, not when street view opens

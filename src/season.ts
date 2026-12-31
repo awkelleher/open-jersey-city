@@ -46,6 +46,14 @@ export function look(t: Pick<Tree, 'genus'> & { leafType?: string }, i: number, 
   return { leaf: open, coat: new THREE.Color('#a9c94e'), mix: .55 * (1 - ramp(day, y[1] + s, y[1] + s + 26)) };
 }
 
+/** Lawns by day of the year: colour, and how much of it covers the photo, which was flown in March before the grass greened up. */
+const LAWN: [number, string, number][] = [[1, '#8e8859', .66], [68, '#8e8859', .6], [92, '#81884a', .7], [112, '#678c3c', .84], [160, '#5d8237', .86], [215, '#71843d', .84], [262, '#618136', .85], [305, '#6e7d3c', .8], [335, '#878451', .7], [352, '#8e8859', .66], [366, '#8e8859', .66]];
+export function lawn(day: number, out: THREE.Vector4) {
+  const i = Math.max(1, LAWN.findIndex(([d]) => d >= day)), [a, ca, wa] = LAWN[i - 1], [b, cb, wb] = LAWN[i], t = THREE.MathUtils.clamp((day - a) / (b - a), 0, 1);
+  const c = new THREE.Color(ca).lerp(new THREE.Color(cb), t);
+  return out.set(c.r, c.g, c.b, wa + (wb - wa) * t);
+}
+
 /** What a leaf card needs to know of its tree, one entry per tree drawn. */
 export function seasonal(g: THREE.BufferGeometry, n: number) {
   g.setAttribute('aLeaf', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));

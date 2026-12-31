@@ -286,3 +286,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-31: the pigs
 
 - [x] The neighborhood's two potbellied pigs, out on leashes by day, each with its own person. Search for "pigs" to meet them. Their looks are made up until someone sends a photograph.
+
+## 2026-12-31: lawns through the year
+
+- [x] Lawns fade to straw in winter and green up in spring. Only grass is coloured now: paths, courts and the turf field are left as they are, and snow covers the grass fully.

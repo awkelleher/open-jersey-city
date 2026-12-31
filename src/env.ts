@@ -24,6 +24,8 @@ export const ENV = {
   uLampOn: { value: 0 },
   uLampMap: { value: blank() as THREE.Texture },
   uLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** lawns on the day shown: their colour, and how much of it is laid over the photo (season.ts) */
+  uLawn: { value: new THREE.Vector4(.1, .17, .045, .7) },
   /** the moon: direction in the scene, and how bright, 0 when it is down, new or behind cloud */
   uMoon: { value: new THREE.Vector4(0, -1, 0, 0) },
   /** what the skyline's lights send over the water, by compass bearing from the camera: colour, and how high it reaches (backdrop.ts) */

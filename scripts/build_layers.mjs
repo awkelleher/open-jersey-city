@@ -1049,6 +1049,27 @@ const life = {
 };
 console.log('  street life', life.venues.map((v) => `${v.name}: ${v.tables.length} tables, ${v.apron.out.join('-')} m to the sidewalk`));
 
+// ---------------------------------------------------------------- things to do, and the boards that list them
+const EVENTS = readJSON(path.join(ROOT, 'config', 'events.json')), when = /^\d{4}-\d\d-\d\d$/, hour = /^([01]\d|2[0-3]):[0-5]\d$/;
+for (const e of EVENTS.events) {
+  const bad = !e.id || !e.title || !e.place || !e.source || !when.test(e.added ?? '') ? 'needs an id, title, place, source and the day it was added'
+    : !e.dates?.length || !e.dates.every((d) => when.test(d) && !Number.isNaN(Date.parse(d))) ? 'needs its dates, as 2027-01-09'
+      : [e.start, e.end].some((t) => t !== undefined && !hour.test(t)) ? 'has a time that is not like 19:00'
+        : e.end && !e.start ? 'has an end but no start' : e.url && !/^https:\/\//.test(e.url) ? 'has a link that is not https' : '';
+  if (bad) throw new Error(`config/events.json: ${e.id ?? e.title} ${bad}`);
+}
+const events = {
+  boards: EVENTS.boards.map(({ at, playground, ...b }) => {
+    if (b.landmark && !landmarks[b.landmark]) throw new Error(`config/events.json: no landmark ${b.landmark}`);
+    if (!at) return b;
+    const [x, y] = project(...at), yard = landcover.find((l) => l.id === `osm-${playground.replace('/', '-')}`);
+    if (!yard) throw new Error(`config/events.json: ${playground} is not a mapped playground`);
+    return { ...b, playground: yard.id, x: r2(x), y: r2(y) };
+  }),
+  events: EVENTS.events.map((e) => ({ ...e, dates: [...e.dates].sort() })),
+};
+console.log('  events', events.events.length, 'on', events.boards.length, 'boards');
+
 // ---------------------------------------------------------------- write layers
 const W = (name, obj) => writeJSON(path.join(OUT, name), obj);
 W('buildings.json', { count: buildings.length, features: buildings });
@@ -1056,6 +1077,7 @@ W('parcels.json', { count: parcels.length, features: parcels });
 W('roads.json', { count: roads.length, features: roads });
 W('fences.json', { fences });
 W('street_life.json', life);
+W('events.json', events);
 W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, courses: AREA.boatCourses ?? [], waterLevel: shore.waterLevel });
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
@@ -1087,7 +1109,7 @@ Object.assign(counts, {
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   historyStops: history?.stops.length ?? 0, groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
-  corrections: corrReport.applied.length, fences: fences.length, openFronts: life.venues.length,
+  corrections: corrReport.applied.length, fences: fences.length, openFronts: life.venues.length, eventBoards: events.boards.length, events: events.events.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
 const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
@@ -1204,6 +1226,12 @@ const layers = [
     notes: `The battle monument is not in OpenStreetMap. Its place, height (${history.monument.height} m with its base) and taper are measured from lidar; its base and finish are illustrative. Routes follow mapped sidewalks, paths and streets, and cross short gaps in the map where nothing is in the way. Pictures are cropped and made smaller, never retouched.`,
     gaps: 'Nine stops, not a full history. Where the sources disagree on a date or a number, the stop says so. Secondary sources were not checked against original documents. Published accounts give the monument as 25 feet (7.6 m), less than the lidar shows.',
   }]),
+  {
+    id: 'events', title: 'Things to do', file: 'public/data/events.json', group: 'Community', source: 'Events named by residents or announced by their organizers, each with its own source', sourceUrl: 'config/events.json', license: 'CC0-1.0',
+    snapshot: EVENTS.events.map((e) => e.added).sort().at(-1) ?? osmSnap, featureCount: events.events.length, provenance: 'community-verified+illustrative',
+    notes: 'The boards are illustrative: the station billboard really shows advertising, and the playground has no such board. Events follow the real date, not the model\'s clock, and leave the board when they are over.',
+    gaps: 'A short list chosen by hand, not a calendar of everything on. Changes and cancellations are not followed.',
+  },
   {
     id: 'addresses', title: 'Address search', file: 'public/data/search.json', group: 'Search', source: 'OpenStreetMap addresses; NJOGIS tax lot locations', sourceUrl: OSM.sourceUrl, license: 'ODbL-1.0 © OpenStreetMap contributors; NJOGIS public data',
     snapshot: fetchedDate(addrDoc), featureCount: seenAddr.size, provenance: 'measured', gaps: 'Unit numbers are not included. A tax lot address can stand for a whole block. An address point opens the building or tax lot it falls in.',

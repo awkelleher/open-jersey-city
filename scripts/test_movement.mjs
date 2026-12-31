@@ -995,7 +995,43 @@ async function riders() {
   console.log(`riders passed: ${r.stops.map(([n, on, off]) => `${n} ${on} on, ${off} off`).join('; ')}`);
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+/** The two event boards: real dates only, children's events apart, a tap for the list, and nothing made up when there are none. */
+async function events() {
+  const page = await open();
+  await page.waitForFunction(() => ob.eventBoards?.boards.length === 2);
+  const said = (list, now) => page.evaluate(([list, now]) => { ob.eventBoards.show(list, now); return Object.fromEntries(ob.eventBoards.boards.map((b) => [b.spec.id, b.lines])); }, [list, now]);
+  const at = (t) => Date.parse(`${t}-05:00`), base = { place: 'Test Hall', source: 'test', added: '2027-01-01' };
+  assert.deepEqual(await said([], at('2027-01-05T12:00:00')), { station: ['Nothing listed right now'], playground: ['Nothing listed right now'] });
+  const list = [
+    { ...base, id: 'a', title: 'Concert', dates: ['2027-01-05'], start: '19:00', end: '21:30' },
+    { ...base, id: 'b', title: 'Story time', dates: ['2027-01-04', '2027-01-06', '2027-01-13'], start: '10:00', kids: true },
+    { ...base, id: 'c', title: 'Over', dates: ['2027-01-04'] },
+    { ...base, id: 'd', title: '<b>Market</b>', dates: ['2027-01-09'], url: 'https://example.org/' },
+    { ...base, id: 'e', title: 'Late show', dates: ['2027-01-05'], start: '22:00', end: '01:00' }];
+  assert.deepEqual(await said(list, at('2027-01-05T12:00:00')), {
+    station: ['Today: Concert, 7 PM to 9:30 PM, Test Hall', 'Today: Late show, 10 PM to 1 AM, Test Hall', 'Sat, Jan 9: <b>Market</b>, Test Hall'],
+    playground: ['Tomorrow: Story time, 10 AM, Test Hall'] });
+  // over at half past nine, New York time; the late one stays
+  assert.deepEqual((await said(list, at('2027-01-05T21:31:00'))).station.map((l) => l.split(',')[0]), ['Today: Late show', 'Sat']);
+  assert.deepEqual((await said(list, at('2027-02-01T12:00:00'))).playground, ['Nothing listed right now']);
+  // a tap opens the list, on both boards
+  const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  await said(list.map((e) => ({ ...e, dates: [soon] })), Date.now());
+  for (const [x, y, h, up, n] of [[403, 187, 98.8, .3, 4], [-27.4, 4.9, 278, 0, 1]]) {
+    await page.evaluate(([x, y, h, up]) => ob.walkAt(x, y, h, up), [x, y, h, up]);
+    await page.waitForTimeout(500);
+    const id = await page.evaluate((n) => { const b = ob.eventBoards.boards[n === 1 ? 1 : 0], v = b.group.children.at(-1).position.clone().project(ob._three.camera), r = document.querySelector('#gl, canvas').getBoundingClientRect(); ob.pickAt(r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height); return b.spec.id; }, n);
+    assert(await page.locator('#modal .events').isVisible(), `a tap opens the list: ${id}`);
+    assert.equal(await page.locator('#modal .events li').count(), n);
+    assert.equal(await page.locator('#modal .events li b b').count(), 0, 'titles are shown as text');
+    await page.locator('#modal-close').click();
+  }
+  assert(await page.evaluate(() => { const b = ob.world.events.boards.find((q) => q.kids); return ob.eventBoards.blocked(b.x, b.y) && !ob.eventBoards.blocked(b.x + 1, b.y); }), 'the playground board is solid');
+  console.log('events passed: dates, children\'s events apart, finished ones gone, a tap for the list');
+  await page.close();
+}
+
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

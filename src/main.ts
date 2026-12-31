@@ -31,6 +31,7 @@ import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
 import { roofDecks } from './roofdeck';
 import { DepartureSign, helperUrl } from './departures';
+import { EventBoards } from './events';
 import { Riders } from './riders';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
@@ -232,6 +233,7 @@ async function main() {
     if (monument) monument.visible = layerState.buildings;
     if (decks) decks.visible = layerState.buildings;
     if (departures) departures.group.visible = layerState.buildings;
+    for (const b of eventBoards?.boards ?? []) b.group.visible = b.spec.landmark ? layerState.buildings : layerState.objects;
     if (fences) fences.group.visible = layerState.parks;
     showGarages();
     if (stops) { stops.group.visible = layerState.transit; }
@@ -550,6 +552,7 @@ async function main() {
     else if (!ride.start(mode as RideKind, spot[0], spot[1], heading, false, true)) toast(ride.lastError);
   }
   const minimap = new MiniMap(world, () => buildings!.facades.fronts, goTo);
+  let eventBoards: EventBoards | null = null;
   let nearby: NearbyPlaces | null = null, lookout: Lookout | null = null;
   let fences: Fences | null = null, people: Pedestrians | null = null;
   const garages: Garage[] = [];
@@ -834,6 +837,7 @@ async function main() {
     if (stops && layerState.transit) targets.push(...stops.pickables);
     if (clock && layerState.buildings) targets.push(...clock.pickables);
     if (katyn && layerState.buildings) targets.push(...katyn.pickables);
+    if (eventBoards) targets.push(...eventBoards.pickables.filter((p) => p.parent!.visible));
     if (fences && layerState.parks) targets.push(...fences.pickables);
     if (monument && layerState.buildings) targets.push(...monument.children);
     if (layerState.streets) targets.push(streets.streets);
@@ -863,6 +867,7 @@ async function main() {
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
     if (o.userData.fence !== undefined) return choose({ kind: 'fence', index: o.userData.fence, f: world.fences[o.userData.fence] });
     if (o.userData.story !== undefined && historyWalk && !locate) { select(null); if (isStreet(mode)) historyWalk.open(o.userData.story); else void historyWalk.jump(o.userData.story); return; }
+    if (o.userData.events && eventBoards && !locate) { select(null); $('#modal-body').innerHTML = eventBoards.html(o.userData.events, esc); $('#modal').hidden = false; return; }
     if (o.userData.poi) return choose(idIndex.get(o.userData.poi) ?? null);
     if (o.userData.layer === 'station') { const i = o.userData.index; return choose({ kind: 'station', index: i, f: world.transit.stations[i] }); }
     if (o.userData.layer === 'busstop' && hit.instanceId != null) return choose({ kind: 'busstop', index: hit.instanceId, f: world.transit.busStops[hit.instanceId] });
@@ -1102,6 +1107,7 @@ async function main() {
     // Vehicles move first, so a passenger's view is never a frame behind the deck.
     trams?.tick(dt);
     departures?.tick(camera.position);
+    eventBoards?.tick();
     boats?.tick(dt);
     ferries?.tick(dt);
     if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) walk.follow(); // hold the viewpoint while reading or typing
@@ -1347,6 +1353,7 @@ async function main() {
     pickAt: pick,
     stats: () => ({ fps, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     get departures() { return departures; },
+    get eventBoards() { return eventBoards; },
     get riders() { return riders; },
     _three: { scene, renderer, sun, camera },
     find: (re: string) => world.buildings.find((b) => b.name && new RegExp(re, 'i').test(b.name))?.id,
@@ -1531,6 +1538,11 @@ async function main() {
     if (known?.['path-front'] && !pathFront) { pathFront = new PathFront(known['path-front']); scene.add(pathFront.group); }
     const helper = helperUrl(CONFIG.departures);
     if (helper && known?.['path-front'] && !departures) { departures = new DepartureSign(known['path-front'], helper); scene.add(departures.group); }
+    if (world.events && !eventBoards) {
+      eventBoards = new EventBoards(world.events.boards, world.events.events, known?.['path-front'], ground);
+      footprints.clutter.push(eventBoards.blocked);
+      for (const b of eventBoards.boards) scene.add(b.group);
+    }
     if (!decks) scene.add(decks = roofDecks(world.buildings));
     if (world.history && !historyWalk) {
       monument = battleMonument(world.history.monument);

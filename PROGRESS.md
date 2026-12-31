@@ -230,3 +230,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-30: local shops
 
 - [x] ASM Smoke Shop, Alterations To Go and Hook Pharmacy on Washington Street, named by a resident. Sign colours and windows are illustrative.
+
+## 2026-12-30: event boards
+
+- [x] A big board of local events on the station billboard, and one for children at the playground in Paulus Hook Park. Tap either for the whole list, with links.
+- [ ] No events are listed yet. They go in `config/events.json`.

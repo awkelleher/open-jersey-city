@@ -1,0 +1,9 @@
+{
+  "note": "Things to do, for the two event boards. Add only events that someone has given or that their organizer has announced; never invent one. `dates` lists every day it happens, `start` and `end` are local times, `kids` puts it on the playground board instead of the station's. An event leaves the board when its last date has passed.",
+  "example": { "id": "short-name", "title": "What it is called", "dates": ["2027-01-09"], "start": "10:00", "end": "12:00", "place": "Where it is", "kids": true, "cost": "Free", "url": "https://organizer.example/event", "source": "Who said so", "added": "2026-12-30" },
+  "boards": [
+    { "id": "station", "title": "What's on", "kids": false, "landmark": "path-front", "why": "Illustrative. The billboard is really there and shows advertising. Here it lists local events instead." },
+    { "id": "playground", "title": "Kids' events", "kids": true, "playground": "way/1051665611", "at": [-74.0378864, 40.7150494], "facing": 98, "wide": 3, "z": [0.95, 2.85], "why": "Illustrative. There is no such board. It stands in the mapped playground of Paulus Hook Park, beside the Washington Street sidewalk." }
+  ],
+  "events": []
+}

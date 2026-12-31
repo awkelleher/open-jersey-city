@@ -37,7 +37,8 @@ The Katyn Memorial and the front of the Exchange Place PATH station are listed u
 - *Traced* from the 2025 aerial photo: the memorial's curved name wall and seats, and the edges of the station's glass.
 - *Estimated* from a resident's photographs: the height of the name wall, 1.5 m, and where the station's doors, windows and signs stand along its front, to about half a metre.
 - *Illustrative*: the figure, a plain likeness of simple shapes after its outline in the photograph, and the eagle and panel on its pedestal. The three sides of the station that were not photographed are drawn to match.
-- The station's billboard is left plain. What it shows changes, and the picture belongs to the advertiser.
+- The station's real billboard shows advertising, which is not drawn. The model lists local events there instead. That use is *illustrative*, and so is the children's events board in the playground of Paulus Hook Park: the playground is mapped, the board is made up.
+- The events are listed in `config/events.json`, each with its dates, place and source. A board shows the next four by the real date in New York, drops each one when it is over, and says so when it has none.
 
 ### A floor and a wall on a roof
 

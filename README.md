@@ -157,7 +157,7 @@ The area and its sources are in [`config/area.json`](config/area.json).
 3. Update `checks` with streets, water and stations that must be present and sensible minimum counts.
 4. Remove or replace `backdrop` (the far view), `clock`, `coastWater`, `boatCourses` and `ferriesRunning`. Each can be left out.
 5. Replace `review`, `lidarGaps`, `names` and `publishedHeights` with entries for the new area. Add any historic survey to [`config/historic_inventory.json`](config/historic_inventory.json); without one, building kinds are estimated.
-6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, empty the fences, open fronts, places and buildings and rewrite `people` in `config/local_features.json`, and give every place to eat or drink an entry in `config/food_links.json`.
+6. Rewrite the stops in `layers/tour.source.json` and `config/history_tour.json`, empty the events and move the boards in `config/events.json`, empty the fences, open fronts, places and buildings and rewrite `people` in `config/local_features.json`, and give every place to eat or drink an entry in `config/food_links.json`.
 7. Rebuild and check:
 
 ```bash

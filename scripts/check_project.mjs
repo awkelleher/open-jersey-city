@@ -46,7 +46,7 @@ const EXPECT = AREA.checks;
 }
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'fences.json', 'street_life.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'fences.json', 'street_life.json', 'events.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -441,7 +441,15 @@ const history = read('history.json'), told = JSON.parse(text('config/history_tou
     ok(v.tables.every((t) => trees.features.every((q) => Math.hypot(q.x - x + ny * t.along - nx * t.out, q.y - y - nx * t.along - ny * t.out) > 1)), `${v.name}: no table stands in a tree`);
   }
 }
-const actual = { street_life: read('street_life.json').venues.length, fences: read('fences.json').fences.length, buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1, history: history.stops.length,
+{
+  const { boards, events } = read('events.json'), date = /^\d{4}-\d\d-\d\d$/;
+  ok(new Set(events.map((e) => e.id)).size === events.length && events.every((e) => e.title && e.place && e.source && date.test(e.added) && e.dates.length && e.dates.every((d) => date.test(d)) && (!e.url || e.url.startsWith('https://'))), `events have a date, a place and a source: ${events.length}`);
+  ok(events.every((e) => !/[\w.+-]+@[\w-]+\.\w|\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}/.test(JSON.stringify(e))), 'no event holds an email address or a phone number');
+  ok(boards.length === 2 && boards.every((b) => /^Illustrative/.test(b.why)) && boards.filter((b) => b.kids).length === 1, 'the event boards say they are illustrative, and one is for children');
+  const b = boards.find((q) => q.playground), yard = lc.features.find((l) => l.id === b?.playground);
+  ok(yard?.kind === 'playground' && pointInPolygon([b.x, b.y], [pts(Array.isArray(yard.rings[0][0]) ? yard.rings[0][0] : yard.rings[0])]) && trees.features.every((t) => Math.hypot(t.x - b.x, t.y - b.y) > 2), "the children's board stands in a mapped playground, clear of the trees");
+}
+const actual = { events: read('events.json').events.length, street_life: read('street_life.json').venues.length, fences: read('fences.json').fences.length, buildings: buildings.length, facades: buildings.length, parcels: parcels.length, roads: roads.length, landcover: lc.features.length + lc.docks.length, corrections: corr.applied.length, trees: trees.features.length, objects: objects.length, imagery: 1, history: history.stops.length,
   ...(AREA.backdrop ? { skyline: read('skyline.json').features.length } : {}),
   transit: ['stations', 'busStops', 'entrances', 'rails', 'platforms'].reduce((n, k) => n + transit[k].length, 0) };
 for (const l of catalog.layers) {

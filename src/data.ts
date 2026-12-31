@@ -249,6 +249,16 @@ export interface StreetLife {
   venues: Venue[];
 }
 
+/** events.json: things to do, and the boards that list them (illustrative). Only events someone has given or announced. */
+export interface LocalEvent {
+  id: string; title: string; /** every day it happens, soonest first */ dates: string[]; /** local time, 24-hour */ start?: string; end?: string;
+  place: string; kids?: boolean; cost?: string; url?: string; source: string; added: string;
+}
+export interface EventBoard {
+  id: string; title: string; kids: boolean; why: string; /** on a landmark, or standing at x, y */ landmark?: string;
+  x?: number; y?: number; /** compass bearing of its front */ facing?: number; wide?: number; z?: [number, number];
+}
+
 /** fences.json: fences no dataset records. `pieces` are lines with an opening between each. */
 export interface Fence {
   id: string; name: string; material: string; height: number; heightSrc: Provenance; heightWhy: string; source: string; date: string;
@@ -311,7 +321,7 @@ export interface World {
   waterways: Waterway[];
   docks: Dock[];
   fences: Fence[];
-  life: StreetLife | null;
+  life: StreetLife | null; events: { boards: EventBoard[]; events: LocalEvent[] } | null;
   /** Made-up courses for boats under way: centre, half-lengths and tilt of an oval, and metres a second. */
   courses: { sail: boolean; x: number; y: number; a: number; b: number; tilt: number; v: number }[];
   waterLevel: number;
@@ -399,7 +409,7 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], life: null, courses: [], waterLevel: 0,
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], life: null, events: null, courses: [], waterLevel: 0,
     transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
     traffic: null, history: null,
@@ -415,6 +425,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (world.meta.counts.historyStops) names.push('history');
   if (world.meta.counts.fences) names.push('fences');
   if (world.meta.counts.openFronts !== undefined) names.push('street_life');
+  if (world.meta.counts.eventBoards) names.push('events');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
   Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, courses: got.landcover.courses, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
@@ -424,6 +435,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (got.history) world.history = got.history;
   if (got.fences) world.fences = got.fences.fences;
   if (got.street_life) world.life = got.street_life;
+  if (got.events) world.events = got.events;
 }
 
 export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' | 'trees' | 'objects', onProgress?: Progress) {

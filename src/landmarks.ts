@@ -2,7 +2,7 @@
 //
 // Places, heights and widths come from lidar and the aerial photo, the rest from a resident's photographs
 // (config/local_features.json, `landmarks`). The figure is a plain likeness built from simple shapes, after its
-// outline in the photograph. Advertising on the station is left blank.
+// outline in the photograph. No advertising is drawn: src/events.ts puts local events on the station's billboard.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MemorialFacts, StationFront } from './data';
@@ -247,7 +247,7 @@ export class PathFront {
     for (let i = 0; i <= 5; i++) bar(G(i / 5, 0), G(i / 5, 1), .09, .1);
     for (let i = 0; i <= 5; i++) bar(G(0, i / 5), G(1, i / 5), i ? .06 : .3, .1);
     for (let z = n.low + .3; z < n.high; z += .24) { const deep = ((z - n.low) / (n.high - n.low)) * n.deep, [x, y] = at(n.to - .07, -deep / 2); frame.box(x, y, g + z, g + z + .12, deep, .12, a + Math.PI / 2, 0x53575a); }
-    // the billboard is left plain: what it shows changes, and the pictures belong to the advertisers
+    // the billboard without its advertising, which changes and belongs to the advertisers: src/events.ts lists events on it
     const b = f.billboard;
     box(frame, (b.from + b.to) / 2, .1, b.z[0], b.z[1], b.to - b.from, .14, 0x2c7a66);
     this.group.add(frame.mesh('path-frame'));

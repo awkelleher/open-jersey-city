@@ -11,7 +11,7 @@ Last updated: 2026-12-31
 - [ ] **Check the rest of the business list.** 341 possible places outside Paulus Hook, including around Grove Street, have not been narrowed down or checked. Many will be closed or duplicates.
 - [ ] **Name the blank storefronts.** 201 and 213 Washington; 217, 219 and 221 Warren; 137 and 161 Grand; 99 Greene; the foot of Sussex. 67 Greene may now be covered by IMUR Gallery.
 - [ ] **PNC Bank at 15 Exchange Place.** The map lists it where Salad House is now. Has it closed, or is it on another side?
-- [ ] **Record fire hydrants.** Send an address ("outside 88 Sussex") or a corner. Only 5 are mapped so far.
+- [ ] **Record fire hydrants.** Send an address ("outside 88 Sussex") or a corner. Two on Washington Street came from photos; only 5 others are mapped so far.
 - [ ] **Street cleaning signs.** A photo of the sign on each block. The city's schedule is out of date.
 
 ## Photos that would help
@@ -21,11 +21,15 @@ Last updated: 2026-12-31
 - [ ] Katyn Memorial and the plaza around it, for the light poles, flagpoles and flower beds
 - [ ] 70 Greene: the Sussex and Hudson Street sides
 - [ ] 61 Grand (The Grand View): the back and courtyard
-- [ ] 15 Exchange Place (Starbucks and Salad House): the park side and the back
-- [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong.
+- [x] 15 Exchange Place: the water side, with NAYA and the covered walkways. Still to photograph: the back.
+- [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong: a photo shows dark glass.
+- [x] Light Horse Tavern, 201 to 209 Washington, and 63 to 75 Sussex
+- [ ] The liquor store at Washington and Essex
+- [x] The boardwalk, the 9/11 memorial, and 70 and 90 Hudson on either side of it. Still to photograph: the Hudson Street sides.
+- [x] The pier by the PATH station and its playground. The large artwork at the far end is missing, for want of a photo.
 - [x] The Trader Joe's corner, 55 Hudson. Still to photograph: the Hudson and Morris Street sides, and the rest of Sussex Street.
 - [x] 87 Sussex, and 81 next door
-- [x] Windsor at Liberty House, 115 Morris: the Essex Street side, with the courtyard and pool. Still to photograph: the Morris, Warren and Washington Street sides, and the west courtyard's steps.
+- [x] Windsor at Liberty House, 115 Morris: the Essex Street side, with the courtyard and pool. Still to photograph: the Morris and Warren Street sides, and the west courtyard's steps.
 - [ ] Windsor's other building, 100 Dudley, across Essex. It is still a plain block with a flat roof.
 - [x] The Sugar House, 174 Washington. Still to photograph: the water side and the courtyard.
 - [ ] Shopfronts, especially where a sign is in the wrong spot
@@ -39,6 +43,7 @@ Last updated: 2026-12-31
 - [x] The two potbellied pigs. Their colors, and which pig is whose, are made up; a photo or a description would fix that.
 - [x] Winter lawns
 - [ ] The grass beside the river walkway looks icy and shows pavement cracks. It should look like the other winter lawns.
+- [ ] The boardwalk's brick paving, in a herringbone with bands of stone. It is drawn as concrete.
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
 - [ ] Warren Street ferry landing

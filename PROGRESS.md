@@ -316,3 +316,16 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] Jet packs land on sloping roofs, not on a flat one hidden below.
 - [x] Street lamps look like the ones on Essex Street: a glass urn in curled iron ribs on a bell-shaped foot.
 - [ ] The sides that are not in the photographs, and Windsor's other building at 100 Dudley Street.
+
+## 2026-12-31: The Exchange Place waterfront, Washington Street and Sussex Street
+
+From ten photographs by a resident.
+
+- [x] The Light Horse Tavern and 201 to 209 Washington Street, 63 to 75 Sussex Street, and Windsor's Washington Street side: bays, stoops, fire escapes, cornices and shopfronts.
+- [x] 15 Exchange Place: the water side, the clipped corner with NAYA, and both covered walkways, which you can walk through.
+- [x] 70 and 90 Hudson Street in stone, with tall arches. 90 Hudson had been drawn as blue glass.
+- [x] The boardwalk: concrete posts in the railing, lamps on some, seat walls, wave benches and the bronze hand.
+- [x] The 9/11 memorial: the beams, the stone, three flagpoles and the steps. The stone shows the date and no names.
+- [x] The pier: grey boards, umbrellas, lamps with two heads, both pavilions, and the playground with its tower and tube slide.
+- [x] Two fire hydrants on Washington Street.
+- [ ] Brick paving on the boardwalk, and the artwork at the end of the pier.

@@ -160,8 +160,24 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 - 87 Sussex: a brown timber front, scaled to its mapped width. The height the photograph then gives is the lidar's too. A tree hides part of the left side.
 - 81 Sussex Street, next door: dark green boards and the old lettering of Alexander Thomson & Sons, pattern makers. The left end is outside the photograph, so "Alex" and "Pa" and the windows there are filled in. No record of the firm was found.
 - The Sugar House: brick piers, wide small-paned windows, metal panels, arches on Washington Street and a penthouse with a deep cornice. Twelve bays on Washington Street and four on Essex Street are counted in the photograph; their sizes are *estimated*, to about 0.3 m. The penthouse's open porch is drawn flat, the entrance steps are left out, and the other sides are drawn to match.
-- Windsor at Liberty House, 115 Morris Street, from two photographs taken across Essex Street. Where each was taken was solved from the mapped outline and the lidar roof. Floors come out 3.36 m apart. The photographs show the east wing, its courtyard and the near corner of the middle wing. The rest of the Essex Street side, the insides of the courtyards and the other three streets are drawn to match.
+- Windsor at Liberty House, 115 Morris Street, from two photographs taken across Essex Street. Where each was taken was solved from the mapped outline and the lidar roof. Floors come out 3.36 m apart. The photographs show the east wing, its courtyard and the near corner of the middle wing. The rest of the Essex Street side, the insides of the courtyards and the Morris and Warren Street sides are drawn to match. The Washington Street side follows a third photograph.
 - Its courtyards stand 2.45 m above the ground around them, from the lidar, which also shows the steps, the landing and the planters. The pool, the hot tub and the raised beds are traced from the 2025 aerial photo, to about 0.3 m. The depth of the pool, the paving, the plants and the loungers are *illustrative*. So is the water in winter: the aerial photo seems to show a cover. The gate is shut, as it is for anyone who does not live there. The west courtyard's steps are left out.
+
+- 199 to 209 Washington Street, with the Light Horse Tavern, and 63 to 75 Sussex Street: one to three photographs each, taken from across the street. Each camera was solved from the mapped outlines and lidar roofs. Doors, windows, steps, bays and cornices are read from the pictures and are *estimated*, to about 0.2 m. Backs are drawn to match. Six of these houses have roof steps from the lidar.
+- 15 Exchange Place, the water side: OpenStreetMap's outline takes in a covered way. The lidar shows the wall 4.7 m behind it and a wing that comes forward, so the walls stand there and the walkway is open.
+- 70 and 90 Hudson Street: tall arches, plain windows and a row of arches at the top. Roof heights are *measured*; floors are spaced evenly and the number of windows is *estimated* from their spacing.
+
+## Boardwalk, memorial and pier at Exchange Place
+
+`promenade` in `config/local_features.json` holds these, each with its source and reason.
+
+- **Read from the lidar**: 14 of the 15 concrete posts in the railing, the walkways' roofs, 15 umbrellas, 16 lamps with two heads, both pavilion roofs, and the playground's tower and the top of its slide.
+- **Read from the 2025 aerial photo**: the seat walls, the memorial's stone and beams, the edge of its terrace and the playground's floor.
+- **Worked out from photographs**, to about 0.5 m: the memorial's stone, flagpoles and steps, and the bronze hand.
+- ***Illustrative***: the lamps on two posts, tables and benches on the pier, the slide's lower half, and the playground's fence, pots and netting.
+- **Left out on purpose**: the names on the memorial's stone, writing on banners, and things that are there only for a season.
+- Seven trees OpenStreetMap shows inside the playground are dropped: the aerial photo has none there.
+- Paths are not drawn over the pier's boards or the playground. People still follow them.
 
 ## Waterfront
 

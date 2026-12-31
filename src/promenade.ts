@@ -89,7 +89,7 @@ export class Promenade {
     const urn = lathe([[.13, 4.17], [.19, 4.3], [.23, 4.5], [.21, 4.66], [.12, 4.74]], 14), cap = lathe([[.24, 4.62], [.24, 4.68], [.13, 4.76], [.03, 4.8], [.02, 4.9], [.001, 4.9]], 12);
     for (const q of p.posts) {
       const z = ground(q.x, q.y) + .07;
-      stone.add(post, q.x, q.y, z);
+      stone.add(post, q.x, q.y, z); this.round.push([q.x, q.y, .4]);
       if (q.lamp) {
         iron.add(pole, q.x, q.y, z + 1.22); iron.add(cap, q.x, q.y, z + 1.22); glow.add(urn, q.x, q.y, z + 1.22);
         for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, e = (r: number, h: number): V3 => [q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, z + 1.22 + h]; iron.rod(e(.14, 4.16), e(.245, 4.5), .012, 4); iron.rod(e(.245, 4.5), e(.26, 4.78), .012, 4); }

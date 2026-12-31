@@ -352,6 +352,14 @@ try {
   await shot('76-87-sussex', () => window.ob.walkAt(5, -54, 172, 0.22));
   await shot('78-windsor', () => window.ob.walkAt(-104.6, -206, 13, 0.2));
   await shot('79-windsor-pool', () => { const { ob } = window; ob.rideAt('jet', -108, -214, 14); ob.ride.z = 30; ob.ride.landed = false; });
+  await shot('80-light-horse-tavern', () => window.ob.walkAt(-35.5, -134, 324, 0.2));
+  await shot('81-washington-row', () => window.ob.walkAt(-31, -88, 275, 0.22));
+  await shot('82-sussex-row', () => window.ob.walkAt(48, -54, 165, 0.2));
+  await shot('83-exchange-walkway', () => window.ob.walkAt(399, 52, 314, 0.2));
+  await shot('84-memorial', () => window.ob.walkAt(374, -23.7, 270, 0.1));
+  await shot('85-boardwalk', () => window.ob.walkAt(371, -66, 8, 0.02));
+  await shot('86-pier', () => window.ob.walkAt(416, 148, 98, 0.03));
+  await shot('87-playground', () => window.ob.walkAt(416, 176, 140, 0.2));
   await shot('77-sugar-house', () => window.ob.walkAt(-66, -222, 115, 0.3));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));

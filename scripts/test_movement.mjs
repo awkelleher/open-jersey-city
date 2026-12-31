@@ -731,6 +731,28 @@ async function courtyard() {
   console.log(`courtyard passed: shut on foot, landed on paving ${r.paving[1].toFixed(2)}, in the pool ${r.pool[1].toFixed(2)}, on a ridge ${r.ridge[1].toFixed(2)} m up`);
 }
 
+/** The waterfront: walkways to stroll under, boards to stand on, and things that stop you. */
+async function waterfront() {
+  const page = await open({ viewport: { width: 900, height: 600 } });
+  const r = await page.evaluate(() => {
+    const p = ob.world.places.promenade, F = ob.footprints, S = (x, y) => ob.walk.surface(x, y), pairs = (l) => l.flatMap((_, i) => (i % 2 ? [] : [[l[i], l[i + 1]]])), free = (x, y) => !F.wall(x, y, true);
+    const mid = (l) => pairs(l).reduce(([a, b], [x, y], _, q) => [a + x / q.length, b + y / q.length], [0, 0]), walks = p.walkways.map((w) => { const [A, B, C, D] = pairs(w.roof), m = (P, Q) => [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], a = m(A, D), b = m(B, C); return Array.from({ length: 17 }, (_, i) => { const t = (i + 1) / 18; return free(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); }); });
+    const m = p.memorial, [ax, ay] = pairs(m.steps.line)[3], heights = []; for (let i = -2; i < 9; i++) heights.push(+S(ax + i * .45, ay - i * .07).toFixed(2));
+    const pots = p.umbrellas.map((q) => free(q.x, q.y)), f = pairs(p.playground.fence).slice(0, -1).map(([x, y], i) => { const [u, v] = pairs(p.playground.fence)[i + 1]; return free((x + u) / 2, (y + v) / 2); });
+    const out = p.umbrellas.map((q) => S(q.x + 1, q.y)), scene = ob._three.scene;
+    return { walks, heights, pots, f, boards: [Math.min(...out), Math.max(...out)], tower: free(...p.playground.tower), stone: free(m.stone.x, m.stone.y), hand: free(p.hand.x, p.hand.y), post: free(p.posts[4].x, p.posts[4].y), mid: free(...mid(p.playground.ring)),
+      names: ['pier-boards', 'pier-umbrellas', 'promenade-lamps', 'memorial-beams', 'memorial-date', 'playground-slide', 'bronze-hand', 'walkway-roofs', 'pavilion-roofs'].filter((n) => !scene.getObjectByName(n)) };
+  });
+  assert(!r.names.length, `the waterfront is drawn: ${r.names}`);
+  assert(r.walks.flat().every(Boolean), `you can walk the length of both covered walkways: ${JSON.stringify(r.walks)}`);
+  assert(!r.pots.some(Boolean) && !r.f.some(Boolean) && !r.tower && !r.stone && !r.hand && !r.post, `umbrellas, the playground's fence and tower, the memorial's stone, the hand and the posts are solid: ${JSON.stringify(r)}`);
+  assert(r.boards[1] - r.boards[0] < .1, `the pier's boards are level: ${r.boards}`);
+  const down = r.heights.slice(1).map((z, i) => r.heights[i] - z);
+  assert(r.heights[0] - r.heights.at(-1) > .3 && Math.max(...down) < .3 && Math.min(...down) > -.05, `the memorial's steps lead down to the boardwalk: ${r.heights}`);
+  await page.close();
+  console.log(`waterfront passed: both walkways open, steps ${r.heights[0]} to ${r.heights.at(-1)} m, boards level at ${r.boards[0].toFixed(2)} m`);
+}
+
 /** The photo walls: on every building at street level, with railings only on the stoops near you. */
 async function walls() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
@@ -1336,7 +1358,7 @@ async function parking() {
   console.log('parking passed: red matches the measured distances, zones and hours are the city\'s, no curb is called legal');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, weather, wildlife, departures, riders, statue, walls, courtyard].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, waterfront, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, weather, wildlife, departures, riders, statue, walls, courtyard].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

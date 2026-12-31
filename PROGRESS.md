@@ -273,3 +273,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The plaza front: brick and stone, 10 floors, panels, arches, cornice, porch, and the Starbucks and Salad House signs in place.
 - [x] Salad House added, with its menu.
 - [ ] The other sides are drawn to match. Whether PNC Bank is still there is not known.
+
+## 2026-12-31: phone layout
+
+- [x] The speed and altitude on a phone stand below Parking and Right now instead of under them, and open cards no longer mix with the controls.

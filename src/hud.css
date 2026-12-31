@@ -111,7 +111,7 @@ body.touch { --glass: var(--hud); --bar: 48px; --ivory: #fffdf8; }
 .touch #topbar #layers-toggle[aria-expanded=true] { color: #1f2a2e; background: var(--ivory); }
 .touch #topbar #layers-toggle svg { display: block; width: 21px; height: 21px; }
 .touch #layers-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.touch #ride-hud { top: calc(var(--top) + var(--bar) + 8px); }
+.touch #ride-hud { top: calc(var(--top) + var(--bar) + 8px + var(--now-row, 0px)); max-width: min(270px, 100vw - var(--left) - var(--right) - 112px); }
 body.touch #sidebar, body.touch #inspector { top: calc(var(--top) + var(--bar) + 8px); }
 body.touch #sidebar { background: var(--hud-solid); }
 body.touch #sidebar .panel { background: none; border-radius: 0; border: 0; border-bottom: 1px solid var(--rule); backdrop-filter: none; padding: 14px; }
@@ -349,3 +349,12 @@ body:is(.touch, .walk, .ride).layers-open #now, body:has(#inspector:not([hidden]
 .touch:is(.walk, .ride) #now-row { max-width: 236px; }
 .seg.second { margin-top: 6px; }
 #sidebar .seg[hidden], #sidebar .check[hidden] { display: none !important; }
+/* an open card on a phone covers the right side, so what is under it goes; it stops short of the joystick */
+.touch:is(.walk, .ride):has(.now-card:not([hidden])) :is(#ride-hud, #field-tools, #lift) { visibility: hidden; }
+@media (max-width: 429px) { .touch:is(.walk, .ride):has(#curbs-card:not([hidden])) #mini { visibility: hidden; } }
+.touch:is(.walk, .ride) .now-card { max-height: calc(100dvh - var(--top) - var(--bar) - var(--now-row, 0px) - var(--bottom) - max(var(--pad), 124px) - 16px); }
+@media (max-height: 500px) {
+  .touch #ride-hud { top: calc(var(--top) + 62px + var(--now-row, 0px)); }
+  .touch:is(.walk, .ride) #now-row { max-width: none; }
+  .touch:is(.walk, .ride) .now-card { max-height: calc(100dvh - var(--top) - var(--bar) - var(--now-row, 0px) - var(--bottom) - 74px); }
+}

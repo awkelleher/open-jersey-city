@@ -86,6 +86,8 @@ export class RightNow {
     this.box.id = 'now'; this.box.setAttribute('aria-label', 'Right now');
     this.pill.type = 'button'; this.pill.id = 'now-pill';
     this.card.id = 'now-card'; this.card.className = 'now-card'; this.row.id = 'now-row'; this.card.hidden = true;
+    // the speed and altitude on a phone stand below these buttons, which can take one row or two
+    new ResizeObserver(() => document.body.style.setProperty('--now-row', `${this.row.offsetHeight ? this.row.offsetHeight + 8 : 0}px`)).observe(this.row);
     this.pill.addEventListener('click', () => { if (this.on) { this.open = !this.open; this.draw(); } else this.start(); if (this.open) this.hooks.opened(); this.pill.blur(); });
     this.card.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b?.id === 'now-stop') this.stop(); else if (b?.id === 'now-close') { this.open = false; this.draw(); } });
     this.row.append(this.pill);

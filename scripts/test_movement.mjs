@@ -340,9 +340,26 @@ async function phoneRides() {
     assert(!(await phone.locator('#stick').isVisible()), 'no joystick on board');
     await phone.tap('#boarding [data-act=skip]');
     await phone.waitForFunction(() => /Brookfield Place[\s\S]*Scenery only/.test(document.querySelector('#boarding').innerText));
+    // the speed and altitude, the buttons on the right and their cards keep off each other and the controls
+    await phone.route('https://api.weather.gov/**', (r) => r.fulfill({ json: { properties: { timestamp: new Date().toISOString(), textDescription: 'Clear', temperature: { value: -12 }, windSpeed: { value: 16 }, windDirection: { value: 270 }, cloudLayers: [] } }, headers: { 'access-control-allow-origin': '*' } }));
+    await phone.waitForFunction(() => ob.rightNow && ob.curbs);
+    const crowded = async (what) => {
+      await phone.waitForTimeout(250);
+      assert.deepEqual(await phone.evaluate(() => {
+        const l = [...document.querySelectorAll('#topbar, #mini, #ride-hud, #now-pill, #curbs-pill, .now-card, #travel, #stick, #field-tools, #lift button')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e.id || e.innerText.trim(), e.getBoundingClientRect()]).filter(([, b]) => b.width && b.height), hit = [];
+        l.forEach(([n, a], i) => { if (a.left < 0 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) hit.push(`${n} is off screen`); l.slice(i + 1).forEach(([m, b]) => { if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) hit.push(`${n} covers ${m}`); }); });
+        return hit;
+      }), [], `${what}, ${w} × ${h}`);
+    };
+    for (const m of ['walk', 'bike', 'jet']) {
+      await phone.evaluate((m) => { if (m === 'walk') ob.walkAt(-60, -55, 99); else ob.rideAt(m, -60, -55, 99); if (m === 'jet') { ob.ride.z = 40; ob.ride.landed = false; } }, m);
+      await crowded(m); await phone.tap('#now-pill'); await phone.waitForFunction(() => ob.rightNow.reading); await crowded(`${m} with the day's card`);
+      await phone.tap('#now-close'); await crowded(`${m} right now`); await phone.evaluate(() => ob.rightNow.stop());
+      await phone.tap('#curbs-pill'); await crowded(`${m} with the parking card`); await phone.tap('#curbs-card .off');
+    }
     await phone.close();
   }));
-  console.log('rides on a phone passed');
+  console.log('rides on a phone passed; nothing covers the buttons, the readouts or the controls');
 }
 
 /** Shift is three times as fast in every mode, and the waterfront fence keeps people out of the basin. */

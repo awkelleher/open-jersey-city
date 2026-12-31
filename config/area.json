@@ -79,6 +79,11 @@
       "page": "https://data.jerseycitynj.gov/explore/dataset/2021-tree-inventory/",
       "surveyed": "2020-11 to 2021-08"
     },
+    "parking": {
+      "url": "https://data.jerseycitynj.gov/api/explore/v2.1/catalog/datasets/parking-zones0",
+      "page": "https://data.jerseycitynj.gov/explore/dataset/parking-zones0/",
+      "updated": "2020-03-03"
+    },
     "imagery": {
       "year": 2025,
       "page": "https://nj.gov/njgin/edata/imagery/",

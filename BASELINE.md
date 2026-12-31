@@ -287,3 +287,15 @@ The model has five kinds of weather, and which one it shows is *estimated* by th
 5. Anything else: clear.
 
 How each kind looks is illustrative. Snow on the ground is drawn only while snow falls, and trees keep their leaves all year. People, cars, boats and trams stay simulated.
+
+## Parking
+
+"Parking" colours each curb of a named street. It never says that parking is legal.
+
+- **Blue, permit zone.** *Measured*: the street, zone, time limit and hours are the city's own list, last updated in March 2020, and its words are on the card. A curb takes a zone when the zone's line has the same street name and lies within 16 m. Where records disagree, the card says so.
+- **Red, no parking.** State law N.J.S.A. 39:4-138 bars parking within 10 feet of a hydrant and 25 feet of a crosswalk or the side line of a street, and in front of a driveway. How far that reaches is *estimated*: distances are measured on the map, from the edge of the drawn crosswalk or street. The law shortens 25 feet to 10 where a curb is built out at the crosswalk, and lets a town set its own distance. Neither is on record here, so 25 is used.
+- **Gray, not known.** No rule was found, or a bus stop (within 15 m), Light Rail track or bike lane runs along the curb.
+- Not shown at all, because no list was found: street cleaning, meters, loading zones, disabled spaces, stop signs (50 feet) and temporary signs. Few driveways and hydrants are mapped.
+- **Hydrants a resident records** go in `hydrants` in `config/local_features.json`. One given by address is placed at the curb outside it, and one given by a corner 4 m past the cross street: both *estimated*.
+- "Right now" on a card uses the real date and time in New York. On a federal holiday it says the limit may not apply.
+- Parked cars are made up, so they are hidden while the curbs are coloured.

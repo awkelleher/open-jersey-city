@@ -303,9 +303,13 @@ export interface StreetObject {
   id: string;
   kind: 'bench'|'picnic'|'mailbox'|'lamp'|'hydrant'|'signal'|'fountain'|'bin'|'bike'|'rack'|'station'|'shelter';
   x: number; y: number; angle: number; reach?: number;
-  provenance: 'measured'|'illustrative';
+  provenance: 'measured'|'estimated'|'illustrative';
   sourceId?: string;
 }
+
+/** One piece of the city's permit zones: which street, which side, and its limit. */
+export interface ParkingZone { id: string; zones: number[]; street: string; path: string; /** the city's words */ text: string; side?: 'north' | 'south'; /** hours */ limit: number; /** minutes after midnight */ from: number; to: number; lines: number[][] }
+export interface CurbData { updated: string; page: string; zones: ParkingZone[] }
 
 export interface World {
   objects: StreetObject[];
@@ -321,6 +325,7 @@ export interface World {
   waterways: Waterway[];
   docks: Dock[];
   fences: Fence[];
+  curbs: CurbData | null;
   life: StreetLife | null; events: { boards: EventBoard[]; events: LocalEvent[] } | null;
   /** Made-up courses for boats under way: centre, half-lengths and tilt of an oval, and metres a second. */
   courses: { sail: boolean; x: number; y: number; a: number; b: number; tilt: number; v: number }[];
@@ -409,7 +414,7 @@ export async function loadLayout(progress: (fraction: number) => void) {
   // Keep one world reference throughout refinement, including for automation.
   const world: World = {
     meta, terrain: new Int16Array(terrain), boundary: boundary.rings, tour,
-    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], life: null, events: null, courses: [], waterLevel: 0,
+    objects: [], buildings: [], parcels: [], trees: [], treeRows: [], roads: [], landcover: [], waterways: [], docks: [], fences: [], curbs: null, life: null, events: null, courses: [], waterLevel: 0,
     transit: { lines: [], rails: [], platforms: [], entrances: [], ferries: [], stations: [], busRoutes: [], busStops: [] },
     places: { neighborhoods: [], pois: [], historic: [] }, search: [], corrections: { applied: [], errors: [] },
     traffic: null, history: null,
@@ -426,6 +431,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (world.meta.counts.fences) names.push('fences');
   if (world.meta.counts.openFronts !== undefined) names.push('street_life');
   if (world.meta.counts.eventBoards) names.push('events');
+  if (world.meta.counts.curbZones) names.push('curbs');
   const files = await download(names.map(name => name + '.json'), onProgress);
   const got = Object.fromEntries(names.map((name, i) => [name, files[i]]));
   Object.assign(world, { landcover: got.landcover.features, waterways: got.landcover.waterways, docks: got.landcover.docks, courses: got.landcover.courses, waterLevel: got.landcover.waterLevel, roads: got.roads.features,
@@ -436,6 +442,7 @@ export async function loadStreets(world: World, onProgress?: Progress) {
   if (got.fences) world.fences = got.fences.fences;
   if (got.street_life) world.life = got.street_life;
   if (got.events) world.events = got.events;
+  if (got.curbs) world.curbs = got.curbs;
 }
 
 export async function loadFeatures(world: World, layer: 'buildings' | 'parcels' | 'trees' | 'objects', onProgress?: Progress) {

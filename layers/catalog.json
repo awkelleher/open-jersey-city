@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T03:26:31.494Z",
+  "generated": "2026-12-31T03:54:36.391Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -56,6 +56,8 @@
     "fences": 1,
     "openFronts": 1,
     "eventBoards": 2,
+    "curbZones": 45,
+    "hydrants": 5,
     "events": 17
   },
   "layers": [
@@ -198,6 +200,24 @@
       "estimated": "Deck heights are the median lidar return on each pier (97 of 99); the rest stand as high as similar docks. Docks mapped as lines have no recorded width: 2.4 m if longer than 45 m, otherwise 1.2 m.",
       "notes": "Piles, sea wall and deck finishes, ripples and the colour of the water are illustrative.",
       "gaps": "Each pier is one flat level. Floating docks are drawn at the tide of the survey day. Railings are not mapped. The water has no depth or tide.",
+      "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
+    },
+    {
+      "id": "curbs",
+      "title": "Parking rules",
+      "file": "public/data/curbs.json",
+      "group": "Streets",
+      "source": "City of Jersey City open data, Parking Zones; state law N.J.S.A. 39:4-138; crosswalks and hydrants from OpenStreetMap, and hydrants a resident recorded",
+      "sourceUrl": "https://data.jerseycitynj.gov/explore/dataset/parking-zones0/",
+      "license": "Zones: ODC-BY 1.0 (City of Jersey City). Crosswalks and hydrants: ODbL 1.0 (OpenStreetMap contributors)",
+      "snapshot": "2020-03-03",
+      "featureCount": 45,
+      "provenance": "measured+estimated",
+      "breakdown": {
+        "hydrants": 5
+      },
+      "notes": "Zones, limits and hours are the city's. Where a rule about corners, crosswalks and hydrants reaches is worked out from the map, so it is estimated.",
+      "gaps": "The zones were last updated on 2020-03-03. Street cleaning, meters, loading zones, disabled spaces, stop signs, most driveways and temporary signs are not in it, and few hydrants are mapped. A curb is never shown as legal. The sign on the street decides.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."
     },
     {

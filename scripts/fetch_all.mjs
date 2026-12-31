@@ -5,7 +5,7 @@
 //   node scripts/fetch_all.mjs --refresh  # re-download everything
 //   node scripts/fetch_all.mjs osm        # only some groups
 //
-// Groups: parcels, osm, transit, trees, skyline, history. Lidar, terrain and aerial imagery are
+// Groups: parcels, osm, transit, trees, parking, skyline, history. Lidar, terrain and aerial imagery are
 // large binary files, fetched by the scripts in scripts/python/.
 
 import fs from 'node:fs';
@@ -101,6 +101,14 @@ async function trees() {
   await overpass('osm_trees.json', `[out:json][timeout:120];(node[natural=tree]${bb};way[natural=tree_row]${bb};);out geom;`);
 }
 
+// The city's permit parking zones, street by street.
+async function parking() {
+  if (!AREA.sources.parking) return;
+  console.log('Parking zones (Jersey City)');
+  const list = await cachedJSON('parking_zones.json', `${AREA.sources.parking.url}/exports/json?${new URLSearchParams({ select: 'geo_shape,right_zone,right_path,right_rule' })}`);
+  console.log(`  ${list.length} records`);
+}
+
 // Buildings and shoreline across the river, for the view only.
 async function skyline() {
   if (!AREA.backdrop) return;
@@ -122,7 +130,7 @@ async function history() {
   for (const p of Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).pictures)) await cachedBinary(`history/${p.raw}`, p.url);
 }
 
-const groups = { parcels, osm, transit, trees, skyline, history };
+const groups = { parcels, osm, transit, trees, parking, skyline, history };
 for (const [name, fn] of Object.entries(groups)) {
   if (!run(name)) continue;
   try {

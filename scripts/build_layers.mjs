@@ -20,6 +20,7 @@ import {
 import { loadCorrections, applyCorrections } from './lib/corrections.mjs';
 import { readInventory, describeFacade } from './lib/facades.mjs';
 import { streetObjects } from './lib/street_objects.mjs';
+import { parkingZone, placeHydrant } from './lib/parking.mjs';
 import { buildShore, buildSkyline } from './lib/skyline.mjs';
 
 const OUT = path.join(ROOT, 'public', 'data');
@@ -759,6 +760,15 @@ const objects = streetObjects(furniture, {
   chunk2: (f) => f.flatMap((v, i) => (i % 2 ? [] : [[v, f[i + 1]]])),
 }).filter((o) => o.provenance === 'measured' && !(o.kind === 'shelter' && buildings.some((b) => b.open && b.osm.id === o.id.replace(/^osm-(\w+)-/, '$1/')))); // those are drawn from their outlines
 console.log('  street furniture', count(objects, (o) => o.kind));
+// Hydrants a resident has recorded, where the map has none.
+for (const h of LOCAL.hydrants) {
+  const { at: [x, y], src, angle } = placeHydrant(h, { roads, buildings });
+  if (objects.some((o) => o.kind === 'hydrant' && Math.hypot(o.x - x, o.y - y) < 6)) { console.log(`   ! ${h.id}: already mapped`); continue; }
+  objects.push({ id: h.id, kind: 'hydrant', x, y, angle: r1(angle ?? 0), provenance: src, anchor: 'local', date: h.date });
+}
+const inRect = ([lon, lat]) => { const [x, y] = project(lon, lat); return x > AREA_RECT[0] && x < AREA_RECT[2] && y > AREA_RECT[1] && y < AREA_RECT[3]; };
+const zones = !AREA.sources.parking ? [] : raw('parking_zones.json').map((z, i) => [z, i]).filter(([z]) => z.geo_shape?.geometry.coordinates.flat(z.geo_shape.geometry.type === 'LineString' ? 0 : 1).some(inRect)).map(([z, i]) => parkingZone(z, i));
+console.log('  parking zones', zones.length, 'pieces of street; hydrants', objects.filter((o) => o.kind === 'hydrant').length);
 
 // ---------------------------------------------------------------- corrections
 const layersForCorrections = { buildings, parcels, trees, roads, stations, busStops, pois, landcover };
@@ -1080,6 +1090,7 @@ W('roads.json', { count: roads.length, features: roads });
 W('fences.json', { fences });
 W('street_life.json', life);
 W('events.json', events);
+W('curbs.json', { updated: AREA.sources.parking?.updated, page: AREA.sources.parking?.page, zones });
 W('landcover.json', { count: landcover.length, features: landcover, waterways: [], docks, courses: AREA.boatCourses ?? [], waterLevel: shore.waterLevel });
 W('transit.json', { lines: [], rails, platforms, stations, entrances, ferries, busRoutes, busStops });
 W('trees.json', { count: trees.length, features: trees, rows: treeRows });
@@ -1111,7 +1122,7 @@ Object.assign(counts, {
   trees: trees.length, treesCity: cityCount, treesOsm: trees.length - cityCount, stumpsSkipped: stumps, objects: objects.length,
   historyStops: history?.stops.length ?? 0, groundImagery: 1, skyline: skyline?.features.length ?? 0, ferriesRunning: ferries.filter((f) => f.run).length,
   neighborhoods: neighborhoods.length, pois: pois.length, foodPlaces: Object.keys(LINKS.places).length, foodWebsites: pois.filter((p) => p.linkSrc && p.website).length, foodMenus: pois.filter((p) => p.menu).length, foodClosed: pois.filter((p) => p.closed).length, searchEntries: search.length, searchAddresses: seenAddr.size,
-  corrections: corrReport.applied.length, fences: fences.length, openFronts: life.venues.length, eventBoards: events.boards.length, events: events.events.length,
+  corrections: corrReport.applied.length, fences: fences.length, openFronts: life.venues.length, eventBoards: events.boards.length, curbZones: zones.length, hydrants: objects.filter((o) => o.kind === 'hydrant').length, events: events.events.length,
 });
 const osmSnap = fetchedDate(hw), crs = 'Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88.';
 const [hx, hy] = project(AREA.home.lon, AREA.home.lat);
@@ -1173,6 +1184,11 @@ const layers = [
     gaps: 'Each pier is one flat level. Floating docks are drawn at the tide of the survey day. Railings are not mapped. The water has no depth or tide.',
   },
   {
+    id: 'curbs', title: 'Parking rules', file: 'public/data/curbs.json', group: 'Streets', source: 'City of Jersey City open data, Parking Zones; state law N.J.S.A. 39:4-138; crosswalks and hydrants from OpenStreetMap, and hydrants a resident recorded',
+    sourceUrl: AREA.sources.parking.page, license: 'Zones: ODC-BY 1.0 (City of Jersey City). Crosswalks and hydrants: ODbL 1.0 (OpenStreetMap contributors)', snapshot: AREA.sources.parking.updated, featureCount: zones.length, provenance: 'measured+estimated', breakdown: { hydrants: counts.hydrants },
+    notes: 'Zones, limits and hours are the city\'s. Where a rule about corners, crosswalks and hydrants reaches is worked out from the map, so it is estimated.',
+    gaps: `The zones were last updated on ${AREA.sources.parking.updated}. Street cleaning, meters, loading zones, disabled spaces, stop signs, most driveways and temporary signs are not in it, and few hydrants are mapped. A curb is never shown as legal. The sign on the street decides.`,
+  }, {
     id: 'fences', title: 'Waterfront fences', file: 'public/data/fences.json', group: 'Parks & Water', source: 'Local knowledge, entered in config/local_features.json; line follows the OpenStreetMap shoreline', ...OSM,
     snapshot: fences.map((f) => f.date).sort().at(-1), featureCount: fences.length, provenance: 'community-verified+estimated+illustrative',
     estimated: 'Heights are as described, not measured. The line is drawn 0.3 m inside the mapped shoreline.',

@@ -6,6 +6,7 @@ import { stopTitle } from './transit';
 import { useCategory, USE_COLOURS } from './buildings';
 import { zillowArea, zillowAround, zillowHome } from './zillow';
 import { CONFIG } from './config';
+import { curbFacts, LAW, type Curb } from './curbs';
 
 export type Selection =
   | { kind: 'building'; index: number; f: Building }
@@ -15,7 +16,8 @@ export type Selection =
   | { kind: 'station' | 'busstop'; index: number; f: Stop }
   | { kind: 'poi'; index: number; f: Poi }
   | { kind: 'landcover'; index: number; f: LandcoverFeature }
-  | { kind: 'fence'; index: number; f: Fence };
+  | { kind: 'fence'; index: number; f: Fence }
+  | { kind: 'curb'; index: number; f: Curb };
 
 const LAND: Record<string, string> = { water: 'Water', park: 'Park or garden', grass: 'Grass', pier: 'Pier', pitch: 'Sports pitch', playground: 'Playground' };
 
@@ -277,6 +279,21 @@ export function renderInspector(sel: Selection, world: World): string {
         <div class="actions">${CONFIG.modes.includes('walk') ? '<button class="btn ghost" data-act="walk">Walk here</button>' : ''}<button class="btn ghost" data-act="copylink">Copy link</button></div>
         <p class="src-note id-chip">${esc(f.id)}</p>`;
     }
+    case 'curb': {
+      const c = sel.f, q = curbFacts(c), city = world.curbs!;
+      return `
+        <div class="insp-kind">Curb, ${esc(c.name)}</div>
+        <h2 class="insp-title">${esc(q.title)}</h2>
+        <div class="badges">${c.kind === 'zone' ? badge('measured', 'City record, 2020') : c.kind === 'no' ? badge('estimated', 'Reach: estimated from the map') : ''}</div>
+        ${section('Parking', kv([
+          ['Why', q.why ? esc(q.why) : undefined, q.note],
+          ['Rule', esc(q.rule), q.unsure ? 'The city\'s records for this street disagree.' : c.kind === 'unknown' && q.rule ? 'The rest of the street. It may not hold here.' : undefined],
+          ['Right now', esc(q.today)],
+          ['Length', `${num(c.metres / .3048)} ft`],
+        ]), `<b>The sign on the street decides.</b> Meters, street cleaning, loading zones and stop signs are not in this map.${c.kind === 'no' && c.why !== 'tagged' ? ` Law: <a href="${LAW.url}" target="_blank" rel="noopener">${LAW.name}</a>. Crosswalks${c.why === 'hydrant' ? ' and hydrants' : ''}: © OpenStreetMap contributors${c.hydrant?.startsWith('local') ? '; this hydrant was recorded by a resident' : ''}.` : ''}${q.texts.length ? ` Zones: <a href="${esc(city.page)}" target="_blank" rel="noopener">City of Jersey City</a>, as of ${esc(city.updated)}.` : ''}`)}
+        ${q.texts.length ? `<details><summary>The city's words</summary>${q.texts.map((t) => `<p class="src-note">${esc(t)}</p>`).join('')}</details>` : ''}
+        <p class="src-note id-chip">${esc(c.id)}</p>`;
+    }
     case 'landcover': {
       const l = sel.f, label = LAND[l.kind] ?? l.kind;
       const [, type, id] = l.id.split('~')[0].match(/^osm-(\w+)-(\d+)$/) ?? [];
@@ -310,6 +327,7 @@ function editableSnapshot(sel: Selection): { layer: string; set: Record<string, 
     case 'road': return { layer: 'roads', set: { name: sel.f.name ?? null, bike: sel.f.bike ?? null, width_m: sel.f.wTag ?? sel.f.w, surface: sel.f.surface ?? null } };
     case 'station': case 'busstop': return { layer: 'stops', set: { name: sel.f.name, wheelchair: !!sel.f.wheelchair } };
     case 'poi': return { layer: 'pois', set: { name: sel.f.name, website: sel.f.website ?? null } };
+    case 'curb': return { layer: 'curbs', set: {} }; // hydrants are kept in config/local_features.json
     case 'fence': return { layer: 'fences', set: {} }; // kept in config/local_features.json
     case 'landcover': return { layer: 'landcover', set: {} }; // not correctable here; the inspector links to OpenStreetMap instead
   }
@@ -319,7 +337,7 @@ export function selectionCentre(sel: Selection): [number, number] {
   const f = sel.f as unknown as { c?: number[]; x?: number; y?: number; rings?: number[][][] };
   if (sel.kind === 'building') return sel.f.c;
   if (sel.kind === 'fence') { const c = [...sel.f.pieces].sort((a, b) => b.length - a.length)[0], m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
-  if (sel.kind === 'road') { const c = sel.f.c; const m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
+  if (sel.kind === 'road' || sel.kind === 'curb') { const c = sel.f.c; const m = Math.floor(c.length / 4) * 2; return [c[m], c[m + 1]]; }
   if (sel.kind === 'parcel' || sel.kind === 'landcover') { const r = sel.kind === 'parcel' ? sel.f.rings[0][0] : sel.f.rings[0]; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; } return [x / (r.length / 2), y / (r.length / 2)]; }
   return [f.x!, f.y!];
 }

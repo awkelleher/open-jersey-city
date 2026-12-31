@@ -319,23 +319,31 @@ body.layers-open :is(#story, #story-pin) { visibility: hidden; }
   position: absolute; right: 12px; top: 64px; z-index: 7; display: grid; justify-items: end; gap: 6px; color: var(--ink); pointer-events: none;
 }
 #now > * { pointer-events: auto; }
-#now-pill { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 10px; border: 1px solid var(--hud-line); border-radius: 18px; background: var(--hud); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: var(--hud-shadow); backdrop-filter: blur(10px); cursor: pointer; font-variant-numeric: tabular-nums; }
-#now-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-#now.on #now-pill svg { color: #7fd6b4; }
+#now-pill, #curbs-pill { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 10px; border: 1px solid var(--hud-line); border-radius: 18px; background: var(--hud); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: var(--hud-shadow); backdrop-filter: blur(10px); cursor: pointer; font-variant-numeric: tabular-nums; }
+#now-pill svg, #curbs-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#now.on #now-pill svg, #curbs-pill svg { color: #7fd6b4; }
 #now button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-#now-card { position: relative; width: min(290px, calc(100vw - 24px)); max-height: calc(100vh - 260px); overflow: auto; padding: 14px 16px; border: 1px solid var(--hud-line); border-radius: 14px; background: var(--hud-solid); box-shadow: var(--hud-shadow); font-size: 14px; line-height: 1.4; }
-#now-card h2 { margin: 0 34px 6px 0; font-size: 16px; }
-#now-card h3 { margin: 12px 0 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
-#now-card p { margin: 0 0 4px; }
-#now-card ul { list-style: none; margin: 0; padding: 0; }
-#now-card li { padding: 5px 0; }
-#now-card li small { display: block; color: var(--ink-2); font-size: 12.5px; }
-#now-card .fine { margin-top: 10px; color: var(--ink-2); font-size: 12px; }
-#now-close { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink); font-size: 21px; cursor: pointer; }
-#now-stop { min-height: 40px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--hud-line); border-radius: 10px; background: var(--hud-fill); color: var(--ink); font-weight: 600; cursor: pointer; }
+.now-card { position: relative; width: min(290px, calc(100vw - 24px)); max-height: calc(100vh - 260px); overflow: auto; padding: 14px 16px; border: 1px solid var(--hud-line); border-radius: 14px; background: var(--hud-solid); box-shadow: var(--hud-shadow); font-size: 14px; line-height: 1.4; }
+.now-card h2 { margin: 0 34px 6px 0; font-size: 16px; }
+.now-card h3 { margin: 12px 0 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.now-card p { margin: 0 0 4px; }
+.now-card ul { list-style: none; margin: 0; padding: 0; }
+.now-card li { padding: 5px 0; }
+.now-card li small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.now-card .fine { margin-top: 10px; color: var(--ink-2); font-size: 12px; }
+#now-close, .now-card .x { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--ink); font-size: 21px; cursor: pointer; }
+#now-stop, .now-card .off { min-height: 40px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--hud-line); border-radius: 10px; background: var(--hud-fill); color: var(--ink); font-weight: 600; cursor: pointer; }
 .touch #now { top: calc(var(--top) + var(--bar) + 8px); right: var(--right); }
-.touch #now-pill { min-height: 44px; border-radius: 22px; }
-.touch #now-close, .touch #now-stop { min-height: 44px; min-width: 44px; }
+.touch #now-pill, #curbs-pill { min-height: 44px; border-radius: 22px; }
+.touch #now-close, .touch #now-stop, .now-card .off { min-height: 44px; min-width: 44px; }
 /* it makes way for the panels that open on the same side */
 body:is(.touch, .walk, .ride).layers-open #now, body:has(#inspector:not([hidden])) #now, body:has(#story:not([hidden])) #now { display: none; }
 @media (max-width: 1179px) { body:not(.touch):is(.walk, .ride) #now { top: 112px; } }
+.now-card[hidden] { display: none; }
+#now-row { display: flex; flex-flow: row-reverse wrap; gap: 6px; pointer-events: none; }
+#now-row > * { pointer-events: auto; }
+.now-card .key { display: grid; gap: 8px; margin: 4px 0 10px; }
+.now-card .key li { display: grid; grid-template-columns: 22px 1fr; gap: 9px; padding: 0; }
+.now-card .key i { height: 7px; margin-top: 7px; border-radius: 3px; }
+/* on a phone the map is on the left, so the two buttons stand one above the other */
+.touch:is(.walk, .ride) #now-row { max-width: 236px; }

@@ -246,3 +246,9 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] 28 shops and offices a resident confirmed from an Overture Maps list, each with a sign, and the new name of the MORA museum.
 - [ ] The rest of the Overture list, north of Montgomery Street and around Grove Street, has not been checked.
+
+## 2026-12-30: parking
+
+- [x] A button that colours the curbs: no parking by state law, permit zones from the city's list, and not known. Tap a curb for its rule.
+- [ ] Only 5 hydrants are mapped. A resident is recording more.
+- [ ] Street cleaning, meters, loading zones and stop signs are not known.

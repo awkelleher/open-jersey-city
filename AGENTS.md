@@ -59,6 +59,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/departures.ts`: the live PATH sign. `helper/`: the small Cloudflare Worker that feeds it, with its own README.
 - `src/riders.ts`: people waiting for, boarding, riding and leaving the trams. `src/pedestrians.ts` draws them and walks them along the sidewalks as `guests`.
 - `src/now.ts`: "Right now", the button that sets the model to the real date, time and weather. Setting a time or weather by hand turns it off (`ownTime` in `src/main.ts`).
+- `src/curbs.ts`: "Parking", the coloured curbs and their cards. Never call a curb legal: too much is on no list. `scripts/lib/parking.mjs` reads the city's zones and places `hydrants` from `config/local_features.json`, given as `near` (an address), or `street`, `corner`, `side` and `toward`, or `lat` and `lon`.
 - `src/clock.ts`: the Colgate Clock. `src/boats.ts`: moored and moving boats, and `FerryRuns`, the ferries' rules without graphics.
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.

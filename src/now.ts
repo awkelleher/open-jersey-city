@@ -46,7 +46,7 @@ export function read(p: Observation, station: string, now: number): Reading | nu
     ...(d == null || !w ? {} : { from: ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(d / 45) % 8] }) };
 }
 
-interface Hooks { /** show this moment, or the one before "right now" when null */ time: (m: Moment | null) => void; weather: (w: Weather | null) => void; changed: () => void }
+interface Hooks { /** show this moment, or the one before "right now" when null */ time: (m: Moment | null) => void; weather: (w: Weather | null) => void; changed: () => void; opened: () => void }
 
 export class RightNow {
   on = false;
@@ -57,17 +57,20 @@ export class RightNow {
   private looked = 0;
   private asking = 0;
   private shown = '';
-  private box = document.createElement('section');
+  box = document.createElement('section');
+  /** the buttons in a line; "Parking" stands here too */
+  row = document.createElement('div');
   private pill = document.createElement('button');
   private card = document.createElement('div');
 
   constructor(root: HTMLElement, private world: World, private stations: { id: string; name: string }[], private hooks: Hooks) {
     this.box.id = 'now'; this.box.setAttribute('aria-label', 'Right now');
     this.pill.type = 'button'; this.pill.id = 'now-pill';
-    this.card.id = 'now-card'; this.card.hidden = true;
-    this.pill.addEventListener('click', () => { if (this.on) { this.open = !this.open; this.draw(); } else this.start(); this.pill.blur(); });
+    this.card.id = 'now-card'; this.card.className = 'now-card'; this.row.id = 'now-row'; this.card.hidden = true;
+    this.pill.addEventListener('click', () => { if (this.on) { this.open = !this.open; this.draw(); } else this.start(); if (this.open) this.hooks.opened(); this.pill.blur(); });
     this.card.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b?.id === 'now-stop') this.stop(); else if (b?.id === 'now-close') { this.open = false; this.draw(); } });
-    this.box.append(this.pill, this.card);
+    this.row.append(this.pill);
+    this.box.append(this.row, this.card);
     root.appendChild(this.box);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.looked = 0; this.tick(); } });
     this.draw();
@@ -86,6 +89,9 @@ export class RightNow {
     this.draw();
     this.hooks.changed();
   }
+
+  /** Close the card and stay on. */
+  fold() { if (this.open) { this.open = false; this.draw(); } }
 
   /** Call every frame. */
   tick(now = Date.now()) {

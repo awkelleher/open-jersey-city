@@ -93,3 +93,7 @@ Local metres east and north of 40.715, −74.0375, on an equirectangular tangent
 ## Weather
 
 "Right now" reads the latest observation from the [National Weather Service API](https://www.weather.gov/documentation/services-web-api) in the visitor's browser. Its data is in the public domain and needs no key. Nothing is stored. The service has not reviewed or endorsed this project.
+
+## Parking
+
+Permit zones: [Parking Zones](https://data.jerseycitynj.gov/explore/dataset/parking-zones0/), City of Jersey City, updated 2020-03-03, ODC-BY 1.0. The 45 pieces that touch the area are used. Distances: [N.J.S.A. 39:4-138](https://law.justia.com/codes/new-jersey/title-39/section-39-4-138/). The city's Street Cleaning Schedule dates from 2019, and a new schedule was announced for 2022, so it is not used.

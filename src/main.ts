@@ -22,6 +22,7 @@ import { buildMissingWalks, buildStreets, buildParcelLines, buildTransitLines, b
 import { TreeLayer } from './trees';
 import { buildPaving } from './paving';
 import { ParkedCars, parkingPlan } from './parking';
+import { curbFacts, curbPlan, Curbs } from './curbs';
 import { Driving } from './driving';
 import { Pace } from './pace';
 import { Backdrop, LAND } from './backdrop';
@@ -216,7 +217,9 @@ async function main() {
   function applyLayers() {
     if (infill) infill.mesh.visible = layerState.streets;
     if (paving) paving.mesh.visible = layerState.streets;
-    if (parked) { parked.group.visible = layerState.cars && layerState.streets; parked.refresh(); }
+    // made-up cars would hide the curbs, and seem to say where you may park
+    if (parked) { parked.group.visible = layerState.cars && layerState.streets && !parking.curbs?.on; parked.refresh(); }
+    if (parking.curbs?.mesh) parking.curbs.mesh.visible = parking.curbs.on && layerState.streets;
     if (driving) driving.group.visible = layerState.cars && layerState.streets && mode !== 'xray';
     (massing ?? buildings.group).visible = layerState.buildings;
     (roadSketch ?? streets.streets).visible = layerState.streets;
@@ -357,6 +360,7 @@ async function main() {
 
   // ------------------------------------------------------------ right now: the real date, time and weather
   let rightNow: RightNow | null = null;
+  const parking: { curbs: Curbs | null } = { curbs: null };
   let before: { m: Moment; season: Season | null; weather: Weather } | null = null; // what was set by hand
   function showTime(m: Moment, s: Season | null) {
     ({ year, month, day, dow, minutes } = m); season = s;
@@ -691,7 +695,8 @@ async function main() {
   function updateHash() {
     if (!hashReady) return;
     const h = new URLSearchParams();
-    if (current) h.set('select', current.f.id);
+    if (current && current.kind !== 'curb') h.set('select', current.f.id);
+    if (parking.curbs?.on) h.set('parking', '1');
     if (mode !== 'atlas') h.set('mode', mode);
     if (rightNow?.on) h.set('now', '1');
     else if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
@@ -730,7 +735,7 @@ async function main() {
     const insp = $('#inspector');
     if (!sel) { insp.hidden = true; updateHash(); return; }
     const [cx, cy] = selectionCentre(sel);
-    if (sel.kind === 'parcel' || sel.kind === 'road' || sel.kind === 'landcover' || sel.kind === 'fence') {
+    if (sel.kind === 'parcel' || sel.kind === 'road' || sel.kind === 'landcover' || sel.kind === 'fence' || sel.kind === 'curb') {
       const pts: number[] = [];
       const add = (ring: number[], closed: boolean) => {
         const r = pairs(ring);
@@ -855,6 +860,7 @@ async function main() {
     if (eventBoards) targets.push(...eventBoards.pickables.filter((p) => p.parent!.visible));
     if (fences && layerState.parks) targets.push(...fences.pickables);
     if (monument && layerState.buildings) targets.push(...monument.children);
+    if (parking.curbs?.on && parking.curbs.mesh && layerState.streets) targets.push(parking.curbs.mesh);
     if (layerState.streets) targets.push(streets.streets);
     if (layerState.bike) targets.push(streets.bike);
     if (layerState.streets && infill) targets.push(infill.mesh);
@@ -880,6 +886,7 @@ async function main() {
     const o = hit.object;
     if (o.userData.layer === 'buildings') { const bi = buildings.hitToBuilding(hit); if (bi >= 0) return choose({ kind: 'building', index: bi, f: world.buildings[bi] }); }
     if (trees && o === trees.crowns && hit.instanceId != null) return choose({ kind: 'tree', index: hit.instanceId, f: world.trees[hit.instanceId] });
+    if (o === parking.curbs?.mesh && hit.faceIndex != null) { const i = o.userData.curbOwner[hit.faceIndex]; return choose({ kind: 'curb', index: i, f: parking.curbs!.list[i] }); }
     if (o.userData.fence !== undefined) return choose({ kind: 'fence', index: o.userData.fence, f: world.fences[o.userData.fence] });
     if (o.userData.story !== undefined && historyWalk && !locate) { select(null); if (isStreet(mode)) historyWalk.open(o.userData.story); else void historyWalk.jump(o.userData.story); return; }
     if (o.userData.events && eventBoards && !locate) { select(null); $('#modal-body').innerHTML = eventBoards.html(o.userData.events, esc); $('#modal').hidden = false; return; }
@@ -1203,6 +1210,7 @@ async function main() {
     transit?.userData.streetView(close);
     if (stops) stops.markers.visible = !close;
     buildings?.updateLod(camera.position);
+    parking.curbs?.update(isStreet(mode) ? 0 : dist);
     trees?.updateLod(camera.position,isStreet(mode) && mode!=='jet',mode==='jet');
     parked?.update(camera.position);
     lookout?.update(mode === 'walk' && layerState.skyline && $('#inspector').hidden && $('#modal').hidden && !document.body.matches('.touch.story-open'), camera, window.innerWidth, window.innerHeight);
@@ -1269,6 +1277,7 @@ async function main() {
     },
     weather: (w) => { if (w) { if (w !== atmosphere.weather) setWeather(w); } else setWeather(before?.weather ?? 'clear'); },
     changed: () => { if (!rightNow!.on) before = null; updateHash(); },
+    opened: () => parking.curbs?.show(false),
   });
   if (hash.get('now') === '1') rightNow.start(false);
   const look = hash.get('look');
@@ -1381,6 +1390,8 @@ async function main() {
     get departures() { return departures; },
     get eventBoards() { return eventBoards; },
     get rightNow() { return rightNow; },
+    get curbs() { return parking.curbs; },
+    curbFacts,
     sunTimes: (m: Moment) => sunTimes(world.meta.origin.lat, world.meta.origin.lon, m),
     get riders() { return riders; },
     _three: { scene, renderer, sun, camera },
@@ -1572,6 +1583,13 @@ async function main() {
       for (const b of eventBoards.boards) scene.add(b.group);
     }
     if (!decks) scene.add(decks = roofDecks(world.buildings));
+    if (world.curbs?.zones.length && !parking.curbs && rightNow) {
+      const { curbs } = world;
+      parking.curbs = new Curbs(rightNow.row, rightNow.box, world.objects.filter((o) => o.kind === 'hydrant').length, scene,
+        async () => ({ list: await curbPlan(world, roadNet, curbs), surface: streetSurface }),
+        { opened: () => rightNow!.fold(), changed: () => { if (current?.kind === 'curb' && !parking.curbs!.on) select(null); applyLayers(); updateHash(); } });
+      if (hash.get('parking') === '1') void parking.curbs.start(false);
+    }
     if (world.history && !historyWalk) {
       monument = battleMonument(world.history.monument);
       historyWalk = new HistoryWalk(world.history, ground, {

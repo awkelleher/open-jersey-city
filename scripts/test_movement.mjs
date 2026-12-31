@@ -1080,7 +1080,50 @@ async function now() {
   console.log('right now passed: nothing asked before a tap, six skies, old readings refused, your settings back');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+/** "Parking": red by measured distance, blue by the city's list, never "legal", and a card for any curb. */
+async function parking() {
+  const page = await open();
+  assert(await page.evaluate(() => !ob.curbs.on && !ob.curbs.mesh), 'off, and nothing made, until asked for');
+  await page.locator('#curbs-pill').click();
+  await page.waitForFunction(() => ob.curbs.mesh, null, { timeout: 20000 });
+  assert(await page.locator('#curbs-card').isVisible());
+  const found = await page.evaluate(() => {
+    const { list } = ob.curbs, hydrants = ob.world.objects.filter((o) => o.kind === 'hydrant'), roads = ob.world.roads, bad = [];
+    const near = (c, x, y) => { let d = Infinity; for (let i = 0; i < c.length; i += 2) d = Math.min(d, Math.hypot(c[i] - x, c[i + 1] - y)); return d; };
+    const to = (l, x, y) => { let d = Infinity; for (let i = 0; i + 3 < l.length; i += 2) { const a = l[i + 2] - l[i], b = l[i + 3] - l[i + 1], t = Math.max(0, Math.min(1, ((x - l[i]) * a + (y - l[i + 1]) * b) / (a * a + b * b || 1))); d = Math.min(d, Math.hypot(l[i] + a * t - x, l[i + 1] + b * t - y)); } return d; };
+    const crossings = roads.filter((r) => r.kind === 'crossing');
+    for (const c of list) for (let i = 2; i < c.inner.length - 2; i += 2) {
+      const x = c.inner[i], y = c.inner[i + 1];
+      if (c.why === 'crosswalk' && !crossings.some((r) => to(r.c, x, y) < r.w / 2 + 7.7)) bad.push(`${c.id}: red far from a crosswalk`);
+      if (c.kind !== 'no' && crossings.some((r) => to(r.c, x, y) < r.w / 2 + 7.5)) bad.push(`${c.id}: ${c.kind} beside a crosswalk`);
+      if (c.kind !== 'no' && hydrants.some((h) => Math.hypot(h.x - c.c[i], h.y - c.c[i + 1]) < 2.9)) bad.push(`${c.id}: ${c.kind} beside a hydrant`);
+    }
+    const zone = (street) => [...new Set(list.filter((c) => c.kind === 'zone' && c.name === street && near(c.c, 0, 0) < 260).flatMap((c) => c.zones.flatMap((z) => z.zones)))].sort();
+    const facts = (c, m) => ob.curbFacts(c, { year: 2027, month: 1, day: 6, dow: 2, minutes: 600, ...m }), sussex = list.find((c) => c.kind === 'zone' && c.name === 'Sussex Street' && c.zones.every((z) => z.zones[0] === 3));
+    return { bad: [...new Set(bad)].slice(0, 6), kinds: [...new Set(list.map((c) => c.kind))].sort(), hydrants: list.filter((c) => c.why === 'hydrant').map((c) => c.metres), sussex: zone('Sussex Street'), words: list.map((c) => ob.curbFacts(c).title).filter((t) => /legal|allowed|free/i.test(t)),
+      ids: new Set(list.map((c) => c.id)).size === list.length, cars: ob._three.scene.getObjectByName('parked-cars').visible,
+      ten: facts(sussex).today, night: facts(sussex, { minutes: 1300 }).today, sunday: facts(sussex, { dow: 6 }).today, newYear: facts(sussex, { month: 1, day: 1, dow: 4 }).today, rule: facts(sussex).rule };
+  });
+  assert.deepEqual(found.bad, []); assert.deepEqual(found.kinds, ['no', 'unknown', 'zone']); assert.deepEqual(found.words, [], 'no curb is called legal');
+  assert(found.hydrants.length >= 2 && found.hydrants.every((m) => m <= 7), `ten feet each way from a hydrant: ${found.hydrants}`);
+  assert(found.sussex.includes(3) && found.ids && !found.cars, JSON.stringify(found));
+  assert.equal(found.rule, '2 hours without a zone 3 permit, 7 am to 9 pm, Monday to Friday, except public holidays');
+  assert.match(found.ten, /^Wednesday, 10:00 am: the limit applies$/); assert.match(found.night, /does not apply$/); assert.match(found.sunday, /does not apply$/); assert.match(found.newYear, /holiday/);
+  // a tap on a curb opens its card
+  await page.evaluate(() => { ob.curbs.show(false); const c = ob.curbs.list.filter((q) => q.kind === 'zone' && q.name === 'Sussex Street').sort((a, b) => b.metres - a.metres)[0], m = Math.floor(c.c.length / 4) * 2, x = (c.c[m] + c.inner[m]) / 2, y = (c.c[m + 1] + c.inner[m + 1]) / 2; window.spot = [x, y]; ob.jumpTo(x, y, 60, 20, 75); });
+  await page.waitForTimeout(900);
+  const at = await page.evaluate(() => { const { camera } = ob._three, v = camera.position.clone().set(spot[0], ob.groundAt(spot[0], spot[1]) + .1, -spot[1]).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await page.mouse.click(...at);
+  await page.waitForFunction(() => !document.querySelector('#inspector').hidden, null, { timeout: 4000 });
+  const card = await page.locator('#inspector-body').innerText();
+  assert.match(card, /Permit zone 3/); assert.match(card, /The sign on the street decides/); assert.match(card, /City of Jersey City/); assert.match(page.url(), /parking=1/);
+  await page.evaluate(() => ob.curbs.stop());
+  assert(await page.evaluate(() => !ob.curbs.mesh.visible && ob._three.scene.getObjectByName('parked-cars').visible && document.querySelector('#inspector').hidden) && !/parking=1/.test(page.url()), 'turning it off brings the cars back');
+  await page.close();
+  console.log('parking passed: red matches the measured distances, zones and hours are the city\'s, no curb is called legal');
+}
+
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

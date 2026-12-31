@@ -8,6 +8,7 @@
 // the community-correction merge. Area-specific expectations are in
 // config/area.json. Exits non-zero on any failure.
 
+import { bareStreet, placeHydrant } from './lib/parking.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +47,7 @@ const EXPECT = AREA.checks;
 }
 
 // ---------------------------------------------------------------- files
-const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'fences.json', 'street_life.json', 'events.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
+const FILES = ['boundary.json', 'buildings.json', 'buildings_coarse.json', 'catalog.json', 'corrections_applied.json', 'curbs.json', 'fences.json', 'street_life.json', 'events.json', 'ground_ortho.jpg', 'ground_ortho_2k.jpg', 'history.json', 'history_blacktom.jpg', 'history_clock.jpg', 'history_skyline.jpg', 'history_soap.jpg', 'history_station.jpg', 'landcover.json', 'meta.json', 'objects.json', 'parcels.json', 'places.json', 'skyline.json', 'roads.json', 'roads_coarse.json', 'search.json', 'transit.json', 'trees.json', 'terrain.bin', 'tour.json'];
 for (const f of FILES) ok(fs.existsSync(path.join(D, f)), `file present: public/data/${f}`);
 if (fails.length) finish();
 const stray = fs.readdirSync(D).filter((f) => !FILES.includes(f));
@@ -474,6 +475,24 @@ for (const a of corr.applied) {
   ok(layer && Object.keys(EDITABLE[layer]).length > 0, `correction ${a.id}: layer ${layer} editable`);
 }
 for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith('evidence/')) ok(fs.existsSync(path.join(ROOT, f)), `evidence exists: ${f}`);
+
+// ---------------------------------------------------------------- parking
+{
+  const { zones, updated, page } = read('curbs.json'), names = new Set(roads.filter((r) => r.kind === 'road' && r.name).map((r) => bareStreet(r.name))), local = JSON.parse(text('config/local_features.json')).hydrants;
+  ok(zones.length && updated && /^https:/.test(page) && zones.every((z) => z.text && z.path && z.zones.length && z.limit > 0 && z.from < z.to && z.lines.every((l) => l.length > 3)), `${zones.length} pieces of permit zone, each with the city's words, a zone, a limit and hours`);
+  const lost = zones.filter((z) => !names.has(z.street));
+  ok(lost.every((z) => ['manila', 'provost'].includes(z.street)), `every permit zone is on a street in the model, but for two at its edge${few(lost.map((z) => z.path))}`);
+  ok(local.every((h) => /^local-hydrant-/.test(h.id) && h.source && h.date && (h.lat || h.near || h.street && h.corner && h.side && h.toward)), 'recorded hydrants have a place, a source and a date');
+  ok(local.every((h) => objects.some((o) => o.id === h.id) || objects.some((o) => o.kind === 'hydrant')), 'recorded hydrants are drawn');
+  // the rule that places them, on two made-up requests that are never published
+  const to = (street, x, y) => Math.min(...roads.filter((r) => r.kind === 'road' && r.name === street).flatMap((r) => Array.from({ length: r.c.length / 2 - 1 }, (_, i) => { const [a, b, p, q] = r.c.slice(i * 2, i * 2 + 4), dx = p - a, dy = q - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a + dx * t - x, b + dy * t - y); })));
+  const door = buildings.find((b) => /^\d+ Sussex Street$/.test(b.address ?? '')), [hx, hy] = placeHydrant({ near: door.address }, { roads, buildings }).at;
+  ok(to('Sussex Street', hx, hy) > 2 && to('Sussex Street', hx, hy) < 9 && Math.hypot(hx - door.c[0], hy - door.c[1]) < 25, 'a hydrant given by address stands at the curb outside');
+  for (const [street, corner, sides, ways] of [['Sussex Street', 'Warren Street', ['north', 'south'], ['east', 'west']], ['Washington Street', 'Morris Street', ['east', 'west'], ['north', 'south']]]) {
+    const at = (side, toward) => placeHydrant({ street, corner, side, toward }, { roads, buildings }).at, k = street === 'Sussex Street' ? 1 : 0, all = sides.flatMap((s) => ways.map((w) => at(s, w)));
+    ok(all.every(([x, y]) => to(street, x, y) < 7 && to(corner, x, y) > 4 && to(corner, x, y) < 14) && at(sides[0], ways[0])[k] > at(sides[1], ways[0])[k] + 4 && at(sides[0], ways[0])[1 - k] > at(sides[0], ways[1])[1 - k] + 8, `a hydrant at ${street} and ${corner} stands by that corner, on the side and the way named`);
+  }
+}
 
 // ---------------------------------------------------------------- viewer rules
 {

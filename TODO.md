@@ -10,6 +10,8 @@ Last updated: 2026-12-30
 - [ ] **Refresh the event boards.** The last event listed is on January 23, 2027. New ones are added by hand in `config/events.json`.
 - [ ] **Check the rest of the business list.** 341 possible places outside Paulus Hook, including around Grove Street, have not been narrowed down or checked. Many will be closed or duplicates.
 - [ ] **Name the blank storefronts.** 201 and 213 Washington; 217, 219 and 221 Warren; 137 and 161 Grand; 99 Greene; the foot of Sussex. 67 Greene may now be covered by IMUR Gallery.
+- [ ] **Record fire hydrants.** Send an address ("outside 88 Sussex") or a corner. Only 5 are mapped so far.
+- [ ] **Street cleaning signs.** A photo of the sign on each block. The city's schedule is out of date.
 
 ## Photos that would help
 

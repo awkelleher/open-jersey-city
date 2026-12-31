@@ -477,7 +477,7 @@ async function main() {
   /** The keys you need first; everything else is behind the "?" button (or the ? key). */
   const HELP: Record<'walk' | RideKind, [string, string]> = {
     walk: ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> 3× speed · drag to look · <kbd>Esc</kbd> atlas',
-      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>F</kbd> open the nearest menu · <kbd>B</kbd> board at a stop · <kbd>H</kbd> history walk · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
+      '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also move · <kbd>F</kbd> open the nearest menu · <kbd>Z</kbd> open the home you face on Zillow · <kbd>B</kbd> board at a stop · <kbd>H</kbd> history walk · <kbd>M</kbd> map size · <kbd>I</kbd> inspect the centre of the view · <kbd>N</kbd> leave a note'],
     bike: ['<kbd>W</kbd>/<kbd>S</kbd> pedal, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Shift</kbd> 3× speed · <kbd>Esc</kbd> atlas',
       '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> also ride · <kbd>Space</kbd> hop · <kbd>J</kbd> jet pack · <kbd>V</kbd> first person · <kbd>R</kbd> back to street · <kbd>F</kbd> nearest menu · <kbd>M</kbd> map size · drag to look'],
     drive: ['<kbd>W</kbd>/<kbd>S</kbd> go, brake · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>Esc</kbd> atlas',

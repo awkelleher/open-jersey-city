@@ -233,6 +233,32 @@ try {
   assert((await chips()).some((c) => /^Reported closed/.test(c.text) && /Buddy/.test(c.text) && !c.href), 'a place a resident says has closed links nowhere');
   await goto('The Iron Monkey'); await page.waitForTimeout(300);
   assert((await chips()).some((c) => /^Reported closed/.test(c.text) && !c.href), 'a closed place says so and links nowhere');
+  // face a house from the sidewalk: one Zillow icon, for that house; turn away and it goes
+  const face = (address, away, turn = 0) => page.evaluate(([a, d, t]) => {
+    const b = window.ob.world.buildings.find((q) => q.address === a || q.name === a), r = b.rings[0], F = window.ob.footprints; let best = null;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      const l = Math.hypot(r[i] - r[j], r[i + 1] - r[j + 1]), mx = (r[i] + r[j]) / 2, my = (r[i + 1] + r[j + 1]) / 2;
+      for (const s of [1, -1]) { const nx = s * (r[i + 1] - r[j + 1]) / l, ny = -s * (r[i] - r[j]) / l; if (l > 3 && [.8, 2, 4, 6, 8, d].every((k) => F.at(mx + nx * k, my + ny * k) < 0) && !(best?.l > l)) best = { l, x: mx + nx * d, y: my + ny * d, h: Math.atan2(-nx, -ny) * 180 / Math.PI }; }
+    }
+    window.ob.walkAt(best.x, best.y, (best.h + t + 720) % 360, .12);
+    return b.id;
+  }, [address, away, turn]);
+  const homes = () => page.evaluate(() => [...document.querySelectorAll('.eat.home:not([hidden])')].map((e) => ({ id: e.dataset.home, text: e.innerText, href: e.href, rel: e.rel, target: e.target })));
+  const house = await face('79 Sussex Street', 8); await page.waitForTimeout(400);
+  let sign = await homes();
+  assert(sign.length === 1 && sign[0].id === house && /^Zillow/.test(sign[0].text) && sign[0].href === sale.house[0].href && sign[0].target === '_blank' && /noopener noreferrer/.test(sign[0].rel), `the house you face has a Zillow icon: ${JSON.stringify(sign)}`);
+  for (const open of [() => page.locator('.eat.home').click(), () => page.keyboard.press('z')]) {
+    const [pop] = await Promise.all([page.waitForEvent('popup'), open()]);
+    await pop.waitForURL(sale.house[0].href);
+    assert.equal(await pop.evaluate(() => window.opener), null, 'the Zillow window has no handle on the model');
+    await pop.close();
+  }
+  await shot('94-zillow-icon', () => {});
+  await face('79 Sussex Street', 8, 180); await page.waitForTimeout(400);
+  assert(!(await homes()).some((q) => q.id === house), 'the icon goes when you turn away');
+  const sugar = await face('The Sugar House', 9); await page.waitForTimeout(400);
+  sign = await homes();
+  assert(sign[0]?.id === sugar && /Homes at The Sugar House/.test(sign[0].text) && /for_sale/.test(sign[0].href), `an apartment building opens the map of what is for sale there: ${JSON.stringify(sign)}`);
   await page.evaluate(() => window.ob.select(window.ob.world.buildings[0].id, false)); await page.waitForTimeout(200);
   assert(!(await chips()).length, 'icons make way for an open record');
   await page.evaluate(() => document.querySelector('#inspector-close').click());

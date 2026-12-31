@@ -4,12 +4,15 @@ import { toLonLat, type Building, type Meta } from './data';
 const forSale = (west: number, south: number, east: number, north: number, mapZoom: number) =>
   `https://www.zillow.com/homes/for_sale/?searchQueryState=${encodeURIComponent(JSON.stringify({ isMapVisible: true, isListVisible: true, mapBounds: { west, east, south, north }, mapZoom, filterState: {} }))}`;
 
+/** Do people live here, by the city's record of the lot? Shops with flats above on a residential lot count. */
+export const isHome = (b: Building) => b.use === 'residential' || b.use === 'multifamily' || !!b.parcelClass?.startsWith('Residential');
+
 /**
  * Zillow's page for a small house. Not offered for bigger buildings, where Zillow opens one unit at random,
  * nor for addresses it cannot match, such as "163 1/2" or a street with no number.
  */
 export function zillowHome(b: Building, meta: Meta) {
-  const small = b.use === 'residential' || (b.h < 25 && !!b.parcelClass?.startsWith('Residential'));
+  const small = b.use === 'residential' || (b.h < 25 && !(b.use === 'multifamily' && b.name) && !!b.parcelClass?.startsWith('Residential'));
   if (!small || !/^\d+[A-Z]? [A-Z]{2}/i.test(b.address ?? '')) return undefined;
   const { state, zip } = meta.postal; // without the ZIP code Zillow can pick another town
   return `https://www.zillow.com/homes/${encodeURIComponent(`${b.address}, ${meta.municipality}, ${state} ${zip}`.replace(/ /g, '-')).replace(/%2C/g, ',')}_rb/`;

@@ -77,7 +77,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/driving.ts`: the moving cars and the traffic lights (illustrative). `plan` turns `src/roadnet.ts` into lanes and turns, `move` drives one car. Cars, trams (`ahead` in `src/transit.ts`) and people (`safe` and `car` in `src/pedestrians.ts`) each give way to the others: keep all three when changing one.
 - `src/contact.ts`: soft contact shadow decals for people, bikes and cars.
 - `src/hud.css`: HUD colour tokens, Atlas tool rail and phone layout; loads after the other stylesheets.
-- `src/nearby.ts`: the menu icon over a restaurant you are near. `src/minimap.ts`: the corner map.
+- `src/nearby.ts`: the menu icon over a restaurant you are near, and the Zillow icon on the home you are facing. `src/minimap.ts`: the corner map.
 - `src/zillow.ts`: links from a building to Zillow. Links only: do not fetch or store listings.
 - `src/walk.ts`: first-person walking, and being carried by a vehicle (`carry`).
 - `src/passenger.ts`: riding the ferries and trams: the card at a stop, boarding, changing place and getting off. `Trams` and `Ferries` both implement its `Carrier`.

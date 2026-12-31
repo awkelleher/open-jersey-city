@@ -341,3 +341,9 @@ A resident says 100 Dudley Street looks the same as 115 Morris Street, and that 
 - [x] The main entrances on Dudley and Morris Streets: a porch, steps and a ramp, measured from the lidar.
 - [x] People on foot now allow for the whole time a crossing takes before stepping in front of a tram. At Harborside one was sometimes caught halfway.
 - [ ] A photograph of 100 Dudley Street, to check it against.
+
+## 2026-12-31: A Zillow icon on the home in front of you
+
+- [x] Walk, ride or hover up to a home and look at it: an icon opens it on Zillow. A house opens its own page; an apartment building opens the map of what is for sale there. The Z key does the same.
+- [x] One home at a time, after any menu icons, and none while you look along the street.
+- [x] Named apartment buildings such as The Sugar House now open that map from their record too. Zillow would have picked one unit at random.

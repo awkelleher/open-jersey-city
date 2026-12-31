@@ -26,7 +26,7 @@ The baked data is in the repository, so nothing else is needed. The viewer makes
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
 - **Click** a building, street, park, pier or the water to see its record and sources.
 - **Menu** and **Website** buttons open a restaurant's own page in a new tab. Search for the restaurant, or click the building it is in. Walk, ride or fly up to one and an icon appears over its door: click it or press <kbd>F</kbd> for the menu.
-- **Zillow** buttons in a building's record open that house, or what is for sale around it, on zillow.com. The model itself holds no listings or prices.
+- **Zillow** has an icon on the home you walk up to and face (or press Z), and buttons in a building's record. They open that house, or what is for sale around it, on zillow.com. The model itself holds no listings or prices.
 - **The corner map** shows where you are in Walk, Bike and Jet pack. Click a spot or a restaurant to go there, drag to look around, and press <kbd>M</kbd> for a bigger one.
 - **Walk**, **Bike** and **Jet pack** drop you in at the centre of the view. **Walk here** in a record takes you to that building.
 - **Ride the ferry or the Light Rail.** Walk or bike to a landing or platform and a card lists where you can go. Click one, or press <kbd>B</kbd>. If it is not there yet, the clock runs forward until it is. On board, drag to look around, press <kbd>V</kbd> to change place, skip ahead to the next stop, or get off at any stop in the model.

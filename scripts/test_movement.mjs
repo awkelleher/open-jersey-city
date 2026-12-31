@@ -1144,6 +1144,17 @@ async function weather() {
   assert.deepEqual(await page.evaluate(() => { const c = ob.atmosphere.conditions; return [ob.atmosphere.weather, c.strength, c.wind, c.thunder]; }), ['rain', 'heavy', 13, true]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.evaluate(async () => { const A = ob.atmosphere; A.nextBolt = 0; let top = 0; for (let i = 0; i < 40; i++) { await new Promise(requestAnimationFrame); top = Math.max(top, A.flash); } return top; }), 0, 'no lightning for those who ask for less motion');
+  // night: the moon is where the sun is at the eclipse of 12 August 2026 and full on 23 December; the towers' lights reach the water only from the street
+  const sky = await page.evaluate(async () => {
+    const wait = (n) => new Promise((ok) => { const f = () => (n-- ? requestAnimationFrame(f) : ok()); f(); }), E = ob.env, lit = () => { const t = E.uCityGlow.value.image; return t.width > 1 && t.data.some((v) => v > 0); };
+    ob.setWeather('clear'); ob.setDate(8, 12, 3); ob.setTime(826); ob.walkAt(428, -60, 97); await wait(3);
+    const m = E.uMoon.value, s = ob._three.sun.position.clone().sub(ob._three.sun.target.position).normalize(), out = { apart: Math.acos(m.x * s.x + m.y * s.y + m.z * s.z) * 180 / Math.PI, day: [m.w, lit()] };
+    ob.setDate(12, 23, 3); ob.setTime(1228); await wait(3); out.full = E.uMoon.value.w; out.night = lit();
+    ob.setWeather('overcast'); out.cloud = E.uMoon.value.w; ob.setWeather('clear');
+    ob.setMode('atlas'); await wait(3); out.map = lit();
+    return out;
+  });
+  assert(sky.apart < 1 && !sky.day[0] && !sky.day[1] && sky.full > .9 && sky.night && !sky.cloud && !sky.map, `moon and lights over the river: ${JSON.stringify(sky)}`);
   await page.close();
   console.log(`weather passed: three strengths, wind, lightning, lying snow, ${r.umbrellas} umbrellas nearby, kept in the address`);
 }

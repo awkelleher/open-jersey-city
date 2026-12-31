@@ -46,7 +46,7 @@ import { buildStations, MODE_COLOUR, Trams } from './transit';
 import { LabelLayer, type LabelSpec } from './labels';
 import { WalkControls } from './walk';
 import { inPolygon, Land } from './land';
-import { solarDirection, solarPositionOn, formatTime, SEASONS, type Season } from './sun';
+import { solarDirection, solarPositionOn, moonPositionOn, formatTime, SEASONS, type Season } from './sun';
 import { Footprints } from './footprints';
 import { RoadNet, type Seg } from './roadnet';
 import { fitWidths } from './roadFit';
@@ -339,6 +339,8 @@ async function main() {
     const { lat, lon } = world.meta.origin;
     const sp = solarPositionOn(lat, lon, month, day, minutes, year);
     sunDir.set(...solarDirection(sp.azimuth, sp.elevation));
+    const mp = moonPositionOn(lat, lon, month, day, minutes, year), aim = (az: number, el: number) => new THREE.Vector3().setFromSphericalCoords(1, (90 - el) * Math.PI / 180, (180 - az) * Math.PI / 180);
+    atmosphere.setMoon(aim(mp.azimuth, mp.elevation), mp.lit, aim(sp.azimuth, sp.elevation));
     atmosphere.setSun(sunDir, sp.elevation);
     trees?.setDate(month, day);
     const up = sp.elevation > 0;
@@ -1227,7 +1229,7 @@ async function main() {
       driving.update(dt, camera, px, py, minutes);
     }
     clock?.update(minutes);
-    backdrop?.update(isStreet(mode), dist, layerState.skyline);
+    backdrop?.update(isStreet(mode), dist, layerState.skyline, camera.position);
     if (traffic) {
       traffic.player = passenger.aboard ? null : mode === 'walk' ? { x: camera.position.x, y: -camera.position.z } : isRide(mode) && ride.kind !== 'jet' ? { x: ride.x, y: ride.y, car: ride.kind === 'drive' } : null;
       traffic.update(dt, tfx, tfy, layerState.streets && (isStreet(mode) || dist < 2600));

@@ -277,3 +277,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-31: phone layout
 
 - [x] The speed and altitude on a phone stand below Parking and Right now instead of under them, and open cards no longer mix with the controls.
+
+## 2026-12-31: Manhattan at night
+
+- [x] The skyline after dark follows a resident's photograph: dark towers with lit office floors, scattered home windows, a few lit crowns, One World Trade Center's mast, lamps along the shore and their reflections in the river (all illustrative).
+- [x] The moon, placed and shaped by the real date and time, and clouds at night.

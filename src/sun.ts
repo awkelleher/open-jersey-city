@@ -38,6 +38,20 @@ export function solarPositionOn(lat: number, lon: number, month: number, day: nu
   return { azimuth: az, elevation, tz };
 }
 
+/** Where the moon stands and how much of it is lit, from the largest terms of its orbit: good to about half a degree. */
+export function moonPositionOn(lat: number, lon: number, month: number, day: number, minutesLocal: number, year = 2026) {
+  const R = Math.PI / 180, sin = (a: number) => Math.sin(a * R), cos = (a: number) => Math.cos(a * R);
+  const d = (Date.UTC(year, month - 1, day) - Date.UTC(2000, 0, 1, 12)) / 864e5 + (minutesLocal / 60 - easternOffset(month, day, year).utcOffset) / 24;
+  const M = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.85 + 12.190749 * d, S = 357.529 + .98560028 * d;
+  const l = 218.316 + 13.176396 * d + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + .658 * sin(2 * D) + .214 * sin(2 * M) - .186 * sin(S) - .114 * sin(2 * F);
+  const b = 5.128 * sin(F) + .281 * sin(M + F) + .278 * sin(M - F) + .173 * sin(2 * D - F), e = 23.439;
+  const ra = Math.atan2(sin(l) * cos(e) - Math.tan(b * R) * sin(e), cos(l)) / R, dec = Math.asin(sin(b) * cos(e) + cos(b) * sin(e) * sin(l)) / R;
+  const h = 280.461 + 360.9856474 * d + lon - ra, up = Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(h)) / R;
+  const azimuth = ((Math.atan2(sin(h), cos(h) * sin(lat) - Math.tan(dec * R) * cos(lat)) / R + 180) % 360 + 360) % 360;
+  const sunLon = 280.459 + .98564736 * d + 1.915 * sin(S) + .02 * sin(2 * S);
+  return { azimuth, elevation: up - .95 * cos(up), lit: (1 - cos(b) * cos(l - sunLon)) / 2 };
+}
+
 /** v0.1 API: position on one of the three study dates. */
 export function solarPosition(lat: number, lon: number, season: Season, minutesLocal: number, year = 2026) {
   const s = SEASONS[season];

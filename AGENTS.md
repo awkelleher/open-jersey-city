@@ -51,7 +51,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/trees.ts`: instanced trees (crowns are illustrative).
 - `src/waterfront.ts`: water, sea walls, pier edges and docks.
 - `src/transit.ts`: platforms, canopies, wires, PATH entrances, route lines and the illustrative trams.
-- `src/backdrop.ts`: the skyline, far shores and river beyond the model. `scripts/lib/skyline.mjs` picks and shapes its data.
+- `src/backdrop.ts`: the skyline, far shores and river beyond the model. `scripts/lib/skyline.mjs` picks and shapes its data. `NIGHT` there decides which windows are lit, and `shine` what reaches the water (`ENV.uCityGlow`, read by `waterMaterial`).
 - `src/liberty.ts`: the Statue of Liberty. `src/lookout.ts`: her name on screen and the closer look.
 - `src/landmarks.ts`: the Katyn Memorial and the front of the Exchange Place PATH station, from `landmarks` in `config/local_features.json`. Draw no advertising.
 - `src/events.ts`: the two event boards, on the station's billboard and at the playground, from `config/events.json`. Add only events someone has given or their organizer has announced, each with its source; never invent one, not even as a sample. They follow the real date, not the model's clock.

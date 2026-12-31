@@ -268,7 +268,8 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - Everyone on foot, their dogs, strollers and clothes, and the customers at tables. Nobody shown is real.
 - All boats, moored or moving. Berths are worked out from the mapped docks and finger piers, clear of land, other boats and ferry routes.
 - The ferries' design, speed and times. They follow the mapped routes and stop at the mapped landings, one at a time. Landings across the river are named after the mapped route.
-- The skyline's windows, lights and haze, and its colours where OpenStreetMap records none.
+- The skyline's windows, lights and haze, and its colours where OpenStreetMap records none. After dark: which floors, windows, crowns and masts are lit, the lamps along the far shores, the red roof lights and the reflections in the river. No tower's own lighting is recorded.
+- Night clouds and the glow of the city. The moon's place and phase are calculated from the date and time (`moonPositionOn` in `src/sun.ts`, good to about half a degree); its disc is drawn a little larger than life.
 - The battle monument's base and rough stone.
 - The history walk's dots and markers.
 - The Colgate Clock's frame, slats, markers, lettering and lights.

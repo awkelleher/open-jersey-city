@@ -68,12 +68,12 @@ export function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#44584f', roughness: .2, metalness: 0, envMapIntensity: 1.1 });
   m.onBeforeCompile = (sh) => {
     hazePatch(sh);
-    sh.uniforms.uTime = ENV.uTime;
+    Object.assign(sh.uniforms, { uTime: ENV.uTime, uNight: ENV.uNight, uMoon: ENV.uMoon, uCityGlow: ENV.uCityGlow });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWW = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uTime; varying vec3 vWW;
+uniform float uTime, uNight; uniform vec4 uMoon; uniform sampler2D uCityGlow; varying vec3 vWW;
 ${GLSL_COMMON}
 float obWave(vec2 p) {
   return obNoise(p * .16 + vec2(uTime * .13, uTime * .05)) * 1.5 + obNoise(p.yx * .53 + vec2(-uTime * .31, uTime * .22)) * .55 + obNoise(p * 1.9 + uTime * .55) * .16;
@@ -87,9 +87,25 @@ diffuseColor.rgb *= .86 + .28 * obFbm(vWW.xz * .021 + uTime * .006);`)
   vec2 slope = vec2(obWave(vWW.xz + vec2(e, 0.)) - here, obWave(vWW.xz + vec2(0., e)) - here) / e;
   slope *= .23 * (1. - smoothstep(.6, 5., px));
   normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1., -slope.y)), 0.)).xyz);
+}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uNight > .01) {
+  // Lights across the river: each smears toward you as far as it is high, broken up by the waves.
+  vec2 to = vWW.xz - cameraPosition.xz;
+  float far = max(length(to), 1.), down = (cameraPosition.y - vWW.y) / far, step1 = max(length(dFdx(vWW.xz)), length(dFdy(vWW.xz)));
+  vec2 w = vWW.xz + vec2(uTime * .5, uTime * .23);
+  float tiny = obNoise(w.yx * 3.1 + uTime * .4), fine = obNoise(w * .95), mid = obNoise(w.yx * .31 + 5.), wide = obNoise(w * .085 + 11.);
+  float wave = mix(mix(mix(tiny, fine, smoothstep(.05, .3, step1)), mid, smoothstep(.3, 1.2, step1)), wide, smoothstep(1.2, 5., step1)), chop = mix(wave, mix(fine, mid, smoothstep(.02, .3, step1)), .42);
+  float glint = mix(smoothstep(.56, .82, chop) * 1.9, .55 + .5 * wave, smoothstep(5., 22., step1));
+  float turn = atan(to.x, -to.y) / 6.2831853 + .5 + (mid - .5) * .006;
+  vec4 city = texture2D(uCityGlow, vec2(turn, .5));
+  vec3 shine = city.rgb * exp(-max(0., down - city.a * .55) / (.03 + city.a * .5)) * glint;
+  float side = dot(to / far, normalize(uMoon.xz + 1e-5)), rise = uMoon.y / max(length(uMoon.xz), .05);
+  shine += vec3(1., .95, .85) * uMoon.w * smoothstep(.9965, 1., side + (mid - .5) * .002) * exp(-abs(down - rise) * 1.5) * smoothstep(.55, .85, chop) * 1.3;
+  totalEmissiveRadiance += shine * uNight * uNight;
 }`);
   };
-  m.customProgramCacheKey = () => 'jc-water-v2';
+  m.customProgramCacheKey = () => 'jc-water-v3';
   return m;
 }
 

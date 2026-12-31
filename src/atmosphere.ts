@@ -50,7 +50,7 @@ void main() {
 }`;
 const SKY_FRAG = /* glsl */ `
 ${GLSL_COMMON}
-uniform vec3 zenith; uniform vec3 horizon; uniform vec3 groundCol; uniform vec3 sunDir; uniform float sunGlow; uniform float night; uniform float flash;
+uniform vec3 zenith; uniform vec3 horizon; uniform vec3 groundCol; uniform vec3 sunDir; uniform float sunGlow; uniform float night; uniform float flash; uniform float clearSky; uniform vec4 moon; uniform vec3 moonSun;
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
@@ -71,7 +71,22 @@ void main() {
   c+=vec3(.038)*smoothstep(.46,.82,obFbm(p*vec2(1.7,8.)))*sunGlow;
   c += vec3(1.0, 0.86, 0.62) * (pow(s, 900.0) * 2.2 + pow(s, 12.0) * 0.33) * sunGlow;
   c *= mix(1.0, 0.06, night);
-  c += vec3(0.02, 0.03, 0.06) * night + vec3(.42, .48, .62) * flash * (.4 + .6 * obFbm(p * .9));
+  if (night > .01) {
+    // the city lights the haze low down and the undersides of clouds; the moon silvers those around it
+    float m = max(dot(d, moon.xyz), 0.), up = smoothstep(.0, .12, h), halo = (pow(m, 1500.) * .22 + pow(m, 160.) * .11 + pow(m, 18.) * .03) * moon.w;
+    float deck = mix(.75 + .25 * smoothstep(.3, .7, mass), smoothstep(.47, .70, mass), clearSky) * up, edge = smoothstep(-.06, .22, mass - shade);
+    vec3 n = vec3(.0055, .0075, .0135) + vec3(.030, .024, .019) * exp(-max(h, 0.) * 7.);
+    n += deck * (vec3(.017, .0155, .015) * (.45 + .75 * edge) + vec3(1., .93, .82) * halo * (.35 + .9 * edge)) + vec3(.8, .88, 1.) * halo * .25;
+    vec3 off = (d - moon.xyz * dot(d, moon.xyz)) / .0062; // the disc, a little larger than life
+    float r = dot(off, off);
+    if (moon.w > 0. && r < 1. && dot(d, moon.xyz) > 0.) {
+      vec3 face = off - moon.xyz * sqrt(1. - r);
+      float seas = .82 + .18 * smoothstep(.35, .65, obNoise(off.xy * 2.3 + off.z * 1.7 + 4.));
+      n += vec3(1., .96, .88) * 1.5 * seas * (.015 + smoothstep(-.06, .2, dot(face, moonSun))) * smoothstep(1., .82, r) * clearSky * (1. - .55 * deck);
+    }
+    c += n * night;
+  }
+  c += vec3(.42, .48, .62) * flash * (.4 + .6 * obFbm(p * .9));
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -149,7 +164,7 @@ export class Atmosphere {
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight, private hemi: THREE.HemisphereLight, public quality: Quality) {
     this.skyMat = new THREE.ShaderMaterial({
       vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
-      uniforms: { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, groundCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: 1 }, night: { value: 0 }, flash: { value: 0 } },
+      uniforms: { zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, groundCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunGlow: { value: 1 }, night: { value: 0 }, flash: { value: 0 }, clearSky: { value: 1 }, moon: ENV.uMoon, moonSun: { value: new THREE.Vector3(0, 1, 0) } },
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), this.skyMat);
     this.sky.frustumCulled = false;
@@ -207,6 +222,13 @@ export class Atmosphere {
   }
 
   /** Called by the sun study whenever the solar position changes. */
+  /** `sun`: the way to the sun from the moon, for its phase. `lit`: how much of the moon is lit. */
+  setMoon(dir: THREE.Vector3, lit: number, sun: THREE.Vector3) {
+    this.moonLit = THREE.MathUtils.smoothstep(dir.y, -.01, .05) * Math.sqrt(lit);
+    ENV.uMoon.value.set(dir.x, dir.y, dir.z, 0);
+    (this.skyMat.uniforms.moonSun.value as THREE.Vector3).copy(sun);
+  }
+  private moonLit = 0;
   setSun(dir: THREE.Vector3, elevationDeg: number) {
     this.sunDir.copy(dir);
     this.sunEl = elevationDeg;
@@ -235,6 +257,8 @@ export class Atmosphere {
     (su.sunDir.value as THREE.Vector3).copy(this.sunDir);
     su.sunGlow.value = P.sun * (el > -1 ? 1 : 0);
     su.night.value = 1-day;
+    su.clearSky.value = this.weather === 'clear' ? 1 : 0;
+    ENV.uMoon.value.w = this.weather === 'clear' ? this.moonLit * (1 - day) : 0;
     ENV.uSkyCol.value.copy(hor);
     // the reflected street darkens with the daylight and takes on the sky's tint in bad weather
     (this.envBand.material as THREE.MeshBasicMaterial).color.setScalar(0.12 + 0.88 * day).lerp(hor, this.weather === 'clear' ? 0.1 : 0.45);

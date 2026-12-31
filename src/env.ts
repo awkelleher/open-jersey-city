@@ -24,6 +24,10 @@ export const ENV = {
   uLampOn: { value: 0 },
   uLampMap: { value: blank() as THREE.Texture },
   uLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** the moon: direction in the scene, and how bright, 0 when it is down, new or behind cloud */
+  uMoon: { value: new THREE.Vector4(0, -1, 0, 0) },
+  /** what the skyline's lights send over the water, by compass bearing from the camera: colour, and how high it reaches (backdrop.ts) */
+  uCityGlow: { value: blank() as THREE.Texture },
   /** how fast far-off things fade into the sky, per metre */
   uHaze: { value: 1 / 7000 },
 };

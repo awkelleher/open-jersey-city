@@ -320,6 +320,40 @@
       "source": "A resident's own list of restaurants, checked against news reports and the restaurants' own sites",
       "date": "2026-12-30",
       "sourceUrl": "https://www.hobokengirl.com/city-diner-jersey-city/"
+    },
+    {
+      "id": "local-asm-smoke-shop",
+      "name": "ASM Smoke Shop",
+      "kind": "convenience",
+      "addr": "211 Washington Street",
+      "building": "bldg-w404404445",
+      "buildingSrc": "measured",
+      "buildingWhy": "A resident gave the address, and the building has the same one in the tax records. Where the shop is along the front, and its sign, are estimated.",
+      "source": "Local knowledge",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "local-alterations-to-go",
+      "name": "Alterations To Go",
+      "kind": "tailor",
+      "addr": "209 Washington Street",
+      "building": "bldg-w404404446",
+      "buildingSrc": "measured",
+      "buildingWhy": "A resident gave the address, and the building has the same one in the tax records. Where the shop is along the front, and its sign, are estimated.",
+      "source": "Local knowledge",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "local-hook-pharmacy",
+      "name": "Hook Pharmacy",
+      "kind": "pharmacy",
+      "addr": "204 Washington Street",
+      "building": "bldg-w1598032322",
+      "buildingSrc": "measured",
+      "buildingWhy": "A resident gave the address, and the building has the same one in the tax records. Where the shop is along the front, and its sign, are estimated.",
+      "source": "Local knowledge",
+      "date": "2026-12-30",
+      "sourceUrl": "https://themoorefieldgroup.com/in-the-neighborhood/hats-off-to-hook"
     }
   ],
   "buildings": [

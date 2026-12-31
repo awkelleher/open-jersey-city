@@ -226,3 +226,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] People walk to the platforms, wait, get on and off, and sit in the car with you. Tram doors open at stops.
 - [x] Platforms slope down at both ends.
+
+## 2026-12-30: local shops
+
+- [x] ASM Smoke Shop, Alterations To Go and Hook Pharmacy on Washington Street, named by a resident. Sign colours and windows are illustrative.

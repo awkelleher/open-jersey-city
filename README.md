@@ -105,7 +105,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **15 small outlines have no measurement.** They are drawn one storey high and flagged. Some may be newer than the survey or gone.
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.
-- **Fronts are not portraits.** 411 of 584 wall materials are on record. Only eight buildings are drawn from a resident's photographs: 70 Greene Street, 61 Grand Street, 15 Exchange Place, the Exchange Place PATH station, 55 Hudson Street, 81 and 87 Sussex Street and the Sugar House. So is the Katyn Memorial. For the rest, colours, windows and doors will not match the real buildings.
+- **Fronts are not portraits.** 411 of 584 wall materials are on record. Only nine buildings are drawn from a resident's photographs: 70 Greene Street, 61 Grand Street, 15 Exchange Place, the Exchange Place PATH station, 55 Hudson Street, 81 and 87 Sussex Street, the Sugar House and Windsor at Liberty House on Morris Street. So is the Katyn Memorial. For the rest, colours, windows and doors will not match the real buildings.
 - **Glass towers are mostly estimated.** Tax records give their structure, not their cladding. 30 Hudson Street is recorded as glass.
 - **Historic surveys are about 45 years old**, and fronts may have been altered or restored since.
 - **Bay windows, balconies, fire escapes and rooftop equipment are not drawn.** You can walk through stoops.
@@ -128,7 +128,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **The Colgate Clock's finishes follow a 2009 photograph** and may have changed since. Published hand lengths differ slightly between sources.
 - **Trees date from 2020 and 2021.** Many park and private trees are missing. Crowns are drawn by a simple rule. They follow the seasons by dates that are usual for each kind of tree, not observed here.
 - **Birds and squirrels are made up**, like the people. Snow on the ground in "Right now" is Central Park's daily measurement, not one from here, and no street is shown plowed.
-- **Street lamps are made up.** Nobody has mapped them, so they are spaced along the streets by a rule.
+- **Where the street lamps stand is made up.** Nobody has mapped them, so they are spaced along the streets by a rule. Their look is from a photograph of a real one.
 - **The ground photo is soft up close** and shows the cars, shadows and building sites of the day it was flown.
 - **Street furniture is only what volunteers have mapped**, so some blocks look emptier than they are.
 - **Not every restaurant has a link.** Of 106 places to eat and drink, 70 link to a menu and 15 more to a website only. 2 of the menus are the restaurant's page on Toast, an ordering service, because it has no working site. For 13 nothing was found, and 8 are reported closed or moved, with the source shown. A resident went through Paulus Hook and gave a list of their own, which added 12 places. Food trucks and counters inside supermarkets are left out. A chain's menu can differ from what the branch here serves. Run `npm run links` to look for dead links.

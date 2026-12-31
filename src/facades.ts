@@ -5,7 +5,8 @@
 import { PHOTO, PHOTO_GLSL, photoKey } from './photos';
 import type { Front } from './nearby';
 import * as THREE from 'three';
-import type { Building, Facade, Roof, Venue, Relief, Zone } from './data';
+import type { Building, Facade, Porch, Roof, Venue, Relief, Zone } from './data';
+import { ridged } from './roofs';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON, LAMP_GLSL, lampUniforms } from './env';
@@ -89,9 +90,9 @@ class Buffers {
     this.pos.push(x, z, -y); this.nor.push(nx, nz, -ny); this.uv.push(u, v); this.a.push(...a); this.b.push(...b); this.w.push(...w); this.col.push(c.r, c.g, c.b);
   }
   /** Oriented box: along the wall, up, and out from it. */
-  box(w: Wall, g: number, u: number, z: number, out: number, wide: number, high: number, deep: number, c: THREE.Color, bi: number, brick = false) {
+  box(w: Wall, g: number, u: number, z: number, out: number, wide: number, high: number, deep: number, c: THREE.Color, bi: number, brick = false, climb = 0) {
     const nx = w.dy, ny = -w.dx, a = brick ? [MAT.brick, 99, 0, 99] : [TRIM, 1, 0, 1], b = [bi, brick ? BLANK : 0, NONE, 1], s = [0, 0, 0, 0];
-    const p = (i: number, k: number, o: number) => { const along = u + i * wide / 2, off = out + o * deep / 2; return [w.ax + w.dx * along + nx * off, w.ay + w.dy * along + ny * off, g + z + k * high / 2, brick ? along + off : 0]; };
+    const p = (i: number, k: number, o: number) => { const along = u + i * wide / 2, off = out + o * deep / 2; return [w.ax + w.dx * along + nx * off, w.ay + w.dy * along + ny * off, g + z + k * high / 2 + (k > 0 ? i * climb / 2 : 0), brick ? along + off : 0]; };
     const face = (q: number[][], n: [number, number, number]) => { for (const i of [0, 1, 2, 0, 2, 3]) this.vert(q[i][0], q[i][1], q[i][2], ...n, brick ? q[i][3] : q[i][0] + q[i][1], brick ? q[i][2] - g : q[i][2], a, b, s, c); };
     face([p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)], [nx, ny, 0]);
     face([p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)], [0, 0, 1]);
@@ -225,6 +226,7 @@ export class FacadeLayer {
     const baseWalls: Wall[] = [];
 
     for (const r of f.relief ?? []) this.relief(bi, r, detail);
+    for (const p of f.porches ?? []) this.porch(bi, p, detail);
     for (const l of f.letters ?? []) this.signs.push({ poi: l.poi, name: l.text, wall: lineWall(l.line), g: b.gnd, u: l.u, z: l.z, wide: l.wide, color: l.colour, letters: l.tall, serif: l.serif, fit: l.fit });
     for (const r of f.roofs ?? []) this.slopes(bi, r, detail, f.roofs!.filter((q) => q !== r && q.eave > r.eave));
     for (const block of this.blocks[bi]) {
@@ -346,7 +348,7 @@ export class FacadeLayer {
         } else if (q.round) d.shaft({ ...w, ax: w.ax + w.dy * q.out, ay: w.ay - w.dx * q.out }, g, u, z0, z1, q.wide! / 2, c, bi);
         else {
           const wide = q.wide ?? w.len + q.out * 2;
-          d.box(w, g, u, z, q.out / 2 - .1, wide, high, q.out + .2, c, bi, q.brick); // a little way into the wall, which may stand back from the line
+          d.box(w, g, u, z, q.out / 2 - .1, wide, high, q.out + .2, c, bi, q.brick, q.climb); // a little way into the wall, which may stand back from the line
           if (!q.crosses) continue;
           const dark = c.clone().multiplyScalar(.72), cells = Math.max(1, Math.round(wide / high * 1.4)), cell = wide / cells, a = Math.min(cell, high) * .38;
           for (let i = 0; i < cells; i++) { const m = u - wide / 2 + (i + .5) * cell; for (const [p, v] of [[1, 1], [1, -1], [0, 1.2]]) d.bar(w, g, [m - a * p, z - a * v, q.out], [m + a * p, z + a * v, q.out], .06, dark, bi); }
@@ -365,6 +367,18 @@ export class FacadeLayer {
       const [A, B, C] = pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))), m = B.clone().sub(A).cross(C.clone().sub(A)).normalize();
       for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) d.vert(p[0], p[1], g + p[2], m.x, m.y, m.z, p[0] + p[1], p[2], a, b, s, c);
     };
+    if (r.shape === 'ridge') {
+      const k = ridged(r), side = new THREE.Color(r.side ?? r.colour), trim = side.clone().multiplyScalar(1.12), OUT = .35, THICK = .2;
+      const up = ([a, c]: number[], less = 0) => [...k.at(a, c), k.height(a, c) - less], down = ([a, c]: number[]) => [...k.at(a, c), r.eave];
+      const outer = ([a, c]: number[], [b, e]: number[], o: number) => [[a, b, -o], [a, b, k.long + o], [c, e, -o], [c, e, k.wide + o]].some(([p, q, v]) => Math.abs(p - v) < 1e-6 && Math.abs(q - v) < 1e-6);
+      const wound = (l: [number, number][][]) => (turn > 0 ? l : l.map((p) => [...p].reverse()));
+      for (const p of wound(k.faces(OUT))) {
+        face(p.map((v) => up(v)), colour); face([...p].reverse().map((v) => up(v, THICK)), trim);
+        p.forEach((v, i) => { const w = p[(i + 1) % p.length]; if (outer(v, w, OUT)) face([up(v, THICK), up(w, THICK), up(w), up(v)], trim); });
+      }
+      for (const p of wound(k.faces(0))) p.forEach((v, i) => { const w = p[(i + 1) % p.length]; if (outer(v, w, 0) && k.height(...v) + k.height(...w) > r.eave * 2) face([down(v), down(w), up(w), up(v)], side); });
+      return;
+    }
     if (r.shape === 'arch' || r.shape === 'gable') {
       // a curved or pointed front with a roof running back from it
       const [A, B, C, D] = ring, wide = Math.hypot(B[0] - A[0], B[1] - A[1]), up = r.top - r.eave, R = (wide * wide / 4 + up * up) / (2 * up), N = r.shape === 'arch' ? 14 : 2;
@@ -405,6 +419,17 @@ export class FacadeLayer {
     }
   }
   /** A three-cornered balcony: deepest at one end of the wall, running out to nothing. */
+  /** Balconies one above another, with white rails and a post at the open corner. */
+  private porch(bi: number, p: Porch, d: Buffers) {
+    const w = lineWall(p.line), g = this.buildings[bi].gnd, slab = new THREE.Color(p.colour), rail = new THREE.Color(p.rail), end = p.open === 'end' ? w.len - .08 : .08, face = p.deep - .06;
+    for (const z of p.z) {
+      if (p.deep > .5) d.box(w, g, w.len / 2, z - .14, p.deep / 2, w.len, .28, p.deep, slab, bi);
+      for (const h of [.12, 1.02]) { d.bar(w, g, [0, z + h, face], [w.len, z + h, face], .07, rail, bi); if (p.open) d.bar(w, g, [end, z + h, 0], [end, z + h, face], .07, rail, bi); }
+      for (let u = .1; u < w.len; u += .15) d.bar(w, g, [u, z + .12, face], [u, z + 1, face], .035, rail, bi);
+      if (p.open) for (let o = .15; o < face; o += .15) d.bar(w, g, [end, z + .12, o], [end, z + 1, o], .035, rail, bi);
+    }
+    if (p.open) d.box(w, g, p.open === 'end' ? w.len - .16 : .16, 7.5, p.deep - .16, .24, 15, .24, slab, bi);
+  }
   private balcony(w: Wall, g: number, u: number, dir: number, h: number, long: number, d: Buffers, bi: number) {
     const slab = this.tmp.set('#a59a8e').clone(), rail = this.tmp.set('#c3ccd0').clone(), deep = 2.3, a = [TRIM, 1, 0, 1], b = [bi, 0, NONE, 1], s = [0, 0, 0, 0];
     const P = (along: number, off: number, z: number) => [w.ax + w.dx * (u + dir * along) + w.dy * off, w.ay + w.dy * (u + dir * along) - w.dx * off, g + z];

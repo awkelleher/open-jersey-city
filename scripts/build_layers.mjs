@@ -278,7 +278,7 @@ for (const { e, poly, area, pts, skip, own } of shapes) {
     const base = seen.eave ? { z0: 0, h: seen.eave } : m.tiers.find((q) => q.h > q.z0), ring = (list) => flat(list.map(([lon, lat]) => project(lon, lat)));
     const towers = seen.towers.map((q) => ({ z0: base.h, h: q.h, rings: [flat(towerParts.find((p) => p.id === q.part).ring)] }));
     const over = (q) => towers.some((o) => { const [x, y] = ringCentroid(pairs(q.rings[0])); return pointInPolygon([x, y], [pairs(o.rings[0])]); });
-    tiers = [{ z0: 0, h: 0 }, { ...base, rings: [flat(poly[0])] }, ...seen.steps.map((q) => ({ z0: q.z0 ?? base.h, h: q.h, rings: [ring(q.ring)] })), ...towers, ...(seen.eave ? [] : m.tiers).filter((q) => q.rings && q.z0 > base.h && !over(q))];
+    tiers = [{ z0: 0, h: 0 }, { ...base, rings: [seen.walls ? ring(seen.walls) : flat(poly[0])] }, ...seen.steps.map((q) => ({ z0: q.z0 ?? base.h, h: q.h, rings: [ring(q.ring)] })), ...towers, ...(seen.eave ? [] : m.tiers).filter((q) => q.rings && q.z0 > base.h && !over(q))];
     if (seen.h) { h = seen.h; hSource = `USGS lidar ${lidar.flown}: highest point of the roof, from ${m.roofPoints.toLocaleString('en-US')} roof returns minus ground`; }
   }
   // Half built when the lidar was flown: the top step goes up to the mapped height.
@@ -968,6 +968,8 @@ for (const q of LOCAL.fronts ?? []) {
   });
   if (q.unsigned) b.facade.unsigned = q.unsigned;
   if (q.roofs) b.facade.roofs = q.roofs.map((r) => ({ ...r, ring: local(r.ring) }));
+  if (q.porches) b.facade.porches = q.porches.map((p) => ({ ...p, line: local(p.line) }));
+  if (q.yard) b.facade.yard = { ...q.yard, axis: local(q.yard.axis) };
   if (q.floors) Object.assign(b.facade, { floors: q.floors, floorsSrc: 'verified', floorsWhy: 'counted in a resident\'s photograph' });
   if (new Set(q.zones.map((z) => z.wall)).size === 1) Object.assign(b.facade, { wall: q.zones[0].wall, wallSrc: 'verified', wallWhy: 'seen in a resident\'s photograph' });
   Object.assign(b.facade, { zonesWhy: q.why, zonesFrom: `${q.source}, ${q.date}` });

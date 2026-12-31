@@ -34,6 +34,7 @@ import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
 import { roofDecks } from './roofdeck';
+import { courtyard, yardTop } from './courtyard';
 import { DepartureSign, helperUrl } from './departures';
 import { EventBoards } from './events';
 import { RightNow, sunTimes, type Moment } from './now';
@@ -1510,7 +1511,7 @@ async function main() {
 
   let streetSurface = ground;
   async function refineBuildings() {
-    footprints ??= new Footprints(world.buildings);
+    if (!footprints) { footprints = new Footprints(world.buildings); footprints.raised.push(...world.buildings.filter((b) => b.facade?.yard).map(yardTop)); }
     if (!infill) {
       infill = await buildMissingWalks(roadNet, ground, footprints, world.transit.rails);
       scene.add(infill.mesh);
@@ -1643,7 +1644,7 @@ async function main() {
       footprints.clutter.push(eventBoards.blocked);
       for (const b of eventBoards.boards) scene.add(b.group);
     }
-    if (!decks) scene.add(decks = roofDecks(world.buildings));
+    if (!decks) { scene.add(decks = roofDecks(world.buildings)); for (const b of world.buildings) if (b.facade?.yard) scene.add(courtyard(b)); }
     if (world.curbs?.zones.length && !parking.curbs && rightNow) {
       const { curbs } = world;
       parking.curbs = new Curbs(rightNow.row, rightNow.box, world.objects.filter((o) => o.kind === 'hydrant').length, scene,

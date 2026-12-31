@@ -1,4 +1,4 @@
-// Street lamps, lit from dusk to dawn. ILLUSTRATIVE, in place and in looks: OpenStreetMap has four lamps for the whole
+// Street lamps, lit from dusk to dawn. They look like one a resident photographed. Where they stand is ILLUSTRATIVE: OpenStreetMap has four lamps for the whole
 // area, and no list of the city's was found. They stand by a rule (BASELINE.md): in turn on either side of a street,
 // at the curb, clear of trees, corners, crossings, driveways, tracks and buildings.
 import * as THREE from 'three';
@@ -71,16 +71,17 @@ function lightMap(list: Lamp[], [x0, y0, w, h]: number[]) {
   return t;
 }
 
-/** A post with a lantern: iron parts and glass, close up and from a distance. */
+/** A post with a lantern, after a resident's photograph on Essex Street: a glass urn in curled iron ribs. Close up and from a distance. */
 function shapes() {
-  const tube = (r0: number, r1: number, y0: number, y1: number, n: number) => new THREE.CylinderGeometry(r1, r0, y1 - y0, n, 1).translate(0, (y0 + y1) / 2, 0);
+  const tube = (r0: number, r1: number, y0: number, y1: number, n: number, open = false) => new THREE.CylinderGeometry(r1, r0, y1 - y0, n, 1, open).translate(0, (y0 + y1) / 2, 0);
   const lathe = (points: [number, number][], n: number) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
-  const post = lathe([[.001, 0], [.19, 0], [.19, .1], [.165, .14], [.15, .42], [.12, .5], [.125, .56], [.075, .66], [.062, 1.1], [.052, 2.95], [.075, 3], [.075, 3.05], [.05, 3.1], [.06, 3.2], [.15, 3.3], [.16, 3.34], [.001, 3.34]], 14);
-  const cap = lathe([[.245, 3.78], [.25, 3.81], [.13, 3.9], [.05, 3.94], [.035, 3.99], [.045, 4.02], [.001, 4.07]], 14);
-  const ribs = Array.from({ length: 4 }, (_, i) => new THREE.CylinderGeometry(.011, .011, .47, 4).rotateX(-.17).translate(0, 3.56, .19).rotateY(i * Math.PI / 2 + .4));
-  const glass = lathe([[.13, 3.335], [.165, 3.42], [.215, 3.62], [.235, 3.785]], 14);
+  const post = lathe([[.001, 0], [.26, 0], [.26, .09], [.215, .17], [.205, .22], [.155, .4], [.13, .62], [.142, .64], [.142, .76], [.08, .78], [.064, 2.94], [.09, 2.98], [.09, 3.02], [.066, 3.05], [.09, 3.09], [.078, 3.14], [.095, 3.24], [.155, 3.34], [.001, 3.34]], 16);
+  const cap = lathe([[.13, 4], [.13, 4.02], [.03, 4.05], [.014, 4.07], [.034, 4.1], [.026, 4.13], [.001, 4.14]], 12), band = tube(.274, .28, 3.74, 3.83, 20, true);
+  const rib = new THREE.CatmullRomCurve3([[.15, 3.33], [.215, 3.43], [.272, 3.6], [.29, 3.76], [.288, 3.89], [.312, 3.965], [.348, 3.955], [.352, 3.915]].map(([r, y]) => new THREE.Vector3(r, y, 0)));
+  const ribs = Array.from({ length: 8 }, (_, i) => new THREE.TubeGeometry(rib, 12, .0105, 4).rotateY(Math.floor(i / 2) * Math.PI / 2 + .6 + (i % 2) * .3));
+  const glass = lathe([[.135, 3.335], [.2, 3.46], [.25, 3.62], [.266, 3.77], [.255, 3.87], [.21, 3.95], [.13, 4.01]], 18);
   const strip = (l: THREE.BufferGeometry[]) => mergeGeometries(l.map((g) => { const q = g.toNonIndexed(); q.deleteAttribute('uv'); return q; }))!;
-  return { near: [strip([post, cap, ...ribs]), strip([glass])], far: [strip([tube(.12, .055, 0, 3.34, 5), new THREE.ConeGeometry(.25, .26, 5).translate(0, 3.91, 0)]), strip([tube(.13, .23, 3.34, 3.79, 6)])] };
+  return { near: [strip([post, cap, band, ...ribs]), strip([glass])], far: [strip([tube(.14, .06, 0, 3.34, 5), tube(.28, .28, 3.74, 3.83, 6, true)]), strip([tube(.13, .26, 3.34, 3.78, 6), tube(.26, .12, 3.78, 4.03, 6)])] };
 }
 
 export class Lamps {
@@ -95,7 +96,7 @@ export class Lamps {
     const { x0, y0, w, h, cell } = world.meta.terrain, box = [x0, y0, w * cell, h * cell];
     ENV.uLampMap.value = lightMap(list, box); ENV.uLampBox.value.set(x0, -y0, box[2], box[3]);
     this.made = list.filter((l) => !l.mapped);
-    const iron = new THREE.MeshStandardMaterial({ color: '#191c1b', roughness: .55, metalness: .3 }), g = shapes(), n = this.made.length;
+    const iron = new THREE.MeshStandardMaterial({ color: '#1b2126', roughness: .55, metalness: .3 }), g = shapes(), n = this.made.length;
     const make = (parts: THREE.BufferGeometry[]) => parts.map((q, i) => { const o = new THREE.InstancedMesh(q, i ? this.glass : iron, n); o.count = 0; o.frustumCulled = false; o.castShadow = !i; o.receiveShadow = !i; this.group.add(o); return o; });
     this.near = make(g.near); this.far = make(g.far);
     this.place = this.made.map((l) => new THREE.Matrix4().makeRotationY(Math.atan2(l.hy, l.hx)).setPosition(l.x, floor(l.x, l.y) - .02, -l.y));

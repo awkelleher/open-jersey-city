@@ -710,6 +710,27 @@ async function streetLife() {
 }
 
 // the test block: paving, parked cars and trees with their own shapes
+/** Windsor's courtyard: shut to walkers, open to a jet pack, with a pool to stand in and sloping roofs to land on. */
+async function courtyard() {
+  const page = await open({ viewport: { width: 900, height: 600 } });
+  const r = await page.evaluate(() => {
+    const b = ob.world.buildings.find((o) => o.facade?.yard), y = b.facade.yard, F = ob.footprints, [[ax, ay], [bx, by]] = y.axis, l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
+    const at = (u, v) => [ax + dx * u - dy * v, ay + dy * u + dx * v], top = (u, v) => F.topAt(...at(u, v)) - b.gnd, mid = y.pool.reduce(([p, q], [u, v]) => [p + u / y.pool.length, q + v / y.pool.length], [0, 0]);
+    // walk at the gate and at the walls beside it, from the sidewalk
+    const reached = [-46, -38, -35, -31, -25].map((u) => { let [x, z] = at(u, -6); for (let i = 0; i < 120; i++) [x, z] = F.slide(x, z, -dy * .1, dx * .1, (p, q) => F.wall(p, q, true)); return (x - ax) * -dy + (z - ay) * dx; });
+    // drop onto the paving, into the pool and onto the roof
+    const land = (u, v) => { const [x, z] = at(u, v); ob.rideAt('jet', x, z, 0); ob.ride.z = b.gnd + 24; ob.ride.landed = false; ob.ride.prevKind = null; ob.ride.toggleJet(); for (let i = 0; i < 1500 && !ob.ride.landed; i++) ob.ride.update(1 / 60); return [ob.ride.landed, ob.ride.z - b.gnd]; };
+    return { z: y.z, reached, tops: [top(-35, 8), top(...mid), top(-11, 25), top(-1.5, 25), top(-35, 60)], paving: land(-35, 8), pool: land(...mid), ridge: land(-11, 25), eave: land(-2, 25),
+      drawn: ob._three.scene.getObjectByName('courtyard')?.children.length };
+  });
+  assert(r.reached.every((v) => v < .1), `the courtyard is shut from the sidewalk: ${r.reached.map((v) => v.toFixed(2))}`);
+  assert(r.tops[0] === r.z && r.tops[1] < r.z - 1 && r.tops[2] > 18.5 && r.tops[3] < 16.5 && r.tops[4] < 0, `paving, pool, ridge, eaves and the street have their own heights: ${r.tops}`);
+  for (const [name, want] of [['paving', r.z], ['pool', r.tops[1]], ['ridge', r.tops[2]], ['eave', r.tops[3]]]) assert(r[name][0] && Math.abs(r[name][1] - want) < .4, `a jet pack lands on the ${name}: ${r[name]}, not ${want}`);
+  assert(r.drawn > 6, 'the courtyard is drawn');
+  await page.close();
+  console.log(`courtyard passed: shut on foot, landed on paving ${r.paving[1].toFixed(2)}, in the pool ${r.pool[1].toFixed(2)}, on a ridge ${r.ridge[1].toFixed(2)} m up`);
+}
+
 /** The photo walls: on every building at street level, with railings only on the stoops near you. */
 async function walls() {
   const page = await open({ viewport: { width: 1280, height: 720 } });
@@ -1216,7 +1237,7 @@ async function wildlife() {
     out.landed = await until(() => f.birds.every((b) => !b.fly), 15000); const now = f.spots[f.at];
     out.moved = Math.hypot(now[0] - home[0], now[1] - home[1]); out.grouped = f.birds.every((b) => Math.hypot(b.x - now[0], b.y - now[1]) < 2.5 && W.free(b.x, b.y));
     // and to a squirrel
-    const s = W.squirrels[0]; ob.walkAt(s.home[0] + 3, s.home[1], 270); out.climbed = await until(() => s.state === 'high', 8000); out.up = s.up;
+    const s = W.squirrels[0]; ob.walkAt(s.x + 3, s.y, 270); out.climbed = await until(() => s.state === 'high', 8000); out.up = s.up;
     ob.walkAt(s.home[0] + 40, s.home[1], 270); out.down = await until(() => s.state === 'about', 14000);
     ob.setTime(60); await frames(5); out.night = W.group.visible; ob.setTime(720); await frames(5); out.day = W.group.visible;
     const box = document.querySelector('[data-layer=people]'); box.click(); await frames(3); out.off = W.group.visible; box.click();
@@ -1315,7 +1336,7 @@ async function parking() {
   console.log('parking passed: red matches the measured distances, zones and hours are the city\'s, no curb is called legal');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, weather, wildlife, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, parking, seasons, weather, wildlife, departures, riders, statue, walls, courtyard].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

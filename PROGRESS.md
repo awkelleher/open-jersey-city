@@ -308,3 +308,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The Sugar House: brick piers, small-paned windows, metal panels, arches, and a penthouse with a cornice and a curved top.
 - [x] New ways to describe a front: shopfronts, plain panes, rows of sashes, vents, brick relief, gables and curved tops, and old lettering that names no business.
 - [ ] The sides that are not in the photographs.
+
+## 2026-12-31: Windsor at Liberty House, its courtyard and pool
+
+- [x] 115 Morris Street from a resident's photographs: brick wings, white balconies, pale siding and gables, and a sloping roof fitted to the lidar.
+- [x] The courtyard above Essex Street: the pool and hot tub, raised beds, two flights of steps, the gate, railings and the oval sign. The gate is shut, but a jet pack can land by the pool or in it.
+- [x] Jet packs land on sloping roofs, not on a flat one hidden below.
+- [x] Street lamps look like the ones on Essex Street: a glass urn in curled iron ribs on a bell-shaped foot.
+- [ ] The sides that are not in the photographs, and Windsor's other building at 100 Dudley Street.

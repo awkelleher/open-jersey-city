@@ -1,3 +1,4 @@
+import { slopeAt } from './roofs';
 import * as THREE from 'three';
 import type { Building, Venue } from './data';
 import { nextFrame, pairs } from './data';
@@ -155,6 +156,7 @@ export class BuildingLayer {
   roofAt(bi: number, x: number, y: number) {
     let z = -Infinity;
     for (const { rings, top } of this.blocks[bi]) if (top > z && inRing(rings[0], x, y) && !rings.slice(1).some((r) => inRing(r, x, y))) z = top;
+    z = Math.max(z, this.buildings[bi].gnd + slopeAt(this.buildings[bi].facade?.roofs, x, y));
     // open ground inside the outline
     return z > -Infinity ? z : this.buildings[bi].gnd;
   }

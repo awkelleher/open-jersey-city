@@ -16,6 +16,10 @@ export class Footprints {
   rooms = new Map<number, { free: (x: number, y: number) => boolean }>();
   clutter: ((x: number, y: number) => boolean)[] = [];
 
+  /** Raised ground, such as a courtyard above the street: solid from the side, with a top to land on. */
+  raised: ((x: number, y: number) => number)[] = [];
+  private raisedAt(x: number, y: number) { let z = -Infinity; for (const f of this.raised) z = Math.max(z, f(x, y)); return z; }
+
   constructor(public buildings: Building[]) {
     buildings.forEach((b, i) => {
       const r = pairs(b.rings[0]);
@@ -57,7 +61,7 @@ export class Footprints {
   }
 
   inside(x: number, y: number) {
-    return this.at(x, y) >= 0;
+    return this.at(x, y) >= 0 || this.raisedAt(x, y) > -Infinity;
   }
 
   /** Is (x, y) inside a wall for someone at street level? Courtyards and ground-level tiers are open, and so are some rooms on foot. */
@@ -65,7 +69,8 @@ export class Footprints {
     if (clutter && this.clutter.some((c) => c(x, y))) return true;
     const i = this.at(x, y);
     if (onFoot && i >= 0 && this.rooms.get(i)?.free(x, y)) return false;
-    return i >= 0 && (!this.roofAt || this.roofAt(i, x, y) > this.buildings[i].gnd + 1);
+    if (i < 0) return this.raisedAt(x, y) > -Infinity;
+    return !this.roofAt || this.roofAt(i, x, y) > this.buildings[i].gnd + 1;
   }
 
   overlaps(x: number, y: number, hx: number, hy: number, halfLength: number, halfWidth: number) {
@@ -78,7 +83,7 @@ export class Footprints {
   /** Top of the building at (x, y) in metres above sea level (roof surface if known), or -Infinity. */
   topAt(x: number, y: number): number {
     const i = this.at(x, y);
-    if (i < 0) return -Infinity;
+    if (i < 0) return this.raisedAt(x, y);
     const b = this.buildings[i];
     return this.roofAt ? this.roofAt(i, x, y) : b.gnd + b.h;
   }
@@ -86,7 +91,7 @@ export class Footprints {
   /** Is (x, y, elevation z) inside a building volume? */
   solid(x: number, y: number, z: number) {
     const i = this.at(x, y);
-    if (i < 0) return false;
+    if (i < 0) return z < this.raisedAt(x, y) - 0.05;
     const b = this.buildings[i];
     const top = this.roofAt ? this.roofAt(i, x, y) : b.gnd + b.h;
     return z < top - 0.05 && z > b.base - 3;

@@ -25,13 +25,15 @@ Last updated: 2026-12-31
 - [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong.
 - [x] The Trader Joe's corner, 55 Hudson. Still to photograph: the Hudson and Morris Street sides, and the rest of Sussex Street.
 - [x] 87 Sussex, and 81 next door
+- [x] Windsor at Liberty House, 115 Morris: the Essex Street side, with the courtyard and pool. Still to photograph: the Morris, Warren and Washington Street sides, and the west courtyard's steps.
+- [ ] Windsor's other building, 100 Dudley, across Essex. It is still a plain block with a flat roof.
 - [x] The Sugar House, 174 Washington. Still to photograph: the water side and the courtyard.
 - [ ] Shopfronts, especially where a sign is in the wrong spot
 
 ## Make it look more real
 
 - [x] Bare trees in winter
-- [x] Street lamps at night. They are made up; a photo of a real one would help match the style.
+- [x] Street lamps at night. They now look like the real ones on Essex Street; where they stand is still made up.
 - [x] Light and heavy rain and snow, wind, lightning, umbrellas, and snow that stays on the ground
 - [x] Pigeons, gulls and squirrels
 - [x] The two potbellied pigs. Their colors, and which pig is whose, are made up; a photo or a description would fix that.

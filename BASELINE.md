@@ -58,6 +58,12 @@ Three more buildings photographed by a resident are entered in `lidarSteps`, bec
 
 ## Sloping roofs
 
+**Windsor at Liberty House**, 115 Morris Street, was one flat block of 18.8 m, the height of its ridges. The lidar shows eaves at about 15.5 m and ridges at 18.8 to 19 m.
+
+- Its roof is 42 simple pieces: a ridge with a slope on either side, and sometimes a sloping end. Each ridge's place and height and its slopes are fitted to the lidar. Half of the roof is within 5 cm of the returns and nine tenths within 20 cm.
+- Ends that the photograph shows as gables are drawn upright. The overhang of the eaves, 35 cm, is *estimated*.
+- The walls stop at 15 m. What is above them, up to the slopes, is drawn as boards.
+
 The plain rule draws flat blocks. The Grand View, 61 Grand Street, has slate slopes and a tower with a pointed roof, so its steps are also entered in `lidarSteps`.
 
 - From the lidar: the flat roof at 12.4 m, the slope's top at 13.3 m, the raised part at 15.8 m and the tower's point at 21.0 m. The building's height is now that highest point; the plain rule's 95th percentile gave 15.8 m.
@@ -154,6 +160,8 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 - 87 Sussex: a brown timber front, scaled to its mapped width. The height the photograph then gives is the lidar's too. A tree hides part of the left side.
 - 81 Sussex Street, next door: dark green boards and the old lettering of Alexander Thomson & Sons, pattern makers. The left end is outside the photograph, so "Alex" and "Pa" and the windows there are filled in. No record of the firm was found.
 - The Sugar House: brick piers, wide small-paned windows, metal panels, arches on Washington Street and a penthouse with a deep cornice. Twelve bays on Washington Street and four on Essex Street are counted in the photograph; their sizes are *estimated*, to about 0.3 m. The penthouse's open porch is drawn flat, the entrance steps are left out, and the other sides are drawn to match.
+- Windsor at Liberty House, 115 Morris Street, from two photographs taken across Essex Street. Where each was taken was solved from the mapped outline and the lidar roof. Floors come out 3.36 m apart. The photographs show the east wing, its courtyard and the near corner of the middle wing. The rest of the Essex Street side, the insides of the courtyards and the other three streets are drawn to match.
+- Its courtyards stand 2.45 m above the ground around them, from the lidar, which also shows the steps, the landing and the planters. The pool, the hot tub and the raised beds are traced from the 2025 aerial photo, to about 0.3 m. The depth of the pool, the paving, the plants and the loungers are *illustrative*. So is the water in winter: the aerial photo seems to show a cover. The gate is shut, as it is for anyone who does not live there. The west courtyard's steps are left out.
 
 ## Waterfront
 
@@ -265,7 +273,7 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - **Trees.** Species, place, trunk width and condition are the city's. Genus picks one of six growth habits (`src/species.ts`): plane, round (maple, linden), pin oak, upright (pear, hornbeam), vase (zelkova) and small (plum, redbud, lilac). The 187 trees from OpenStreetMap have no species and are drawn round. The habit scales the usual height and spread. Limbs, leaves and crown size are *illustrative*.
 - **Lawns.** The aerial photo was flown in March, before the grass greened up. Inside mapped parks and lawns, the ground shader takes olive to straw colours in the photo as grass (*estimated*) and leaves paths, brick and asphalt alone. It lays the season's colour over it: straw from mid-December to early March, green from April, a little dry in August. Colours and dates are *illustrative*. Mapped sports pitches keep the photo all year, because some are courts or artificial turf. Grass that nobody has mapped keeps the photo too.
 - **Seasons.** Trees follow the date shown (`src/season.ts`). The kind of tree is the city's record. The dates are *illustrative*: usually leaves open from mid-April to early May, turn from mid-October and are gone by early December, moved by up to two weeks for each genus and a few days for each tree. Pears, plums, redbuds, crabapples and magnolias flower first. Conifers would stay green, but none is on record here. The equinox button means 22 September, when trees are in leaf; the sun is where it is on 20 March.
-- **Street lamps.** *Illustrative*, in place and in looks (`src/lamps.ts`). OpenStreetMap has four for the whole area and no city list was found. By rule they stand in turn on either side of a named street, 17 m apart along it, just behind the curb, and every 26 m along paths and squares. They keep clear of buildings, trees, corners, crossings, driveways, tracks, bus stops and the middle of every footpath. Like the trees, they do not stop you. They come on at dusk. The light on streets, walls, people and cars comes from one picture of where it falls.
+- **Street lamps.** They look like one a resident photographed on Essex Street, with sizes *estimated*; that every street has the same kind, and where they stand, is *illustrative* (`src/lamps.ts`). OpenStreetMap has four for the whole area and no city list was found. By rule they stand in turn on either side of a named street, 17 m apart along it, just behind the curb, and every 26 m along paths and squares. They keep clear of buildings, trees, corners, crossings, driveways, tracks, bus stops and the middle of every footpath. Like the trees, they do not stop you. They come on at dusk. The light on streets, walls, people and cars comes from one picture of where it falls.
 
 ## Zillow links
 
@@ -293,7 +301,7 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - The Colgate Clock's frame, slats, markers, lettering and lights.
 - Tree crowns, and the design of street furniture.
 - The photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains and reflections.
-- Parked and moving cars, traffic light timing, the paving between sidewalk and houses, tree limbs, leaves and the dates they turn, and street lamps.
+- Parked and moving cars, traffic light timing, the paving between sidewalk and houses, tree limbs, leaves and the dates they turn, and where street lamps stand.
 - Weather and sunlight colours, how trees sway, lightning, and umbrellas. The sun's position is calculated.
 - Pigeons, gulls and squirrels (`src/wildlife.ts`): how many, where, and what they do. Nobody has counted them.
 

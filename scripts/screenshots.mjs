@@ -350,6 +350,8 @@ try {
   });
   await shot('63-trader-joes', () => window.ob.walkAt(112, -52, 155, 0.3));
   await shot('76-87-sussex', () => window.ob.walkAt(5, -54, 172, 0.22));
+  await shot('78-windsor', () => window.ob.walkAt(-104.6, -206, 13, 0.2));
+  await shot('79-windsor-pool', () => { const { ob } = window; ob.rideAt('jet', -108, -214, 14); ob.ride.z = 30; ob.ride.landed = false; });
   await shot('77-sugar-house', () => window.ob.walkAt(-66, -222, 115, 0.3));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));

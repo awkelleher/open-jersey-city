@@ -42,16 +42,25 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; porches?: Porch[]; yard?: Courtyard; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
 }
 /** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. An arch or a gable stands on four corners, the first two along its front. */
-export interface Roof { shape: 'mansard' | 'pyramid' | 'arch' | 'gable'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
+/** For `ridge`, a roof with a ridge (src/roofs.ts), the first side of `ring` runs along it: `ridge` is how far across it stands (0 to 1), `slope` its rise per metre on either side, `hips` how far in from each end it stops where that end slopes too, `side` the colour under it. */
+export interface Roof { ridge?: number; slope?: [number, number]; hips?: [number | null, number | null]; side?: string; shape: 'mansard' | 'pyramid' | 'arch' | 'gable' | 'ridge'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
 /** Stone that stands out from a wall. `line` runs along the wall with the outside on its right; places are metres along it. */
 export interface Relief {
-  line: [number, number][];
-  parts: { z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
+  line: [number, number][]; /** stands free of the building, as a garden wall does */ loose?: boolean;
+  parts: { /** the top climbs this much from one end to the other */ climb?: number; z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
     /** left out, it runs the whole length */ wide?: number; at?: number[]; /** repeated every so many metres */ every?: number;
     /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** laid in brick, like the wall */ brick?: boolean }[];
+}
+/** Balconies one above another. `line` runs along the wall with the outside on its right; `z` are the floors. */
+export interface Porch { line: [number, number][]; z: number[]; deep: number; colour: string; rail: string; /** the end with an open side and a post */ open?: 'start' | 'end' }
+/** A raised courtyard with a pool. All places are metres along and in from `axis`, a line in local metres; heights are above the building's ground. */
+export interface Courtyard {
+  axis: [number, number][]; z: number; terraces: number[][]; pool: number[][]; tub: [number, number, number]; beds: number[][]; evergreens: number[][]; hedges: number[][]; bushes: number[][];
+  /** where the flights start and end, and the front and back of them */ stairs: { from: number; to: number; landing: [number, number]; front: number; back: number; rise: number };
+  gate: { from: number; to: number; at: number; height: number }; fences: number[][]; sign: { text: string[]; at: number; in: number; z: number; wide: number; tall: number }; loungers: number[][];
 }
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {

@@ -176,7 +176,8 @@ async function routes() {
     const out = { sunk: [], low: [], roofed: [] }, piers = world.landcover.filter((l) => l.kind === 'pier').map((l) => [l, ...inside(l.rings[0])]).filter((q) => q[3] > 0);
     // a mapped gangway slopes down onto a floating stage, so it may stand above the deck there
     for (const [l, x, y] of piers) { const h = eye(x, y) - l.deck; if (ob.land.wet(x, y) || Math.abs(ob.groundAt(x, y) - l.deck) > .01 || h < 1.4 || h > (l.floating ? 3 : 2.4)) out.sunk.push([l.id, ob.groundAt(x, y), l.deck, h]); }
-    for (const p of world.transit.platforms) { const [x, y] = inside(p.c), h = eye(x, y) - ob.groundAt(x, y); if (h < 2.1 || h > 3) out.low.push([p.id, h]); if (ob.footprints.inside(x, y)) out.roofed.push(p.id); }
+    // the middle of each platform is level; its ends slope down to the street
+    for (const p of world.transit.platforms) { const n = p.c.length / 2, x = p.c.reduce((q, v, i) => q + (i % 2 ? 0 : v), 0) / n, y = p.c.reduce((q, v, i) => q + (i % 2 ? v : 0), 0) / n, h = eye(x, y) - ob.groundAt(x, y); if (h < 2.1 || h > 3) out.low.push([p.id, h]); if (ob.footprints.inside(x, y)) out.roofed.push(p.id); }
     out.tried = piers.length;
     ob.setMode('atlas');
     return out;
@@ -728,6 +729,8 @@ async function streetDetail() {
     out.all = all.length;
     out.wrong = all.filter((c, i) => !ob.parked.blocked(c.x, c.y) || !ob.footprints.wall(c.x, c.y) || [[2.3, .9], [2.3, -.9], [-2.3, .9], [-2.3, -.9]].some(([a, b]) => { const [x, y] = corner(c, a, b); return ob.footprints.at(x, y) >= 0; }) ||
       crossings.some((r) => seg(c.x, c.y, r.c) < 2.4) || tracks.some((r) => seg(c.x, c.y, r.c) < 2.4) || all.some((o, j) => j > i && Math.hypot(o.x - c.x, o.y - c.y) < 1.8)).map((c) => [Math.round(c.x), Math.round(c.y), R[c.ri].name]);
+    const hit = (r, x, y) => { let q = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) q = !q; return q; };
+    out.platform = all.filter((c) => [[0, 0], [2.2, .9], [2.2, -.9], [-2.2, .9], [-2.2, -.9]].some(([a, b]) => ob.world.transit.platforms.some((p) => hit(p.c, ...corner(c, a, b))))).length;
     out.kerb = all.filter((c) => { const mid = ob.walk.surface(c.x, c.y); return [[2.2, .95], [2.2, -.95], [-2.2, .95], [-2.2, -.95]].some(([a, b]) => ob.walk.surface(...corner(c, a, b)) > mid + .11 + .06 * Math.abs(a)); }).map((c) => [Math.round(c.x), Math.round(c.y), R[c.ri].name]);
     out.banned = all.filter((c) => { const r = R[c.ri], left = r.c.length && (() => { let best = 1e9, side = 0; for (let i = 0; i + 3 < r.c.length; i += 2) { const m = seg(c.x, c.y, r.c.slice(i, i + 4)); if (m < best) { best = m; side = (r.c[i + 2] - r.c[i]) * (c.y - r.c[i + 1]) - (r.c[i + 3] - r.c[i + 1]) * (c.x - r.c[i]); } } return side > 0; })(); return (left ? r.parkL : r.parkR) === 'no'; }).length;
     // up to the houses along other streets, without a jolt and on concrete
@@ -759,6 +762,7 @@ async function streetDetail() {
   });
   assert(r.cars > 25 && !r.through.length && !r.badly.length, `parked cars are solid and well placed: ${JSON.stringify([r.cars, r.through, r.badly])}`);
   assert(r.all > 1200 && !r.wrong.length && !r.banned, `parked cars are well placed everywhere: ${JSON.stringify([r.all, r.wrong.length, r.wrong.slice(0, 8), r.banned])}`);
+  assert.equal(r.platform, 0, 'no parked car stands on a Light Rail platform');
   assert(!r.kerb.length, `no parked car stands on a sidewalk: ${JSON.stringify([r.kerb.length, r.kerb.slice(0, 8)])}`);
   assert(r.steps.every((n) => n < .25), `no jolts on the other streets: ${r.steps}`);
   assert(r.gaps.every((n) => n > 8), `you can walk between the cars: ${r.gaps}`);
@@ -940,7 +944,58 @@ async function departures() {
   console.log('departures passed: nothing asked from afar, one question near the sign, old times are never shown');
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, departures, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+/** People using the Light Rail: minutes of waiting, boarding and getting off at every stop, with nobody in a wall or in a tram's way. */
+async function riders() {
+  const page = await open({ viewport: { width: 900, height: 600 } });
+  await page.waitForFunction(() => ob.riders && ob.people?.wardrobe.looks.length === 9);
+  const r = await page.evaluate(async () => {
+    const R = ob.riders, T = ob.trams, P = ob.people, cam = ob._three.camera, bad = { wall: [], tram: [], close: 0, low: [] }, out = { stops: [], bad, seen: 0 };
+    const frames = (n) => new Promise((done) => { const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); });
+    out.ends = R.bays.map((b) => b.ends.length); out.bays = R.bays.length;
+    ob.setTime(14 * 60);
+    for (const h of T.halts) {
+      const bay = R.bays.find((b) => b.halt === h.id), foot = bay.ends[0].foot;
+      ob.walkAt(foot[0], foot[1], 0); await frames(3);
+      const from = { ...R.counts }, came = new Set(), left = new Set(); let most = 0;
+      for (let t = 0; t < 280; t += .1) {
+        T.tick(.1); R.update(.1, h.x, h.y, true); P.update(.1, cam, h.x, h.y, 840, true, null);
+        if (Math.round(t * 10) % 5) continue;
+        const lines = T.lines();
+        for (const q of R.list) {
+          if (q.stage === 'come') came.add(q); if (q.stage === 'leave') left.add(q);
+          if (!['walk', 'wait'].includes(q.stage)) continue;
+          out.seen++;
+          const { x, y, z } = q.p;
+          if (ob.footprints.inside(x, y) || ob.land.wet(x, y)) bad.wall.push([h.name, q.stage, +x.toFixed(1), +y.toFixed(1)]);
+          if (q.stage === 'wait' && z - ob.groundAt(x, y) < .4) bad.low.push([h.name, z - ob.groundAt(x, y)]);
+          for (const [k, l] of lines.entries()) if (!T.left(k)) for (let d = 0; d <= 28; d += 1) { const [a, b] = l.at(l.s - d); if (Math.hypot(a - x, b - y) < 1.25) { bad.tram.push([h.name, q.stage, q.path.length, +x.toFixed(1), +y.toFixed(1)]); break; } }
+        }
+        const still = R.list.filter((q) => q.stage === 'wait'); most = Math.max(most, still.length);
+        still.forEach((q, i) => still.forEach((o, j) => { if (j > i && Math.hypot(q.p.x - o.p.x, q.p.y - o.p.y) < .6) bad.close++; }));
+      }
+      out.stops.push([h.name, R.counts.on - from.on, R.counts.off - from.off, came.size, left.size, most]);
+    }
+    out.people = R.list.length;
+    // on board, the others sit in the car with you
+    const run = T.lines().findIndex((l) => l.s < l.stops.at(-1).s - 60);
+    T.carry(run); await frames(4);
+    out.beside = R.list.filter((q) => q.run === run && q.stage === 'ride' && q.seat >= 0).length; out.sat = R.shown().filter((p) => p.pose === 'sit').length;
+    T.carry(null);
+    ob.setTime(3 * 60); await frames(4); R.awake.forEach((h) => R.bays.filter((b) => b.halt === h).forEach((b) => R.sleep(b))); R.awake.clear(); await frames(5);
+    out.night = R.stats().wait;
+    ob.setLayer('people', false); await frames(3); out.hidden = P.group.visible; ob.setLayer('people', true);
+    return out;
+  });
+  await page.close();
+  if (process.env.RIDER_LOG) console.log(JSON.stringify(r));
+  assert(r.bays === 8 && r.ends.every((n) => n > 0), `every platform has a way to the sidewalk: ${r.ends}`);
+  assert.deepEqual([r.bad.wall.slice(0, 3), r.bad.tram.slice(0, 3), r.bad.low.slice(0, 3), r.bad.close], [[], [], [], 0], 'riders keep out of walls, off the tracks in front of trams and apart');
+  for (const [name, on, off, came, left] of r.stops) assert(on > 0 && off > 0 && came > 0 && left > 0, `${name}: ${on} got on, ${off} got off, ${came} came, ${left} left`);
+  assert(r.people < 90 && r.sat === r.beside && r.night <= 1 && !r.hidden, `few enough, seated beside you, home at night: ${JSON.stringify([r.people, r.sat, r.beside, r.night, r.hidden])}`);
+  console.log(`riders passed: ${r.stops.map(([n, on, off]) => `${n} ${on} on, ${off} off`).join('; ')}`);
+}
+
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

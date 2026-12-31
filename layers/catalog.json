@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T00:57:43.572Z",
+  "generated": "2026-12-31T01:29:19.737Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -264,7 +264,7 @@
         "busRoutes": 10,
         "ferryRoutes": 7
       },
-      "estimated": "A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams. Paved track ends where the 2025 aerial shows ties begin; what it is paved with at Marin Boulevard and Harborside is not known, so it is drawn as concrete.",
+      "estimated": "A bus stop lists the routes mapped within 14 m of it. Platforms are drawn 33 cm above the rail, as for low-floor trams; a resident confirms about a foot at Exchange Place. The slope at each end is illustrative. Paved track ends where the 2025 aerial shows ties begin; what it is paved with at Marin Boulevard and Harborside is not known, so it is drawn as concrete.",
       "notes": "Canopies are mapped outlines at their lidar height. Along Essex and Hudson Streets the rails are set in cobblestones, as a resident says and OpenStreetMap tags on Essex Street; the size and colour of the stones are illustrative. Posts, shelters, benches, signs, wires, poles, entrance designs and the trams, inside and out, are illustrative. The trams run to no timetable. Ferries follow mapped routes, but their design, speed and times are illustrative. Boats at the docks and on the river are illustrative: nobody has recorded which boats are there.",
       "gaps": "PATH platforms and tunnels are underground and shown only as a line on the map. Five PATH entrances are inside buildings and are not drawn.",
       "crs": "Local tangent plane (equirectangular about origin), metres; x east, y north. Heights NAVD88."

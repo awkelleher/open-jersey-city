@@ -31,6 +31,7 @@ import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
 import { roofDecks } from './roofdeck';
 import { DepartureSign, helperUrl } from './departures';
+import { Riders } from './riders';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
 import { Garage } from './garage';
@@ -117,7 +118,7 @@ async function main() {
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, departures: DepartureSign | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, departures: DepartureSign | undefined, riders: Riders | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -1158,6 +1159,7 @@ async function main() {
     objects?.update(camera.position, layerState.objects && layerState.streets, camera.position.y - gCam);
     for (const g of garages) g.update(minutes);
     { const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
+      riders?.update(dt, px, py, !!people?.group.visible && !!trams?.group.visible);
       people?.update(dt, camera, px, py, minutes, layerState.people && layerState.streets && mode !== 'xray', (mode === 'walk' || mode === 'bike') && !passenger.aboard ? { x: px, y: py } : null); }
     if (driving) {
       const [px, py] = isStreet(mode) ? streetFocus() : [tfx, tfy];
@@ -1345,6 +1347,7 @@ async function main() {
     pickAt: pick,
     stats: () => ({ fps, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     get departures() { return departures; },
+    get riders() { return riders; },
     _three: { scene, renderer, sun, camera },
     find: (re: string) => world.buildings.find((b) => b.name && new RegExp(re, 'i').test(b.name))?.id,
   };
@@ -1505,12 +1508,12 @@ async function main() {
       // on a slow connection they arrive after everything else is ready, and get their shaders then
       void people.load().then(() => { if (loaded && !isStreet(mode)) void atmosphere.prewarm(standOnStreet); });
     }
-    if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); }
+    if (!stations) { stations = buildStations(world, ground, roadNet, footprints); trams = new Trams(world, ground); if (people) riders = new Riders(world, trams, people, streetSurface); }
     if (parked && people && !driving) {
       const d = driving = new Driving(roadNet, streetSurface);
       d.quality = atmosphere.quality;
       d.trams = () => trams!.sweeps();
-      d.walkers = () => people!.crossers();
+      d.walkers = () => [...people!.crossers(), ...(riders?.crossing() ?? [])];
       trams!.ahead = d.ahead; trams!.skipped = () => d.clearTrack(); people.safe = d.safe; people.car = (x, y, r) => d.blocked(x, y, r); objects.signal = d.signal;
       footprints.clutter.push((x, y) => d.blocked(x, y));
       scene.add(d.group);

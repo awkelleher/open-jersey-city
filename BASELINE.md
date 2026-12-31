@@ -175,7 +175,7 @@ The 1 m elevation model leaves out decks on piles and blurs sea walls, so `scrip
 - **Paved track** is listed under `trackBeds` in `config/local_features.json`. A resident says, with a photograph, that the rails run through cobblestones and that cars share the track on Essex Street. OpenStreetMap agrees: it tags Essex Street `surface=paving_stones` and `embedded_rails=light_rail`. The paved stretch was measured on the 2025 state aerial, where ties show at both ends of it. At Marin Boulevard and Harborside the aerial shows paving but not what kind, so concrete is *estimated*. Everywhere else has ties in gravel.
 - Where an asphalt street crosses the cobbles its surface is drawn through, an *estimate*. The size and colour of the stones and the rails' profile are *illustrative*.
 - A street mapped as `paving_stones` is drawn as cobbles only if it shares the track or carries on from a street that does.
-- **Platforms** are drawn 0.33 m above the rail, a typical low-floor height. *Estimated*.
+- **Platforms** are drawn 0.33 m above the rail, a typical low-floor height. *Estimated*. A resident confirms about a foot at Exchange Place. The slope at each end is *illustrative*: how people get on and off is not mapped.
 - **Open roofs**: a mapped building that lies on a Light Rail platform, or is tagged as a shelter, is drawn as a roof on posts. Shelters with no measured height are 2.6 m, *estimated*.
 - A ferry landing lists the routes that begin or end within 40 m of it.
 
@@ -214,6 +214,7 @@ No public dataset records them. `config/local_features.json` lists those describ
 
 No public dataset records it. `config/local_features.json` holds what a resident described, with a date.
 
+- **Light Rail riders.** *Illustrative.* Up to six people wait for each tram, fewer at night. They come from the sidewalks, let others off, get on, and get off at a later stop. They walk alone, on top of the nine-in-ten rule below. The straight line between a platform and the nearest mapped sidewalk or crossing is an assumption. Trams stop at the middle of the mapped platform.
 - **Who is out.** About 90% of the people walking around Paulus Hook have a dog, a stroller or a young child (*local knowledge*). The model applies this to walking groups: 18 of every 20, at any hour. Paulus Hook is taken as south of Montgomery Street and east of Marin Boulevard (*estimated*). Elsewhere it is 35% (*illustrative*).
 - **How many.** *Illustrative*: one group for every 27 m of sidewalk and path in Paulus Hook and every 55 m elsewhere by day, fewer at night, in rain and in snow. They keep to mapped sidewalks, crossings and paths, except where one passes under a building.
 - **Delivery robots.** That Avride's robots roam the sidewalks is *local knowledge*, with a resident's photograph. Their look follows the photograph by eye, without a logo; the photograph itself is not stored here. *Illustrative*: 16 of them, out from 8:00 to 23:00, their size, speed (about 1.5 m/s) and routes, and that they wait at the curb, hang back behind people and stop for you.

@@ -221,3 +221,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A sign over the station doors with the next real trains, and the helper that feeds it. One reading of the feed serves everybody.
 - [ ] Put the helper online and set `departures` in `src/config.ts`. Until then no sign is drawn.
 - [ ] Light Rail: NJ Transit's feed needs an account and a key, and whether it covers Light Rail is not confirmed.
+
+## 2026-12-30: Light Rail riders
+
+- [x] People walk to the platforms, wait, get on and off, and sit in the car with you. Tram doors open at stops.
+- [x] Platforms slope down at both ends.

@@ -30,14 +30,15 @@ const TOPS: Record<string, number> = { student: 0x39487a, medical_female: 0x9fb4
 const KID_TOPS = [0xc96a5a, 0x6fa8dc, 0xd8bb4c, 0x7fc276, 0xd889bd, 0xd9925a, 0x9a88d8, 0xcfd2d6];
 
 /** One person, walking with a party or sitting at a table. */
-interface Person { look: Look; wash: number; kid: boolean; pose: Pose; x: number; y: number; z: number; yaw: number; speed: number; phase: number; hold: Hold; /** height of the seat above z */ seat: number; far: number; fig: Figure | null; lift: number; shown: boolean }
+export interface Person { look: Look; wash: number; kid: boolean; pose: Pose; x: number; y: number; z: number; yaw: number; speed: number; phase: number; hold: Hold; /** height of the seat above z */ seat: number; far: number; fig: Figure | null; lift: number; shown: boolean }
 interface Dog { breed: number; coat: number; side: number; x: number; y: number; z: number; yaw: number; speed: number; phase: number; roam: number }
-interface Party {
+export interface Party {
   home: boolean; rank: number; company: Company[]; people: Person[]; dog: Dog | null; pram: number; kidSide: 1 | -1;
   /** the stretch being walked, how far along it, and how far to its right */
   a: number; b: number; t: number; right: number; aim: number; taste: number;
   x: number; y: number; hx: number; hy: number; v: number; pace: number;
   /** a delivery robot, which travels alone */ bot?: Bot;
+  /** a rider of src/riders.ts, walking to a platform (`bound`) or away from one */ guest?: boolean; bound?: { far: Float64Array; node: number; done: boolean } | null;
   stop: number; checked: number; tick: number; /** time not yet walked, for those far off */ owed: number;
 }
 interface Way { to: number; len: number; kind: string; half: number }
@@ -60,6 +61,10 @@ export class Pedestrians {
   safe: ((ax: number, ay: number, bx: number, by: number) => boolean) | null = null;
   parties: Party[] = [];
   robots: Party[] = [];
+  private guests: Party[] = [];
+  /** Others to draw who do not walk by these rules, and everyone who may ever be among them. Set by src/riders.ts. */
+  extra: () => Person[] = () => [];
+  also: () => Person[] = () => [];
   /** Are the robots at work at this hour? */
   private working = true;
   private seated: { person: Person; out: () => boolean }[] = [];
@@ -162,16 +167,60 @@ export class Pedestrians {
     this.seated.push({ person: p, out: at.out });
   }
 
+  // ------------------------------------------------------------------ guests, for src/riders.ts
+  newcomer() { const p = this.person(GROWN[Math.floor(Math.random() * GROWN.length)]); p.wash = Math.floor(Math.random() * 8); return p; }
+  spot(node: number) { return this.points[node]; }
+  /** The nearest corner of the sidewalk network with open ground all the way, or -1. */
+  access(x: number, y: number, reach: number) {
+    let best = -1, d = reach;
+    this.points.forEach(([px, py], i) => {
+      const l = Math.hypot(px - x, py - y);
+      if (l >= d || !this.ways[i].length) return;
+      for (let t = 0; t <= l; t += .4) if (!this.open(x + (px - x) * t / l, y + (py - y) * t / l)) return;
+      d = l; best = i;
+    });
+    return best;
+  }
+  /** Metres on foot from everywhere to a corner of the network. */
+  field(node: number) {
+    const far = new Float64Array(this.points.length).fill(Infinity), todo = [node];
+    far[node] = 0;
+    for (let i = 0; i < todo.length; i++) for (const w of this.ways[todo[i]]) if (far[todo[i]] + w.len < far[w.to] - 1e-6) { far[w.to] = far[todo[i]] + w.len; todo.push(w.to); }
+    return far;
+  }
+  /** Out of sight at the last frame. */
+  hidden(x: number, y: number) { return !this.frustum.intersectsSphere(S.set(A.set(x, this.surface(x, y) + 1, -y), 3)); }
+  /** A corner between `least` and `most` metres from the goal, out of sight. */
+  hiddenStart(far: Float64Array, least: number, most: number) {
+    const fit: number[] = [];
+    far.forEach((d, i) => { if (d > least && d < most) fit.push(i); });
+    for (let n = 0; n < 12 && fit.length; n++) { const i = fit[Math.floor(Math.random() * fit.length)]; if (this.hidden(...this.points[i])) return i; }
+    return -1;
+  }
+  /** Walk with the others from a corner: to the goal, or anywhere. */
+  guest(p: Person, from: number, bound: Party['bound'] | null): Party {
+    const ways = this.ways[from], w = bound ? ways.reduce((a, b) => (bound.far[b.to] < bound.far[a.to] ? b : a)) : ways[Math.floor(Math.random() * ways.length)], pace = 1.38 * (.92 + Math.random() * .18);
+    const s: Party = { home: false, rank: 0, company: [], people: [p], dog: null, pram: 0, kidSide: 1, a: from, b: w.to, t: 0, right: 0, aim: 0, taste: Math.random(), x: 0, y: 0, hx: 1, hy: 0, v: bound ? pace : p.speed, pace, stop: Infinity, checked: 0, owed: 0, tick: 0, guest: true, bound };
+    const { x, y } = p;
+    this.settle(s);
+    if (!bound) { s.x = x; s.y = y; s.hx = Math.sin(p.yaw); s.hy = -Math.cos(p.yaw); } else { p.x = s.x; p.y = s.y; p.z = p.lift = this.surface(s.x, s.y); p.yaw = Math.atan2(s.hx, -s.hy); }
+    this.guests.push(s);
+    return s;
+  }
+  dismiss(s: Party) { const i = this.guests.indexOf(s); if (i >= 0) this.guests.splice(i, 1); }
+  /** Take back the figure of someone who is gone. */
+  release(p: Person) { if (p.fig) { this.wardrobe.give(p.fig); p.fig = null; } }
+
   // ------------------------------------------------------------------ walking
   private slot(s: Party, ahead: number, right: number): [number, number] { return [s.x + s.hx * ahead + s.hy * right, s.y + s.hy * ahead - s.hx * right]; }
   private way(s: Party) { return this.ways[s.a].find((w) => w.to === s.b)!; }
   private next(s: Party) {
     const from = this.points[s.a], at = this.points[s.b], ways = this.ways[s.b], l = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1;
     let best = s.a, score = -Infinity;
-    for (const w of ways) {
+    if (s.bound) { const { far } = s.bound; best = ways.reduce((p, q) => (far[q.to] < far[p.to] ? q : p)).to; } else for (const w of ways) {
       if (w.to === s.a) continue;
       const to = this.points[w.to], ahead = ((to[0] - at[0]) * (at[0] - from[0]) + (to[1] - at[1]) * (at[1] - from[1])) / (w.len || 1) / l;
-      const dead = this.ways[w.to].length < 2 ? 3 : 0, away = this.inHome[w.to] !== s.home ? 6 : 0;
+      const dead = this.ways[w.to].length < 2 ? 3 : 0, away = !s.guest && this.inHome[w.to] !== s.home ? 6 : 0;
       const v = ahead * 0.6 + Math.random() * 1.8 - dead - away - (w.kind === 'crossing' ? 0.5 : 0);
       if (v > score && away === 0) { score = v; best = w.to; }
     }
@@ -205,6 +254,7 @@ export class Pedestrians {
       if (Math.hypot(x - s.x, y - s.y) >= LEAD) break;
       s.t += 0.2;
       if (s.t < this.way(s).len) continue;
+      if (s.bound && s.b === s.bound.node) { s.bound.done = true; break; }
       const before = this.way(s).kind;
       this.next(s);
       const w = this.way(s);
@@ -319,7 +369,7 @@ export class Pedestrians {
       p.fig.set(p.pose);
     }
   }
-  private *everyone() { for (const s of this.parties) yield* s.people; for (const s of this.seated) yield s.person; }
+  private *everyone() { for (const s of this.parties) yield* s.people; for (const s of this.seated) yield s.person; yield* this.also(); }
 
   /** Loads the people. The rest of the model works without them. */
   load() {
@@ -335,7 +385,7 @@ export class Pedestrians {
     const h = (minutes / 60) % 24, i = Math.floor(h), f = h - i;
     this.hourly = (HOURS[i] * (1 - f) + HOURS[(i + 1) % 24] * f) * (1 - 0.6 * ENV.uWet.value) * (1 - 0.35 * ENV.uSnow.value);
     this.working = h >= this.shift[0] && h < this.shift[1];
-    const wide = this.range + 25, about = [...this.parties, ...this.robots].filter((s) => (s.bot ? this.working : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
+    const wide = this.range + 25, about = [...this.parties, ...this.robots, ...this.guests].filter((s) => (s.bot ? this.working : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
     this.near = about.filter(close);
     this.about = about;
     this.frame++;
@@ -346,7 +396,7 @@ export class Pedestrians {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const shown = about.filter((s) => Math.hypot(s.x - eye.x, s.y + eye.z) < this.range), seats = this.seated.filter((s) => s.out() && Math.hypot(s.person.x - eye.x, s.person.y + eye.z) < this.range).map((s) => s.person);
-    const people = [...shown.flatMap((s) => s.people), ...seats];
+    const people = [...shown.flatMap((s) => s.people), ...seats, ...this.extra()];
     if (performance.now() - this.sorted > 280) { this.sorted = performance.now(); this.choose(eye, camera.getWorldDirection(A), people); }
     for (const m of this.meshes()) m.count = 0;
     for (const p of people) this.draw(p, dt);

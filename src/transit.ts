@@ -11,6 +11,7 @@ import type { RoadNet } from './roadnet';
 import type { Carrier, Halt, Seat, Service } from './passenger';
 import { Solid } from './waterfront';
 import { ENV } from './env';
+import { inPolygon } from './land';
 
 type Ground = (x: number, y: number) => number;
 /** Top of the running rail above the ground, as the track ribbon is drawn. */
@@ -29,12 +30,31 @@ const nearestOn = (c: number[], x: number, y: number) => {
   return best;
 };
 
+/** Length of the slope at each end of a platform. How people get on and off is not mapped, so it is illustrative. */
+export const SLOPE = 4;
+/** The top of a platform, sloping down at both ends, and the outline cut where the slopes begin. */
+function deck(c: number[], ground: Ground) {
+  const ring = pairs(c);
+  let a = 0, L = 0;
+  ring.forEach(([ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, by - ay); if (l > L) { L = l; a = Math.atan2(by - ay, bx - ax); } });
+  const along = (x: number, y: number) => x * Math.cos(a) + y * Math.sin(a), us = ring.map((q) => along(...q)), u0 = Math.min(...us), u1 = Math.max(...us), LOW = .12;
+  const top = (x: number, y: number) => { const u = along(x, y), d = Math.max(0, Math.min(u - u0, u1 - u)); return ground(x, y) + LOW + (PLATFORM - LOW) * Math.min(1, d / SLOPE); };
+  const cut: [number, number][] = [];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length], up = us[i], uq = us[(i + 1) % ring.length];
+    cut.push(p);
+    for (const t of [u0 + SLOPE, u1 - SLOPE].map((u) => (u - up) / (uq - up || 1e-9)).filter((t) => t > 1e-6 && t < 1 - 1e-6).sort((x, y) => x - y)) cut.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  });
+  const part = (lo: number, hi: number) => cut.filter((q) => { const u = along(...q); return u > lo - 1e-3 && u < hi + 1e-3; }).flat();
+  return { top, cut, parts: [part(u0, u0 + SLOPE), part(u0 + SLOPE, u1 - SLOPE), part(u1 - SLOPE, u1)].filter((q) => q.length >= 6) };
+}
+
 /** Raised platforms. A separate mesh, because walkers stand on it. */
 export function buildPlatforms(world: World, ground: Ground) {
   const s = new Solid(), rails = world.transit.rails.filter((r) => r.kind === 'light_rail');
   for (const p of world.transit.platforms) {
-    const top = (x: number, y: number) => ground(x, y) + PLATFORM, ring = pairs(p.c);
-    s.face([p.c], top, 0xb9b4a8);
+    const { top, cut: ring, parts } = deck(p.c, ground);
+    for (const q of parts) s.face([q], top, 0xb9b4a8);
     ring.forEach(([ax, ay], i) => {
       const [bx, by] = ring[(i + 1) % ring.length], len = Math.hypot(bx - ax, by - ay);
       if (len < .1) return;
@@ -85,7 +105,7 @@ export function buildStations(world: World, ground: Ground, net: RoadNet, footpr
       stats.canopies++;
       const under = roof.gnd + roof.h - .35, us = pairs(roof.rings[0]).map(([x, y]) => (x - cx) * Math.cos(a) + (y - cy) * Math.sin(a)), u0 = Math.min(...us) + 1.2, u1 = Math.max(...us) - 1.2;
       const n = Math.max(1, Math.round((u1 - u0) / 7));
-      for (let i = 0; i <= n; i++) { const [x, y] = at(u0 + (u1 - u0) * i / n, 0); s.box(x, y, ground(x, y) + PLATFORM, under, .26, .26, a, 0x4b5960); }
+      for (let i = 0; i <= n; i++) { const [x, y] = at(u0 + (u1 - u0) * i / n, 0); s.box(x, y, ground(x, y) + .1, under, .26, .26, a, 0x4b5960); }
       for (let i = 0; i < n; i += 2) { const [x, y] = at(u0 + (u1 - u0) * (i + .5) / n, 0), z = ground(x, y) + PLATFORM; s.box(x, y, z + .42, z + .5, 2.6, .5, a, 0x8a6a48); s.box(x, y, z, z + .42, 2.2, .1, a, 0x3f4a50); }
     } else if (p.shelter) for (const u of [-L * .2, L * .2]) {
       const [x, y] = at(u, 0), z = ground(x, y) + PLATFORM;
@@ -239,6 +259,23 @@ function tramInterior() {
   return s.geometry();
 }
 
+/** The doors: which car, how far along it from its middle, and how far behind the tram's nose. */
+export const DOORS = [2.6, -2.6].map((u) => ({ car: 0, u, back: SECTIONS[0] / 2 - u })).concat([2.6, -2.6].map((u) => ({ car: 2, u, back: LENGTH - SECTIONS[2] / 2 - u })));
+/** Open doors, drawn over the closed ones while a tram stands at a stop: the lit inside, and the leaves slid apart. */
+function openDoors(side: 1 | -1) {
+  const s = new Solid();
+  for (const u of [2.6, -2.6]) {
+    s.box(u, side * 1.345, .4, 2.42, 1.24, .02, 0, 0x202427);
+    s.box(u, side * 1.347, .4, .62, 1.24, .02, 0, 0x55585a); // floor, far window, ceiling light and a pole, as seen from outside
+    s.box(u, side * 1.347, 1.3, 2.05, .9, .02, 0, 0x4d5d66);
+    s.box(u, side * 1.347, 2.26, 2.34, 1.1, .02, 0, 0xf1ead6);
+    s.box(u + .3, side * 1.35, .55, 2.3, .045, .02, 0, 0xc9a23a);
+    s.box(u, side * 1.35, .38, .44, 1.24, .05, 0, 0xc9a23a);
+    for (const d of [-1, 1]) { s.box(u + d * .93, side * 1.37, .42, 2.46, .62, .05, 0, 0x4a575e); s.box(u + d * .93, side * 1.375, 1.15, 2.3, .44, .06, 0, 0x1c262c); }
+  }
+  return s.geometry();
+}
+
 interface Call { s: number; halt: Halt }
 /** One tram each way, stopping at the mapped platforms. */
 export class Trams implements Carrier {
@@ -256,6 +293,8 @@ export class Trams implements Carrier {
   private rider: number | null = null;
   private runs: { c: [number, number][]; at: number[]; len: number; stops: Call[]; s: number; v: number; wait: number; cars: THREE.Mesh[] }[] = [];
   private mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .1 });
+  /** open doors by run, stop and car */
+  private doors: { run: number; halt: string; mesh: THREE.Mesh }[] = [];
   constructor(world: World, private ground: Ground) {
     this.group.name = 'trams';
     const geo = [tramSection(SECTIONS[0], 1), tramSection(SECTIONS[1], 0), tramSection(SECTIONS[2], -1)];
@@ -277,10 +316,20 @@ export class Trams implements Carrier {
         if (near.d > 25) continue;
         let best = 0, d = Infinity;
         for (let t = 0; t < len; t += 2) { const p = this.point(c, at, t), e = Math.hypot(p[0] - s.x, p[1] - s.y); if (e < d) { d = e; best = t; } }
-        stops.push({ s: best + LENGTH / 2, halt: s });
+        // stand along the middle of the platform, so that every door opens on its level part
+        const beside = (t: number) => { const a = this.point(c, at, t), b = this.point(c, at, t + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return world.transit.platforms.filter((p) => [1, -1].some((k) => inPolygon([p.c], a[0] - (b[1] - a[1]) / l * k * 2.1, a[1] + (b[0] - a[0]) / l * k * 2.1))).map((p) => p.id); };
+        const here = beside(best)[0];
+        let lo = best, hi = best;
+        if (here) { while (lo > 1 && beside(lo - 1).includes(here)) lo--; while (hi < len - 2 && beside(hi + 1).includes(here)) hi++; }
+        stops.push({ s: Math.min(len - 1, (lo + hi) / 2 + LENGTH / 2), halt: s });
       }
       const cars = geo.map((g) => { const m = new THREE.Mesh(g, this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); return m; });
       this.runs.push({ c, at, len, stops: stops.sort((a, b) => a.s - b.s), s: len * (.25 + .4 * this.runs.length), v: 7, wait: 0, cars });
+      const run = this.runs.length - 1, leaf = { '1': openDoors(1), '-1': openDoors(-1) };
+      for (const q of this.runs[run].stops) for (const side of [1, -1] as const) {
+        const [x, y] = this.point(c, at, q.s - LENGTH / 2), [px, py] = this.point(c, at, q.s - LENGTH / 2 + 1), px2 = x - (py - y) * side * 2.1, py2 = y + (px - x) * side * 2.1;
+        if (world.transit.platforms.some((p) => inPolygon([p.c], px2, py2))) for (const car of [0, 2]) { const m = new THREE.Mesh(leaf[side], this.mat); m.visible = false; cars[car].add(m); this.doors.push({ run, halt: q.halt.id, mesh: m }); }
+      }
     }
   }
   private point(c: [number, number][], at: number[], s: number): [number, number] {
@@ -329,6 +378,7 @@ export class Trams implements Carrier {
       if (this.rider === run) { this.inside.position.copy(r.cars[0].position); this.inside.rotation.copy(r.cars[0].rotation); }
     });
     this.inside.visible = this.rider !== null;
+    for (const d of this.doors) { const r = this.runs[d.run]; d.mesh.visible = r.wait > 1 && r.wait < 17.4 && r.stops.some((q) => q.halt.id === d.halt && Math.abs(q.s - r.s) < 1); }
   }
   services(halt: string): Service[] {
     return this.runs.flatMap((r, vehicle) => {
@@ -351,6 +401,11 @@ export class Trams implements Carrier {
     this.pose();
     return until();
   }
+  /** For src/riders.ts: each line's stops, a point along it, and where its tram is. */
+  lines() { return this.runs.map((r) => ({ s: r.s, stops: r.stops, at: (d: number) => this.point(r.c, r.at, d) })); }
+  /** Seconds until the tram leaves the stop it stands at. */
+  left(v: number) { return Math.max(0, this.runs[v].wait); }
+  within(v: number) { return this.rider === v; }
   /** Where each tram stands, and how much of the line ahead it is about to use. */
   sweeps() { return this.group.visible ? this.runs.map((r) => ({ at: (d: number) => this.point(r.c, r.at, r.s + d), long: LENGTH, ahead: r.wait > 5 ? 1.5 : r.wait > 0 ? 14 : 6 + r.v * 4.5 })) : []; }
   positions() { return this.runs.map((r) => ({ s: +r.s.toFixed(1), waiting: r.wait > 0, at: this.point(r.c, r.at, r.s) })); }

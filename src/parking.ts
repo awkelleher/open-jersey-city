@@ -7,6 +7,7 @@ import { carContact, contactPlane } from './contact';
 import type { Footprints } from './footprints';
 import { carLamps, carShapes, mergeGeos } from './ride';
 import type { RoadNet, Seg } from './roadnet';
+import { inPolygon } from './land';
 
 type Ground = (x: number, y: number) => number;
 const rand = (n: number, salt: number) => { const s = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -28,6 +29,9 @@ export function parkingPlan(world: World, net: RoadNet, street: Ground, ground: 
   const roads = net.roads, spots: Spot[] = [];
   const rails: number[][] = world.transit.rails.filter((r) => r.kind === 'light_rail' && !r.tunnel).flatMap((r) => Array.from({ length: r.c.length / 2 - 1 }, (_, i) => r.c.slice(i * 2, i * 2 + 4)));
   const off = (x: number, y: number, [ax, ay, bx, by]: number[]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y); };
+  const platforms = world.transit.platforms.map((p) => ({ ring: p.c, edges: Array.from({ length: p.c.length / 2 }, (_, i) => [p.c[i * 2], p.c[i * 2 + 1], p.c[(i * 2 + 2) % p.c.length], p.c[(i * 2 + 3) % p.c.length]]) }));
+  /** Would a car here, facing (hx, hy), stand on a Light Rail platform or against one? */
+  const onPlatform = (x: number, y: number, hx: number, hy: number) => platforms.some((p) => [-2.3, 0, 2.3].some((d) => inPolygon([p.ring], x + hx * d, y + hy * d) || p.edges.some((e) => off(x + hx * d, y + hy * d, e) < 1.2)));
   const keep: [number, number, number][] = [
     ...world.transit.busStops.map((s): [number, number, number] => [s.x, s.y, 15]),
     ...world.objects.filter((o) => o.kind === 'hydrant').map((o): [number, number, number] => [o.x, o.y, 5.4]),
@@ -55,7 +59,7 @@ export function parkingPlan(world: World, net: RoadNet, street: Ground, ground: 
         const both = ((side > 0 ? r.parkR : r.parkL) ?? 'yes') !== 'no' && !((side > 0 ? r.bikeR : r.bikeL) ?? 'shared').replace('shared', '');
         const room = mine + other - lanes * (tag === 'lane' ? 2.7 : LANE), fits = room >= BAY * 2 || room >= BAY && (!both || side === (r.oneway ? 1 : -1));
         const v = side * (mine - FROM_CURB), px = x - s.hy * v, py = y + s.hx * v;
-        const clear = d + 2.2 < s.len + 2 && fits && !keep.some(([a, b, q]) => Math.hypot(px - a, py - b) < q) && !rails.some((q) => off(px, py, q) < 3.1) &&
+        const clear = d + 2.2 < s.len + 2 && fits && !keep.some(([a, b, q]) => Math.hypot(px - a, py - b) < q) && !rails.some((q) => off(px, py, q) < 3.1) && !onPlatform(px, py, s.hx, s.hy) &&
           // other streets, driveways and crossings
           !net.nearest(px, py, 22, (q) => q.ri !== ri && q.drive && !roads[q.ri].bridge && !roads[q.ri].tunnel && !(roads[q.ri].name === r.name && r.name && Math.abs(q.hx * s.hx + q.hy * s.hy) > .9), (q, _, dist) => dist < q.halfW + (roads[q.ri].hw === 'service' ? 3.3 : 8.5)) &&
           !net.nearest(px, py, 12, (q) => roads[q.ri].kind === 'crossing', (q, _, dist) => dist < q.halfW + 3.8) &&

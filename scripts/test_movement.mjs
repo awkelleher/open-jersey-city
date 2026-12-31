@@ -22,7 +22,8 @@ const START = [0, -28, 90]; // a street corner in Paulus Hook
 async function open(options, hash = '') {
   const page = await browser.newPage(options);
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /WebGL|THREE/i.test(m.text()))) errors.push(m.text()); });
+  // the stand-in for the departures helper is switched off on purpose, so its own failures are expected
+  page.on('console', (m) => { if (m.location().url.startsWith('http://127.0.0.1:8788/')) return; if (m.type() === 'error' || (m.type() === 'warning' && /WebGL|THREE/i.test(m.text()))) errors.push(m.text()); });
   await page.goto(URL + hash);
   await page.waitForFunction(() => window.ob?.ready && ob.ride.models.jet.children.length, null, { timeout: 60_000 });
   return page;
@@ -909,7 +910,37 @@ async function statue() {
 }
 
 // all of them, or only those named: node scripts/test_movement.mjs rides
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+/** The live PATH sign, fed by a stand-in for the helper: nothing asked from afar, real times near it, and never old ones. */
+async function departures() {
+  const page = await open({ viewport: { width: 900, height: 600 } }, '?departures=local');
+  let asked = 0, mode = 'good';
+  await page.route('http://127.0.0.1:8788/**', (r) => {
+    asked++;
+    const now = Date.now(), seen = now - (mode === 'old' ? 400_000 : 20_000), t = (side, to, s) => ({ side, to, colours: ['D93A30'], at: now + s * 1000, seen });
+    return mode === 'down' ? r.abort() : r.fulfill({ json: { ok: true, now, trains: [t('NY', 'World Trade Center', 185), t('NY', 'World Trade Center', 10), t('NJ', 'Newark', 420), t('NJ', 'Gone', -90)] }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  const says = async (want) => { await page.waitForFunction((w) => ob.departures.lines.join('|') === w, want, { timeout: 8000 }).catch(async () => assert.fail(`the sign says ${await page.evaluate(() => ob.departures.lines.join('|'))}, not ${want}`)); };
+  await page.evaluate(() => ob.walkAt(-20, -20, 0)); await page.waitForTimeout(1500);
+  assert.equal(asked, 0, 'nothing is asked for far from the sign');
+  const spot = await page.evaluate(() => { const c = ob.departures.group.children[1].position; return [c.x, -c.z]; });
+  await page.evaluate(([x, y]) => ob.walkAt(x - 14, y, 90, .1), spot);
+  await says('NY: World Trade Center Now|NY: World Trade Center 3 min|NJ: Newark 7 min');
+  await page.waitForTimeout(2500); assert.equal(asked, 1, 'one question in half a minute');
+  const again = (m) => { mode = m; return page.evaluate(() => { ob.departures.due = 0; }); };
+  await again('down'); await page.waitForTimeout(1200); await says('NY: World Trade Center Now|NY: World Trade Center 3 min|NJ: Newark 7 min'); // still recent
+  await again('old'); await says('No live times');
+  await again('good'); await says('NY: World Trade Center Now|NY: World Trade Center 3 min|NJ: Newark 7 min');
+  await page.evaluate(() => { for (const t of ob.departures.trains) t.seen -= 600_000; }); await again('down'); await says('No live times');
+  await page.waitForFunction(() => ob.departures.state === 'failed', null, { timeout: 8000 });
+  await page.close();
+  const plain = await open({ viewport: { width: 900, height: 600 } });
+  const url = await plain.evaluate(() => ob.departures?.url ?? '');
+  assert(!url || url.startsWith('https://'), 'the sign is drawn only when a helper is connected');
+  await plain.close();
+  console.log('departures passed: nothing asked from afar, one question near the sign, old times are never shown');
+}
+
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, departures, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

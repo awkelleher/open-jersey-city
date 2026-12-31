@@ -196,7 +196,7 @@ export interface PlacesData {
 export interface MemorialFacts { id: string; x: number; y: number; ground: number; /** the way he faces, degrees anticlockwise from east */ facing: number; wide: number; deep: number; /** top of the pedestal */ base: number; top: number; wall: number[]; wallHeight: number; seats: number[][]; seatHeight: number }
 /** Positions run along `line`, which has the plaza on its left. */
 export interface StationFront {
-  id: string; ground: number; line: number[]; drum: number; revolving: number[]; doors: [number, number][]; windows: [number, number][];
+  id: string; ground: number; line: number[]; /** live departures, over the edge of the canopy (illustrative) */ sign: { at: number; z: [number, number]; wide: number }; drum: number; revolving: number[]; doors: [number, number][]; windows: [number, number][];
   canopy: { from: number; to: number; /** height at the wall */ wall: number; /** height at the outer edge */ edge: number; out: number };
   glass: { from: number; to: number; low: number; high: number; deep: number }; billboard: { from: number; to: number; z: [number, number] };
 }

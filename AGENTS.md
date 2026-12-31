@@ -11,7 +11,7 @@ Open Jersey City: a local-first 3D model of Paulus Hook and Exchange Place in Je
 
    Anything else is *illustrative* and must be labelled as such. Update `BASELINE.md` if you change a rule.
 2. **No personal data.** Do not request parcel owner names or addresses, or contact details. `npm run verify` checks parcels.
-3. **The viewer is offline at runtime.** It only fetches `public/data/*`.
+3. **The viewer is offline at runtime.** It only fetches `public/data/*`. The one exception is the live PATH sign (`src/departures.ts`), and only when `departures` in `src/config.ts` is set. Never show made-up or old times there, and never put a key in the viewer or in `helper/`.
 4. **Keep the provenance chain intact.** Every catalog entry needs source, sourceUrl, license, snapshot, featureCount, provenance and gaps.
 
 ## Commands
@@ -26,6 +26,8 @@ npm run imagery        # aerial photo → public/data/ground_ortho*.jpg (Python)
 npm run bake           # data/raw + data/derived + corrections → public/data + layers/catalog.json
 npm run test:loading   # after build: slow phone and failed downloads
 npm run test:movement  # after build: random routes, jet pack, touch controls, inspect and search
+npm run test:signs     # the helper behind the live PATH sign (add -- --live to read the real feed)
+npm run signs          # that helper on this computer, for /?departures=local
 npm run test:publish   # after build: serves it the way GitHub Pages would (add -- --share to retake public/share.jpg)
 npm run screenshots    # after build: headless Chromium, fails on console/WebGL errors
 ```
@@ -53,6 +55,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/liberty.ts`: the Statue of Liberty. `src/lookout.ts`: her name on screen and the closer look.
 - `src/landmarks.ts`: the Katyn Memorial and the front of the Exchange Place PATH station, from `landmarks` in `config/local_features.json`. Leave advertising blank.
 - `src/roofdeck.ts`: floors laid on roofs, with their doors and furniture, from `roofDecks` in `config/local_features.json`. The wall round the edge is a step of the building, so it is solid.
+- `src/departures.ts`: the live PATH sign. `helper/`: the small Cloudflare Worker that feeds it, with its own README.
 - `src/clock.ts`: the Colgate Clock. `src/boats.ts`: moored and moving boats, and `FerryRuns`, the ferries' rules without graphics.
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.

@@ -138,7 +138,7 @@ for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id ==
   const k = drawn.katyn, p = read('places.json').pois.find((q) => q.id === k?.id);
   if (k) ok(p?.drawnFrom && Math.hypot(p.x - k.x, p.y - k.y) < 2 && k.top > k.base && k.top < 11 && pts(k.wall).every(([x, y]) => Math.hypot(x - k.x, y - k.y) < 12), `the Katyn Memorial stands at its mapped place (${k.top} m tall)`);
   const s = drawn['path-front'], b = buildings.find((q) => q.id === s?.id);
-  if (s) ok(b && pts(s.line).every(([x, y]) => edgeDist(pts(b.rings[0]), x, y) < .5) && s.glass.high <= b.h && [...s.doors, ...s.windows].every(([u, v]) => v > u), 'the PATH front lies along the wall of its building');
+  if (s) ok(s.sign.z[0] > s.canopy.edge && s.sign.z[1] < s.glass.low && b && pts(s.line).every(([x, y]) => edgeDist(pts(b.rings[0]), x, y) < .5) && s.glass.high <= b.h && [...s.doors, ...s.windows].every(([u, v]) => v > u), 'the PATH front lies along the wall of its building');
   const closed = JSON.parse(fs.readFileSync('public/data/roads.json', 'utf8')).features.filter((r) => ['osm-way-328834448', 'osm-way-333171739', 'osm-way-539095156'].includes(r.id.split('~')[0]));
   ok(closed.length && closed.every((r) => r.kind === 'pedestrian'), `streets closed to cars on the map carry none: ${closed.length} pieces of Exchange Place`);
 }
@@ -476,6 +476,9 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   const code = [...walk('src'), 'index.html'].filter((f) => /\.(ts|css|html)$/.test(f));
   const net = code.filter((f) => /fetch\(\s*['"`]https?:/.test(text(f)));
   ok(!net.length, `viewer requests only its own files${few(net)}`);
+  const set = text('src/config.ts').match(/departures: '([^']*)'/)?.[1], asks = code.filter((f) => /fetch\(this\.url/.test(text(f)));
+  ok(set !== undefined && (!set || /^https:\/\/[\w.-]+\/exchange-place$/.test(set)) && asks.join() === 'src/departures.ts', `live departures: ${set ? 'connected' : 'not connected, so no outside requests'}`);
+  ok(walk('helper').every((f) => !/(api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]/i.test(text(f))), 'the helper holds no key');
 
   // Nothing from the project this was forked from, except credit and licence notices.
   const LEFTOVER = /brookline|coolidge|s\.?\s?s\.? pierce|pierceroof|massgis|massdot|massachusetts|\bmbta\b|green line|green-[cd]\b|commonwealth ave/i;

@@ -20,6 +20,8 @@
     "imagery": "python scripts/python/fetch_imagery.py && python scripts/python/bake_imagery.py && python scripts/python/bake_history_images.py",
     "test:loading": "node scripts/test_loading.mjs",
     "test:movement": "node scripts/test_movement.mjs",
+    "test:signs": "node scripts/test_departures.mjs",
+    "signs": "node helper/local.mjs",
     "test:publish": "node scripts/test_publish.mjs"
   },
   "dependencies": {

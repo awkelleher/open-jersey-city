@@ -30,6 +30,7 @@ import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
 import { roofDecks } from './roofdeck';
+import { DepartureSign, helperUrl } from './departures';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
 import { Garage } from './garage';
@@ -116,7 +117,7 @@ async function main() {
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, departures: DepartureSign | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -229,6 +230,7 @@ async function main() {
     for (const q of [clock, katyn, pathFront]) if (q) q.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
     if (decks) decks.visible = layerState.buildings;
+    if (departures) departures.group.visible = layerState.buildings;
     if (fences) fences.group.visible = layerState.parks;
     showGarages();
     if (stops) { stops.group.visible = layerState.transit; }
@@ -945,6 +947,7 @@ async function main() {
       ${CONFIG.repoUrl ? `<p>The code, the data and the list of known gaps are <a href="${esc(CONFIG.repoUrl)}" target="_blank" rel="noopener">on GitHub</a>. Something wrong? Click it and choose <b>Suggest a correction</b>.</p>` : ''}
       <h3>Credits</h3>
       <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Drawn with three.js. All are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
+      ${CONFIG.departures ? '<p>The sign at the Exchange Place PATH station shows live times from the Port Authority of New York and New Jersey, which has not reviewed or endorsed this site. They are fetched, through a small helper, only while you are near the sign.</p>' : ''}
       <h3>Layers & sources</h3>
       <table><tr><th>Layer</th><th>Source</th><th>Snapshot</th><th>Count</th><th>Licence</th></tr>
       ${(catalog?.layers || []).map((l) => `<tr><td>${esc(l.title)}<br><small class="fine">${esc(l.provenance)}</small></td><td>${esc(l.source)}</td><td>${esc(l.snapshot)}</td><td>${l.featureCount.toLocaleString()}</td><td><small>${esc(l.license)}</small></td></tr>`).join('')}
@@ -1097,6 +1100,7 @@ async function main() {
     }
     // Vehicles move first, so a passenger's view is never a frame behind the deck.
     trams?.tick(dt);
+    departures?.tick(camera.position);
     boats?.tick(dt);
     ferries?.tick(dt);
     if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) walk.follow(); // hold the viewpoint while reading or typing
@@ -1340,6 +1344,7 @@ async function main() {
     chooseFirst: () => shown[0] && choose(shown[0]),
     pickAt: pick,
     stats: () => ({ fps, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    get departures() { return departures; },
     _three: { scene, renderer, sun, camera },
     find: (re: string) => world.buildings.find((b) => b.name && new RegExp(re, 'i').test(b.name))?.id,
   };
@@ -1521,6 +1526,8 @@ async function main() {
     const known = world.places.landmarks;
     if (known?.katyn && !katyn) { katyn = new KatynMemorial(known.katyn, ground); footprints.clutter.push(katyn.blocked); scene.add(katyn.group); }
     if (known?.['path-front'] && !pathFront) { pathFront = new PathFront(known['path-front']); scene.add(pathFront.group); }
+    const helper = helperUrl(CONFIG.departures);
+    if (helper && known?.['path-front'] && !departures) { departures = new DepartureSign(known['path-front'], helper); scene.add(departures.group); }
     if (!decks) scene.add(decks = roofDecks(world.buildings));
     if (world.history && !historyWalk) {
       monument = battleMonument(world.history.monument);

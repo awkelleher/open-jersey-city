@@ -1,0 +1,10 @@
+{
+  "name": "open-jersey-city-signs",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  // the sites that may ask: the published one, and the local ones used for building and testing
+  "vars": { "SITES": "https://awkelleher.github.io http://127.0.0.1:5173 http://127.0.0.1:4173" },
+  "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Departures" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Departures"] }]
+}

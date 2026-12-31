@@ -43,6 +43,10 @@ The Katyn Memorial and the front of the Exchange Place PATH station are listed u
 
 138 Essex Street has a teak roof with a 4-foot wall around its edge and an office of white stucco along its east side, with two glass doors and no windows, from a resident's description and sketch (`roofDecks` in `config/local_features.json`). The roof is drawn flat and level with the one to its west, on the resident's word: the lidar shows lower parts at the front and back. An L-shaped couch, a fire pit, a large umbrella and potted plants stand in the open part; which corner the couch is in is from the resident, and the size, colour, number and exact place of everything else is illustrative. The office stands where the sketch puts it, straightened to run along the building; its height, 2.6 m, is estimated, and the lidar of March 2025 does not show it. The wall and the office are not counted in the height of the building. The brick and thickness of the wall, the frames of the doors and the size of the planks are illustrative.
 
+## Live PATH times
+
+The sign over the doors of the Exchange Place PATH station shows arrivals from the Port Authority's feed, read through `helper/`. It is drawn only when a helper is connected. A time is the feed's own countdown added to the moment the feed gives for it. A report older than five minutes is dropped, and the sign says "No live times" when none is left. It shows the real time of day, whatever the hour in the model. The place and look of the sign are illustrative. The trams in the model still run to no timetable.
+
 ## Sloping roofs
 
 The plain rule draws flat blocks. The Grand View, 61 Grand Street, has slate slopes and a tower with a pointed roof, so its steps are also entered in `lidarSteps`.

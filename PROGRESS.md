@@ -215,3 +215,9 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] An office of white stucco along the east side, from a resident's sketch: no windows, a glass door in the far short wall and another from the stairs near the street.
 - [x] An L-shaped couch in the back corner across from the office door, a fire pit that glows after dark, an umbrella and ten potted plants. They are not solid: you can walk through them.
 - [ ] The lidar shows lower parts at the front and back. They are not drawn.
+
+## 2026-12-30: live PATH sign
+
+- [x] A sign over the station doors with the next real trains, and the helper that feeds it. One reading of the feed serves everybody.
+- [ ] Put the helper online and set `departures` in `src/config.ts`. Until then no sign is drawn.
+- [ ] Light Rail: NJ Transit's feed needs an account and a key, and whether it covers Light Rail is not confirmed.

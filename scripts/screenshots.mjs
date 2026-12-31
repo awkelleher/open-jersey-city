@@ -23,6 +23,9 @@ const server = await preview({ root: ROOT, preview: { port: 4179, strictPort: tr
 const angle = { win32: 'd3d11', darwin: 'metal' }[process.platform];
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : [])] });
 const problems = [];
+// the helper behind the PATH sign is not asked: this stand-in has no trains, so no picture shows made-up times
+const HELPER = /^https:\/\/[\w.-]+\.workers\.dev\//;
+const quiet = (page) => page.route(HELPER, (r) => r.fulfill({ json: { ok: true, now: Date.now(), trains: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }));
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   let step = 'load';
@@ -30,6 +33,7 @@ try {
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     phone.on('console', (m) => m.type() === 'error' && problems.push(`phone: ${m.text()}`));
     phone.on('pageerror', (e) => problems.push(`phone: ${e.message}`));
+    await quiet(phone);
     await phone.goto('http://127.0.0.1:4179/');
     await phone.waitForFunction(() => window.ob?.ready, null, { timeout: 60_000 });
     await phone.waitForTimeout(2500);
@@ -58,8 +62,9 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /webgl|three/i.test(m.text()))) problems.push(`${m.type()} [${step}]: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`pageerror [${step}]: ${e.message}`));
   page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`));
-  page.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.url())) problems.push(`outside request: ${r.url()}`); });
+  page.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.url()) && !HELPER.test(r.url())) problems.push(`outside request: ${r.url()}`); });
   const t0 = Date.now();
+  await quiet(page);
   await page.goto('http://127.0.0.1:4179/');
   await page.waitForFunction(() => window.ob?.coarseReady);
   const first = Date.now() - t0;
@@ -378,6 +383,7 @@ try {
   step = 'first flight';
   const flight = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   flight.on('pageerror', (e) => problems.push(`first flight: ${e.message}`));
+  await quiet(flight);
   await flight.goto('http://127.0.0.1:4179/');
   await flight.waitForFunction(() => window.ob?.ready, null, { timeout: 60_000 });
   const shaders = () => flight.evaluate(() => window.ob._three.renderer.info.programs.length);

@@ -6,7 +6,7 @@ Last updated: 2026-12-31
 
 ## Started, needs a next step
 
-- [ ] **Turn on the live PATH sign.** The sign and its helper are built. The helper needs a Cloudflare account to run on; then its address goes into `departures` in `src/config.ts`. Steps are in [helper/README.md](helper/README.md).
+- [x] **Turn on the live PATH sign.** The helper runs on Cloudflare since 2026-12-31 and the sign asks it for real trains. How to take it down is in [helper/README.md](helper/README.md).
 - [ ] **Refresh the event boards.** The last event listed is on January 23, 2027. New ones are added by hand in `config/events.json`.
 - [ ] **Check the rest of the business list.** 341 possible places outside Paulus Hook, including around Grove Street, have not been narrowed down or checked. Many will be closed or duplicates.
 - [ ] **Name the blank storefronts.** 201 and 213 Washington; 217, 219 and 221 Warren; 137 and 161 Grand; 99 Greene; the foot of Sussex. 67 Greene may now be covered by IMUR Gallery.

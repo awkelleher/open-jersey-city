@@ -9,7 +9,7 @@ export const CONFIG: { repoUrl: string; modes: Mode[]; departures: string; stati
    */
   repoUrl: 'https://github.com/awkelleher/open-jersey-city',
   /** Address of the helper for live PATH times (helper/README.md). Empty: no sign, and no outside requests. */
-  departures: '',
+  departures: 'https://open-jersey-city-signs.fridge-dashboard.workers.dev/exchange-place',
   /**
    * National Weather Service stations for "Right now", nearest first; the next is asked when one has no fresh reading.
    * They are asked only after a visitor turns it on. Empty: the time and date only.

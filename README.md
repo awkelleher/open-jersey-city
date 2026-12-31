@@ -21,7 +21,7 @@ npm run dev        # http://127.0.0.1:5173/
 
 `--depth 1` skips old versions of the screenshots, which are most of the project's size.
 
-The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests, unless you connect the live PATH sign ([helper/README.md](helper/README.md)). Links open only when you click them.
+The baked data is in the repository, so nothing else is needed. The viewer makes no outside requests, with two exceptions: near the Exchange Place PATH station it asks for the next trains ([helper/README.md](helper/README.md)), and "Right now" asks the National Weather Service once you turn it on. Links open only when you click them.
 
 - **Orbit** by dragging, **zoom** with the wheel, **search** an address, street or landmark.
 - **Click** a building, street, park, pier or the water to see its record and sources.

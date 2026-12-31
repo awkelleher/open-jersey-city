@@ -219,7 +219,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-30: live PATH sign
 
 - [x] A sign over the station doors with the next real trains, and the helper that feeds it. One reading of the feed serves everybody.
-- [ ] Put the helper online and set `departures` in `src/config.ts`. Until then no sign is drawn.
+- [x] Put the helper online and set `departures` in `src/config.ts` (2026-12-31).
 - [ ] Light Rail: NJ Transit's feed needs an account and a key, and whether it covers Light Rail is not confirmed.
 
 ## 2026-12-30: Light Rail riders

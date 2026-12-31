@@ -24,6 +24,8 @@ async function open(options, hash = '') {
   page.on('pageerror', (e) => errors.push(e.message));
   // the stand-in for the departures helper is switched off on purpose, so its own failures are expected
   page.on('console', (m) => { if (m.location().url.startsWith('http://127.0.0.1:8788/')) return; if (m.type() === 'error' || (m.type() === 'warning' && /WebGL|THREE/i.test(m.text()))) errors.push(m.text()); });
+  // the published helper is not asked by tests; this stand-in has no trains to show
+  await page.route('https://*.workers.dev/**', (r) => r.fulfill({ json: { ok: true, now: Date.now(), trains: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }));
   await page.goto(URL + hash);
   await page.waitForFunction(() => window.ob?.ready && ob.ride.models.jet.children.length, null, { timeout: 60_000 });
   return page;

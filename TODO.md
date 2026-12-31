@@ -52,7 +52,7 @@ Last updated: 2026-12-31
 
 - [ ] **For-sale signs on buildings.** Needs a listings service with an account and key, and its terms checked first. Buildings link to Zillow for now.
 - [ ] **Ratings beside the restaurant menu icon.** Needs a source that allows its ratings to be shown.
-- [ ] **Live light rail times.** Needs an NJ Transit account, and it is not confirmed that their feed covers the light rail.
+- [ ] **Live light rail times.** Waiting for NJ Transit to approve a developer account (asked for on 2026-12-31). Then: put the key in the helper as a Cloudflare secret, never in the code; check that the feed covers Exchange Place and Essex Street; add signs on the platforms.
 - [ ] **Grow the map.** The rest of downtown first, then the whole city.
 
 ## Ideas, not decided

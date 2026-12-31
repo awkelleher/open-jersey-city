@@ -13,7 +13,7 @@ export const norm = (s: string) => s.toLowerCase()
 const trimCity = (s: string) => s.replace(/(\S.*?)[,\s]+jersey\s+city\b(?:[,\s]+(?:nj|new\s+jersey))?(?:[,\s]+\d{5}(?:-\d{4})?)?\s*$/i, '$1')
   .replace(/(\S.*?)[,\s]+(?:nj|new\s+jersey)(?:[,\s]+\d{5}(?:-\d{4})?)?\s*$/i, '$1');
 
-const RANK: Record<string, number> = { neighborhood: 0, landmark: 1, transit: 1, waterfront: 1, park: 1, street: 2, building: 3, address: 4, place: 5 };
+const RANK: Record<string, number> = { neighborhood: 0, landmark: 1, neighbor: 1, transit: 1, waterfront: 1, park: 1, street: 2, building: 3, address: 4, place: 5 };
 export interface Match { entries: SearchEntry[]; note?: string }
 
 export class SearchIndex {
@@ -21,6 +21,9 @@ export class SearchIndex {
   constructor(entries: SearchEntry[]) {
     this.rows = entries.map((e) => ({ e, names: [norm(e[0]), ...(e[6] ? [norm(e[6]), norm(`${e[0]} ${e[6]}`)] : [])] })); // the last form lets words come from both names
   }
+
+  /** Someone to be found besides the places. */
+  add(e: SearchEntry) { this.rows.push({ e, names: [norm(e[0]), ...(e[6] ? [norm(e[6])] : [])] }); }
 
   private match(q: string, limit: number) {
     const words = q.split(' '), scored: [number, SearchEntry][] = [];

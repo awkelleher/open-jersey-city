@@ -1035,11 +1035,22 @@ async function main() {
       : '<li class="empty">No match in Paulus Hook or Exchange Place. Try a street name.</li>';
     results.hidden = false;
   }
+  /** Stand a few steps in front of one of the two pigs, wherever its walk has taken it. */
+  function meetPig(i: number) {
+    const s = people?.pigs[i];
+    if (!s || !people!.pigsOut(minutes)) return toast('The pig is home for the night. Try between 7 am and 9 pm.');
+    for (const [ahead, side] of [[4.8, 0], [4.8, .6], [4.8, -.6], [3.4, 0], [3, .6], [3, -.6], [-3, 0]]) {
+      const x = s.x + s.hx * ahead + s.hy * side, y = s.y + s.hy * ahead - s.hx * side;
+      if (standable(x, y)) return walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, innerHeight > innerWidth ? -.42 : -.3);
+    }
+    walkAt(s.x, s.y);
+  }
   let choice = {};
   function choose(e: SearchEntry) {
     results.hidden = true;
     input.value = e[0];
     input.blur();
+    if (e[4]?.startsWith('pig-')) return meetPig(+e[4].slice(4));
     pendingSearch = !buildings && e[4]?.startsWith('bldg-') ? e[4] : null;
     if (e[4]?.startsWith('parcel-') && !idIndex.has(e[4])) {
       // tax lots load on demand: show the lot once it is here, unless something else was chosen meanwhile
@@ -1591,6 +1602,10 @@ async function main() {
       people.cap = PEOPLE_CAP[atmosphere.quality]; people.range = PEOPLE_RANGE[atmosphere.quality];
       for (const g of garages) g.seats().forEach((s) => people!.seat(s));
       people.deploy(world.life.robots);
+      if (world.life.pigs) {
+        people.drove(world.life.pigs, -60, -55);
+        world.life.pigs.each.forEach((p, i) => searchIdx?.add([`Potbellied pig, ${p.look}`, 'neighbor', 0, 0, `pig-${i}`, 'Out for a walk', 'Pot belly pigs']));
+      }
       scene.add(people.group);
       wildlife = new Wildlife(world, roadNet, standable, (x, y) => land.wet(x, y), streetSurface, (x, y) => footprints.inside(x, y));
       scene.add(wildlife.group);

@@ -80,6 +80,27 @@
     "source": "Local knowledge",
     "date": "2026-12-30"
   },
+  "pigs": {
+    "name": "The potbellied pigs",
+    "each": [
+      {
+        "look": "black",
+        "owner": "man"
+      },
+      {
+        "look": "spotted",
+        "owner": "woman"
+      }
+    ],
+    "hours": [
+      7,
+      21
+    ],
+    "note": "A resident says two potbellied pigs live in the neighborhood and are walked on leashes. One belongs to a man and the other to a woman, so they are out separately.",
+    "illustrative": "the pigs' looks and harnesses, which pig is whose, their hours, routes and speed, and what their owners look like",
+    "source": "Local knowledge",
+    "date": "2026-12-31"
+  },
   "robots": {
     "name": "Avride delivery robots",
     "count": 16,

@@ -6,14 +6,14 @@ import type { StreetLife } from './data';
 import { lampLit } from './env';
 import { contactMaterial, contactPlane, contactTexture } from './contact';
 import { ENV } from './env';
-import { breeds, dogLeg, dogTail, farFigure, KIDS, umbrella, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
+import { breeds, dogLeg, dogTail, farFigure, KIDS, pigs, umbrella, Wardrobe, type Figure, type Hold, type Look, type Pose } from './figures';
 import { inPolygon } from './land';
 import type { RoadNet } from './roadnet';
 import { robotParts, WHEEL, type Bot } from './robots';
 import { Footways } from './route';
 
 type Ground = (x: number, y: number) => number;
-export type Company = 'dog' | 'stroller' | 'kid';
+export type Company = 'dog' | 'stroller' | 'kid' | 'pig';
 /** What a walking party of each kind brings, repeated for as many as the share asks for. */
 const COMPANY: Company[][] = [['dog'], ['stroller'], ['kid'], ['dog'], ['stroller'], ['dog'], ['kid'], ['dog'], ['stroller', 'kid'], ['dog', 'kid'], ['stroller'], ['dog'], ['kid'], ['dog'], ['stroller', 'dog'], ['kid'], ['dog'], ['stroller'], ['dog'], ['kid']];
 const GROWN: Look[] = ['student', 'medical_female', 'young_professional', 'older', 'resident', 'parent_stroller'];
@@ -115,6 +115,23 @@ export class Pedestrians {
       }
     }
   }
+  /** The neighbourhood's two pigs, each out with its own person. They take the places of two dogs near (x, y), well apart, so that the share of parties with company stays as it is. */
+  drove(pigs: NonNullable<StreetLife['pigs']>, x: number, y: number) {
+    const fit = this.parties.filter((p) => p.home && p.people.length === 1 && p.company.join() === 'dog' && !this.parties.some((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) < 14)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    this.pigHours = pigs.hours;
+    for (const [i, { owner }] of pigs.each.entries()) {
+      const s = fit.find((p) => this.pigs.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > 150));
+      if (!s) return;
+      s.company = ['pig']; s.pace = 0.72; s.people[0].look = owner === 'man' ? 'student' : 'resident';
+      s.dog!.breed = this.kit.breeds.length - pigs.each.length + i; s.dog!.coat = 1 + i;
+      this.settle(s);
+      this.pigs.push(s);
+    }
+  }
+  /** in the order of `pigs.each` */
+  pigs: Party[] = [];
+  private pigHours: [number, number] = [0, 24];
+  pigsOut(minutes: number) { const h = (minutes / 60) % 24; return h >= this.pigHours[0] && h < this.pigHours[1]; }
   /** Delivery robots, spread over the neighbourhood's sidewalks. */
   deploy(robots: StreetLife['robots']) {
     const roll = dice(20261231), list = this.ways.flatMap((ways, a) => ways.filter((w) => a < w.to && this.inHome[a] && this.inHome[w.to] && w.kind === 'sidewalk' && w.half > 0.3).map((w) => ({ a, w }))), total = list.reduce((n, q) => n + q.w.len, 0);
@@ -270,7 +287,7 @@ export class Pedestrians {
     s.hx = Math.cos(face); s.hy = Math.sin(face);
     // stand still for you, or for the dog
     let go = s.pace * Math.max(0.15, Math.cos(Math.min(1.4, Math.abs(off))));
-    if (player) { const ax = player.x - s.x, ay = player.y - s.y, d = Math.hypot(ax, ay), reach = s.company.includes('stroller') ? 2 : 1.1; if (d < reach && (ax * s.hx + ay * s.hy) / (d || 1) > 0.8) go = 0; }
+    if (player) { const ax = player.x - s.x, ay = player.y - s.y, d = Math.hypot(ax, ay), reach = s.company[0] === 'pig' ? 3.2 : s.company.includes('stroller') ? 2 : 1.1; if (d < reach && (ax * s.hx + ay * s.hy) / (d || 1) > 0.8) go = 0; }
     const b = s.bot;
     if (b) {
       if (b.wait > 0) { b.wait -= dt; go = 0; }
@@ -300,7 +317,9 @@ export class Pedestrians {
     if (!d) return;
     d.roam += dt;
     const nose = s.company.includes('stroller') ? 0.35 : 0.85, idle = s.v < 0.2;
-    const [tx, ty] = this.slot(s, nose + Math.sin(d.roam * 0.6) * 0.28 + (idle ? Math.sin(d.roam * 1.1) * 0.3 : 0), d.side * (0.52 + Math.sin(d.roam * 0.37) * 0.14));
+    let beside = d.side * (.52 + Math.sin(d.roam * .37) * .14);
+    if (s.company[0] === 'pig') { const edge = this.way(s).half + .12; beside = Math.max(-edge - s.right, Math.min(edge - s.right, beside)); } // off the curb and the parked cars
+    const [tx, ty] = this.slot(s, nose + Math.sin(d.roam * 0.6) * 0.28 + (idle ? Math.sin(d.roam * 1.1) * 0.3 : 0), beside);
     const dx = tx - d.x, dy = ty - d.y, gap = Math.hypot(dx, dy);
     if (gap > 4) { d.x = tx; d.y = ty; }
     const v = Math.min(gap * 3.2, s.pace * 2);
@@ -333,7 +352,7 @@ export class Pedestrians {
       this.group.add(m);
       return m;
     };
-    const dogs = breeds(), far = farFigure(), robot = robotParts();
+    const dogs = [...breeds(), ...pigs()], far = farFigure(), robot = robotParts();
     // the same kind of material throughout, so that robots need no shader of their own
     const shell = mat.clone(), glow = mat.clone();
     shell.roughness = 0.42;
@@ -343,7 +362,7 @@ export class Pedestrians {
     const shade = many(contactPlane(1, 1, 0.022), 160, 'walker-shade', contactMaterial(contactTexture(1, 0.05, 1), 0.6));
     shade.receiveShadow = false;
     return {
-      breeds: dogs, bodies: dogs.map((b) => many(b.body, 90, `dog-${b.name}`)), legs: many(dogLeg(), 900, 'dog-legs'), tails: many(dogTail(), 220, 'dog-tails'),
+      breeds: dogs, bodies: dogs.map((b) => many(b.body, b.own ? 1 : 90, `dog-${b.name}`)), legs: many(dogLeg(), 900, 'dog-legs'), tails: many(dogTail(), 220, 'dog-tails'),
       top: many(far.top, 300, 'far-tops'), leg: many(far.leg, 600, 'far-legs'), head: many(far.head, 300, 'far-heads'), shade, bots,
       leash: many(new T.CylinderGeometry(0.0055, 0.0055, 1, 5).translate(0, 0.5, 0).setAttribute('color', new T.Float32BufferAttribute(new Float32Array(200 * 3).fill(1), 3)), 500, 'leashes'),
       brolly: many(umbrella(), 120, 'umbrellas'),
@@ -388,7 +407,7 @@ export class Pedestrians {
     const h = (minutes / 60) % 24, i = Math.floor(h), f = h - i;
     this.hourly = (HOURS[i] * (1 - f) + HOURS[(i + 1) % 24] * f) * (1 - 0.6 * ENV.uWet.value) * (1 - 0.35 * ENV.uSnow.value);
     this.working = h >= this.shift[0] && h < this.shift[1];
-    const wide = this.range + 25, about = [...this.parties, ...this.robots, ...this.guests].filter((s) => (s.bot ? this.working : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
+    const wide = this.range + 25, about = [...this.parties, ...this.robots, ...this.guests].filter((s) => (s.bot ? this.working : s.company[0] === 'pig' ? this.pigsOut(minutes) : s.rank < this.hourly) && Math.abs(s.x - x) < wide && Math.abs(s.y - y) < wide), close = (s: Party) => Math.abs(s.x - x) < CLOSE && Math.abs(s.y - y) < CLOSE;
     this.near = about.filter(close);
     this.about = about;
     this.frame++;
@@ -483,14 +502,16 @@ export class Pedestrians {
     const d = s.dog;
     if (!d || !this.frustum.intersectsSphere(S.set(A.set(d.x, d.z + 0.4, -d.y), 1.5))) return;
     const b = k.breeds[d.breed], coat = b.coats[d.coat % b.coats.length], stir = Math.min(1, d.speed / 0.6);
-    M.makeRotationY(d.yaw).setPosition(d.x, d.z + Math.abs(Math.sin(d.phase)) * 0.012 * stir, -d.y);
-    this.add(k.bodies[d.breed], M, coat);
+    // pigs waddle, and root about when they stand
+    if (b.own) M.makeRotationFromEuler(E.set((1 - stir) * .05 * (1 + Math.sin(d.roam * 2.3)), d.yaw, Math.sin(d.phase) * .05 * stir, 'YXZ')); else M.makeRotationY(d.yaw);
+    M.setPosition(d.x, d.z + Math.abs(Math.sin(d.phase)) * 0.012 * stir, -d.y);
+    this.add(k.bodies[d.breed], M, b.own ? 0xffffff : coat);
     b.legs.forEach(([x, y, z], i) => {
       N.makeRotationX(Math.sin(d.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.48 * stir).scale(A.set(b.thick, b.hip, b.thick)).setPosition(x, y, z);
       this.add(k.legs, N.premultiply(M), coat);
     });
     if (b.tail) { N.makeRotationY(Math.sin(d.roam * (stir > 0.5 ? 7 : 12)) * 0.45).scale(A.setScalar(b.tailSize)).setPosition(...b.tail); this.add(k.tails, N.premultiply(M), coat); }
-    if (first.far < 45) this.add(k.shade, N.makeRotationY(d.yaw).scale(A.set(b.hip * 1.1, 1, b.hip * 2.4)).setPosition(d.x, d.z, -d.y));
+    if (first.far < 45) this.add(k.shade, N.makeRotationY(d.yaw).scale(A.set(b.hip * (b.own ? 2.2 : 1.1), 1, b.hip * (b.own ? 4.4 : 2.4))).setPosition(d.x, d.z, -d.y));
     if (first.far > 90) return;
     // a leash that hangs a little
     const from = palm((first.hold && !kid ? first.hold : d.side) as 1 | -1, new T.Vector3()), to = new T.Vector3(...b.collar).applyMatrix4(M), last = from.clone(), at = new T.Vector3(), parts = 6;

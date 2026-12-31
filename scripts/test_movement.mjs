@@ -649,6 +649,17 @@ async function streetLife() {
       s.bot.wait = 9; ob.walkAt(...at(-5), Math.atan2(s.hx, s.hy) * 180 / Math.PI); await frames(5); out.robotsDrawn = k.count;
       s.bot.wait = 0; for (let i = 0; i < 40; i++) P.walk(s, .05, { x: at(1)[0], y: at(1)[1] }); out.robotStops = s.v;
       ob.setTime(3 * 60); await frames(5); out.robotsAtNight = k.count; }
+    // the two pigs: each with its own person, off the roadway, found by a search, glad to stop for you, and home at night
+    { ob.setTime(13 * 60); out.pigs = { found: ob.search('pot belly pigs'), looks: P.pigs.map((s) => s.people[0].look), apart: Math.hypot(P.pigs[0].x - P.pigs[1].x, P.pigs[0].y - P.pigs[1].y), each: [], night: [] };
+      const row = [...P.group.children].filter((m) => /^dog-pig/.test(m.name));
+      for (const [i, s] of P.pigs.entries()) {
+        const p = { home: s.home, far: 0, off: 0, seen: 0 };
+        P.near = [s]; for (let k = 0; k < 2400; k++) { P.walk(s, .05, null); P.place(s, .05); if (k % 20 || k < 60) continue; p.seen++; p.far = Math.max(p.far, Math.hypot(s.dog.x - s.x, s.dog.y - s.y)); if (!P.open(s.dog.x, s.dog.y)) p.off++; }
+        ob.search('pot belly pigs'); document.querySelectorAll('#search-results li[data-i]')[i].dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); await frames(10);
+        p.drawn = row[i].count; p.away = Math.hypot(cam.position.x - s.x, -cam.position.z - s.y);
+        for (let k = 0; k < 80; k++) P.walk(s, .05, { x: s.x + s.hx * 2.8, y: s.y + s.hy * 2.8 }); p.stops = s.v; out.pigs.each.push(p);
+        ob.setTime(3 * 60); await frames(5); out.pigs.night.push(row[i].count); ob.setTime(13 * 60);
+      } }
     ob.setTime(3 * 60); await frames(5); out.night = share();
     ob.setTime(14 * 60); ob.setLayer('people', false); await frames(3); out.hidden = P.group.visible; ob.setLayer('people', true);
     // walk straight in from the street, up to the bar
@@ -668,6 +679,7 @@ async function streetLife() {
   for (const w of r.walks) assert(w.parties > 10 && w.stuck === 0 && w.shut / w.seen < 0.01, `walkers keep moving and out of walls: ${JSON.stringify(w)}`);
   assert(r.robots.robots === 16 && !r.robots.shut && r.robots.off < r.robots.seen * .01 && r.robots.least > 12, `robots keep to the sidewalks and keep going: ${JSON.stringify(r.robots)}`);
   assert(r.robotsDrawn > 0 && r.robotStops < .05 && r.robotsAtNight === 0, `robots are drawn, stop for you and go home at night: ${JSON.stringify([r.robotsDrawn, r.robotStops, r.robotsAtNight])}`);
+  { const p = r.pigs; assert(p.found.length === 2 && new Set(p.looks).size === 2 && p.apart > 100 && p.each.length === 2 && p.each.every((q) => q.home && q.far < 2.2 && q.off < q.seen * .02 && q.drawn === 1 && q.away < 7 && q.stops < .05) && p.night.join() === '0,0', `the two pigs: ${JSON.stringify(p)}`); }
   assert(r.inside.out < -3 && r.inside.out > -5.3 && Math.abs(r.inside.height) < 0.1, `you can walk in as far as the bar: ${JSON.stringify(r.inside)}`);
   assert(r.shut.out > 0 && r.table.out > 1.5 && r.wall.out > 0 && !r.through.length, `the closed door, tables and walls are solid: ${JSON.stringify([r.shut, r.table, r.wall, r.through])}`);
   assert(/garage door/.test(r.record) && /Local knowledge/i.test(r.record) && /Illustrative/i.test(r.record), 'the record says where the open front comes from');

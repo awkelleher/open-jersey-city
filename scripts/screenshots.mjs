@@ -324,6 +324,7 @@ try {
     const s = window.ob.people.parties.filter((q) => q.home && q.company.includes('kid') && q.dog).sort((a, b) => Math.hypot(a.x + 60, a.y + 60) - Math.hypot(b.x + 60, b.y + 60))[0];
     window.ob.walkAt(s.x + s.hx * 6 + s.hy * 0.9, s.y + s.hy * 6 - s.hx * 0.9, Math.atan2(-s.hx, -s.hy) * 180 / Math.PI - 8, -0.08);
   });
+  await shot('73-pig', () => { window.ob.setTime(13 * 60); const s = window.ob.people.pigs[1], x = s.x + s.hx * 3.4 - s.hy * .7, y = s.y + s.hy * 3.4 + s.hx * .7; window.ob.walkAt(x, y, Math.atan2(s.x + s.hx * .8 - x, s.y + s.hy * .8 - y) * 180 / Math.PI, -.38); });
   await shot('55-sussex-street', () => window.ob.walkAt(22, -55.3, 99, 0.02));
   await shot('56-sussex-brick', () => window.ob.walkAt(84, -56.5, 30, 0.1));
   await shot('59-grand-street', () => { const b = window.ob.world.buildings.find((b) => b.address === '104 Grand Street'), f = window.ob.buildings.facades, s = f.stoops.find((s) => window.ob.world.buildings[s.bi] === b), x = s.w.ax + s.w.dx * s.mid + s.w.dy * 10 - s.w.dx * 7, y = s.w.ay + s.w.dy * s.mid - s.w.dx * 10 - s.w.dy * 7; window.ob.walkAt(x, y, (Math.atan2(s.w.ax + s.w.dx * s.mid - x, s.w.ay + s.w.dy * s.mid - y) * 180 / Math.PI + 360) % 360, 0.14); });

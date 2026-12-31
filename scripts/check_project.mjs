@@ -430,9 +430,10 @@ const history = read('history.json'), told = JSON.parse(text('config/history_tou
   ok(ends.length > 10 && !ends.some(([x, y]) => wetHere(x, y)), `fences stand on land: ${ends.filter(([x, y]) => wetHere(x, y)).length} of ${ends.length} points in the water`);
 }
 {
-  const { people, robots, venues } = read('street_life.json'), said = (f) => f.source && /^\d{4}-\d\d-\d\d$/.test(f.date);
+  const { people, robots, pigs, venues } = read('street_life.json'), said = (f) => f.source && /^\d{4}-\d\d-\d\d$/.test(f.date);
   ok(said(people) && venues.every((v) => said(v) && v.about && v.illustrative), 'street life says who described it, when, and what is illustrative');
   ok(said(robots) && robots.illustrative && robots.count > 0 && robots.count <= 40, `${robots.name}: says who described them, when, and what is illustrative`);
+  ok(said(pigs) && pigs.illustrative && pigs.each.length === 2 && pigs.each.map((p) => p.owner).sort().join() === 'man,woman' && pigs.hours[0] < pigs.hours[1], `${pigs.name}: two, and what is known about them is told from what is made up`);
   ok(people.share === 0.9 && people.elsewhere >= 0 && people.elsewhere <= 1 && people.elsewhereSrc === 'illustrative', `${people.share * 100}% of parties in ${people.area} have a dog, a stroller or a child`);
   const ring = people.ring.flatMap((v, i) => (i % 2 ? [] : [[v, people.ring[i + 1]]])), walks = roads.filter((r) => r.kind === 'sidewalk');
   ok(walks.filter((r) => pointInPolygon([r.c[0], r.c[1]], [ring])).length > 20, `${people.area} has sidewalks to walk on`);

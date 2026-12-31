@@ -282,3 +282,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] The skyline after dark follows a resident's photograph: dark towers with lit office floors, scattered home windows, a few lit crowns, One World Trade Center's mast, lamps along the shore and their reflections in the river (all illustrative).
 - [x] The moon, placed and shaped by the real date and time, and clouds at night.
+
+## 2026-12-31: the pigs
+
+- [x] The neighborhood's two potbellied pigs, out on leashes by day, each with its own person. Search for "pigs" to meet them. Their looks are made up until someone sends a photograph.

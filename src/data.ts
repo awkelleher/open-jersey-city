@@ -253,6 +253,8 @@ export interface StreetLife {
   people: { area: string; areaSrc: Provenance; areaWhy: string; ring: number[]; share: number; elsewhere: number; elsewhereSrc: Provenance; note: string; source: string; date: string };
   /** sidewalk delivery robots; how many and when they are out is illustrative */
   robots: { name: string; count: number; hours: [number, number]; note: string; illustrative: string; source: string; date: string };
+  /** the neighbourhood's two pigs, each walked on a leash by its own person; everything but that is illustrative */
+  pigs?: { name: string; /** one owner each; they walk separately */ each: { look: string; owner: 'man' | 'woman' }[]; hours: [number, number]; note: string; illustrative: string; source: string; date: string };
   venues: Venue[];
 }
 

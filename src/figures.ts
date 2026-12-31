@@ -373,10 +373,30 @@ export class Clay {
     const g = new T.CylinderGeometry(rb, ra, len, sides, 3).translate(0, len / 2, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(UP, d.normalize())).translate(...a);
     return this.add(g, c);
   }
-  done() { return mergeGeometries(this.parts); }
+  /** One smooth skin through upright ovals, each [z, top, bottom, half width], coloured point by point. */
+  hull(rings: number[][], colour: (x: number, y: number, z: number) => number, sides = 20, between = 3) {
+    const pos: number[] = [], col: number[] = [], index: number[] = [], c = new T.Color(), n = (rings.length - 1) * between;
+    const path = [0, 1, 2, 3].map((q) => new T.SplineCurve(rings.map((r, i) => new T.Vector2(i, r[q]))));
+    for (let i = 0; i <= n; i++) {
+      const [z, top, low, wide] = path.map((p) => p.getPoint(i / n).y);
+      for (let j = 0; j < sides; j++) {
+        const a = j / sides * Math.PI * 2, x = Math.sin(a) * wide, y = (top + low) / 2 + Math.cos(a) * (top - low) / 2;
+        pos.push(x, y, z); c.set(colour(x, y, z)).toArray(col, col.length);
+        const b = (j + 1) % sides;
+        if (i < n) index.push(i * sides + j, (i + 1) * sides + j, i * sides + b, i * sides + b, (i + 1) * sides + j, (i + 1) * sides + b);
+      }
+    }
+    const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)).setIndex(index);
+    g.computeVertexNormals(); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    this.parts.push(g);
+    return this;
+  }
+  /** any other shape, not indexed or not as the rest are */
+  piece(g: T.BufferGeometry, c: number) { return this.add(g, c, 0); }
+  done() { return mergeGeometries(this.parts.some((g) => !g.index) ? this.parts.map((g) => (g.index ? g.toNonIndexed() : g)) : this.parts); }
 }
 
-export interface Breed { name: string; body: T.BufferGeometry; hip: number; legs: [number, number, number][]; thick: number; tail: [number, number, number] | null; tailSize: number; collar: [number, number, number]; coats: number[] }
+export interface Breed { name: string; body: T.BufferGeometry; hip: number; legs: [number, number, number][]; thick: number; tail: [number, number, number] | null; tailSize: number; collar: [number, number, number]; coats: number[]; /** the body has colours of its own; the coat is for legs and tail */ own?: boolean }
 const NOSE = 0x0b0a0a, EYE = 0x050404;
 /** Coats multiply the colours below, so white takes the coat as it is. */
 export function breeds(): Breed[] {
@@ -411,6 +431,33 @@ export function breeds(): Breed[] {
     { name: 'bulldog', body: frenchie.done(), hip: 0.2, legs: legs(0.074, 0.2, 0.1, -0.13), thick: 1.05, tail: null, tailSize: 0, collar: [0, 0.32, 0.15], coats: [0xb99470, 0x4a4746, 0xe6d9c6, 0x7b7f86] },
     { name: 'terrier', body: terrier.done(), hip: 0.18, legs: legs(0.045, 0.18, 0.13, -0.18), thick: 0.72, tail: [0, 0.27, -0.24], tailSize: 0.6, collar: [0, 0.31, 0.22], coats: [0xf1ebdf, 0x8a5a34, 0x3a332f, 0xc7a578] },
   ];
+}
+/** The two potbellied pigs: a sway back, a belly near the ground, short legs, a flat snout and small upright ears. Colours are made up. */
+export function pigs(): Breed[] {
+  const pig = (name: string, size: number, hide: number, belly: number, snout: number, ear: number, strap: number, patch?: number): Breed => {
+    const k = size, c = new Clay(0.0016), at = (x: number, y: number, z: number): [number, number, number] => [x * k, y * k, z * k];
+    const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number, colour: number, tilt = 0, roll = 0, fine = 16) => c.ball(...at(x, y, z), rx * k, ry * k, rz * k, colour, tilt, roll, fine);
+    // one skin from rump to snout: [ahead, back, belly, half width]
+    c.hull([[-.36, .335, .30, .02], [-.345, .40, .235, .075], [-.29, .445, .17, .125], [-.2, .448, .112, .152], [-.09, .415, .064, .17], [.03, .41, .058, .174], [.13, .438, .098, .163], [.21, .455, .15, .146], [.28, .462, .175, .13], [.345, .47, .19, .117], [.4, .462, .205, .104], [.44, .425, .215, .086], [.47, .378, .228, .066], [.495, .356, .24, .056], [.51, .35, .246, .053]].map((r) => r.map((q) => q * k)), (x, y, z) => {
+      if (patch !== undefined && Math.sin(x * 13 / k + 1.1) + Math.sin(z * 11.5 / k + .7) * 1.15 + Math.sin(y * 9 / k) * .5 > 1.05) return patch;
+      return y < .19 * k ? belly : hide;
+    });
+    ball(0, .298, .511, .0525, .0515, .011, snout);
+    for (const q of [1, -1]) ball(q * .062, .245, .39, .052, .062, .07, patch === undefined ? hide : belly, 0, 0, 14); // jowls
+    for (const q of [1, -1]) {
+      ball(q * .02, .302, .5205, .0095, .013, .004, NOSE, 0, 0, 8);
+      ball(q * .069, .378, .432, .0125, .0125, .0125, EYE, 0, 0, 8); ball(q * .067, .396, .43, .021, .011, .018, hide, .3, 0, 8);
+      ball(q * .068, .482, .352, .038, .058, .011, ear, -.25, -q * .35, 12); ball(q * .068, .478, .362, .025, .042, .008, snout, -.25, -q * .35, 10);
+    }
+    for (const [y, z, rx, ry, lean] of [[.268, .10, .170, .176, 0], [.318, .245, .143, .148, .12]]) { // harness: round the chest and the neck
+      const g = new T.TorusGeometry(1, .055, 6, 26).scale(rx * k, ry * k, .13 * k).rotateX(lean).translate(...at(0, y, z)).toNonIndexed(); c.piece(g, strap);
+    }
+    c.limb(at(0, .444, .1), at(0, .466, .245), .013 * k, .013 * k, strap, 6);
+    ball(0, .456, .11, .012, .012, .012, 0xb9bcc0, 0, 0, 8);
+    const w = .083 * k, y = .19 * k;
+    return { name, body: c.done(), hip: y, legs: [[w, y, .165 * k], [-w, y, .165 * k], [w, y, -.215 * k], [-w, y, -.215 * k]], thick: 1.2 * k, tail: at(0, .385, -.335), tailSize: .62 * k, collar: at(0, .462, .11), coats: [hide], own: true };
+  };
+  return [pig('pig-black', 1, 0x2d2b2d, 0x3a3738, 0x5b4c4c, 0x353234, 0xc23b34), pig('pig-spotted', .9, 0xcdb3a8, 0xd9beb2, 0xd99f98, 0xb8968c, 0x2f7f8c, 0x46403f)];
 }
 /** A leg hanging from its hip, 1 m long before scaling, with a paw. */
 export const dogLeg = () => new Clay().limb([0, 0.06, 0], [0, -0.5, -0.02], 0.052, 0.031).limb([0, -0.48, -0.02], [0, -0.97, 0.01], 0.031, 0.024).ball(0, -0.95, 0.03, 0.034, 0.05, 0.052).done();

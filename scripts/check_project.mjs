@@ -117,7 +117,7 @@ for (const [layer, arr, re] of [['buildings', buildings, /^bldg-([wr]\d+|lot-[\d
 // ---------------------------------------------------------------- buildings
 const badB = buildings.filter((f) => !Array.isArray(f.rings) || f.rings[0].length < 6 || !f.rings.flat().every(Number.isFinite) || !finite(f.h, f.base, f.gnd, f.footprintM2, ...f.c) || f.h <= 0 || f.h > 400 || !['measured', 'estimated', 'verified'].includes(f.hProv) || !f.hSource || !f.osm?.id === !f.outline);
 ok(!badB.length, `buildings schema valid (${badB.length} bad)${few(badB)}`);
-const badT = buildings.filter((f) => f.tiers && (f.tiers.some((t) => !finite(t.z0, t.h) || t.h < t.z0 || t.h > f.h + 0.05 || (t.rings && t.rings.some((r) => r.length < 6 || !r.every(Number.isFinite)))) || Math.abs(Math.max(...f.tiers.map((t) => t.h), ...(f.facade?.roofs ?? []).map((r) => r.top)) - f.h) > 0.11 || f.tiers[0].z0 !== 0));
+const badT = buildings.filter((f) => f.tiers && (f.tiers.some((t) => !finite(t.z0, t.h) || t.h < t.z0 || (t.h > f.h + 0.05 && !t.by) || (t.rings && t.rings.some((r) => r.length < 6 || !r.every(Number.isFinite)))) || Math.abs(Math.max(...f.tiers.filter((t) => !t.by).map((t) => t.h), ...(f.facade?.roofs ?? []).map((r) => r.top)) - f.h) > 0.11 || f.tiers[0].z0 !== 0));
 ok(!badT.length, `building steps start at the ground and top out at the building height (${badT.length} bad)${few(badT)}`);
 const floating = buildings.filter((f) => f.tiers?.some((t) => t.rings && !pts(t.rings[0]).some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 3)));
 ok(!floating.length, `every step sits on its own footprint (${floating.length} do not)${few(floating)}`);
@@ -141,6 +141,18 @@ for (const g of AREA.lidarUnfinished ?? []) ok(buildings.some((f) => f.osm.id ==
   if (s) ok(b && pts(s.line).every(([x, y]) => edgeDist(pts(b.rings[0]), x, y) < .5) && s.glass.high <= b.h && [...s.doors, ...s.windows].every(([u, v]) => v > u), 'the PATH front lies along the wall of its building');
   const closed = JSON.parse(fs.readFileSync('public/data/roads.json', 'utf8')).features.filter((r) => ['osm-way-328834448', 'osm-way-333171739', 'osm-way-539095156'].includes(r.id.split('~')[0]));
   ok(closed.length && closed.every((r) => r.kind === 'pedestrian'), `streets closed to cars on the map carry none: ${closed.length} pieces of Exchange Place`);
+}
+for (const d of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).roofDecks ?? []) {
+  const f = buildings.find((q) => q.id === d.building), w = f?.tiers?.find((t) => t.by);
+  ok(f?.deck?.source && f.deck.why && w && w.z0 === f.h && Math.abs(w.h - f.h - d.wall) < .02 && pts(f.deck.ring).every(([x, y]) => inRing(pts(f.rings[0]), x, y) && edgeDist(pts(f.rings[0]), x, y) > .2), `roof floor and wall from a resident lie inside the edge of the roof: ${d.building}`);
+  const rooms = f?.tiers?.filter((t) => t.by).slice(1) ?? [], on = (x, y, r) => inRing(r, x, y) || edgeDist(r, x, y) < .05;
+  ok(rooms.length === (d.rooms ?? []).length && rooms.every((t) => pts(t.rings[0]).every(([x, y]) => on(x, y, pts(f.deck.ring)))) && f.deck.doors.every((q) => pts(q.line).every(([x, y]) => rooms.some((t) => edgeDist(pts(t.rings[0]), x, y) < .05))), `rooms on the roof stand inside its wall, with their doors in their walls: ${d.building}`);
+  const g = f?.deck?.furniture;
+  if (g) {
+    const [ox, oy, px, py] = g.corner, l = Math.hypot(px - ox, py - oy), ex = (px - ox) / l, ey = (py - oy) / l, at = ([u, v]) => [ox + ex * u + ey * v, oy + ey * u - ex * v];
+    const spots = [g.pit, g.umbrella.pole, ...g.plants, ...g.couch.flatMap(([a, b, c, e]) => [[a, b], [c, b], [c, e], [a, e]])].map(at);
+    ok(spots.every(([x, y]) => inRing(pts(f.deck.ring), x, y) && !rooms.some((t) => inRing(pts(t.rings[0]), x, y))), `furniture on the roof stands on its open floor: ${spots.length} spots`);
+  }
 }
 for (const g of AREA.lidarSteps ?? []) {
   const f = buildings.find((q) => q.osm.id === g.osm), area = (r) => Math.abs(pts(r).reduce((s, [x, y], i, l) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0) / 2);

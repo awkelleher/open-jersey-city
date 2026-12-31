@@ -871,7 +871,15 @@ async function plaza() {
   // no car, parked or moving, on the part that is closed to them
   const cars = await page.evaluate(() => { let n = 0; for (let x = 368; x < 394; x += .5) for (let y = 128; y < 153; y += .5) if (ob.parked.blocked(x, y) || ob.driving.blocked(x, y)) n++; return n; });
   assert.equal(cars, 0, 'no cars on the plaza');
-  console.log('plaza passed: the memorial stops you, no cars around it');
+  // the wall and the office on the roof of 138 Essex Street keep you on the deck, whichever way you walk
+  for (const heading of [80, 170, 260, 350]) {
+    await page.evaluate((h) => { ob.rideAt('jet', -259.3, -156, h); ob.ride.z = 18.5; }, heading);
+    await page.keyboard.down('q'); await page.waitForTimeout(1200); await page.keyboard.up('q');
+    await page.keyboard.down('w'); await page.waitForTimeout(3500); await page.keyboard.up('w');
+    const r = await page.evaluate(() => { const b = ob.world.buildings.find((q) => q.deck); return { z: ob.ride.z, want: b.gnd + b.h, landed: ob.ride.landed, x: ob.ride.x, y: ob.ride.y }; });
+    assert(r.landed && Math.abs(r.z - r.want) < .1 && Math.hypot(r.x + 259.3, r.y + 156) > 1, `you stay on the walled roof: ${heading} ${JSON.stringify(r)}`);
+  }
+  console.log('plaza passed: the memorial stops you, no cars around it; a walled roof keeps you on it');
   await page.close();
 }
 

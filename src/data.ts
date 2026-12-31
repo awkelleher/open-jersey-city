@@ -84,7 +84,9 @@ export interface Building extends Correctable {
   stories?: number;
   footprintM2: number;
   /** Measured steps above ground, lowest first. No rings means the whole footprint. */
-  tiers?: { z0: number; h: number; rings?: number[][] }[];
+  tiers?: { z0: number; h: number; rings?: number[][]; /** told by a resident, not measured, and not counted in `h` */ by?: 'resident'; /** where its walls differ from the rest of the building */ material?: Facade['wall']; colour?: string }[];
+  /** A floor laid on the roof, inside a wall round its edge, in metres. */
+  deck?: { floor: 'teak'; wall: number; ring: number[]; /** each along its wall, with the open roof on the left */ doors: { to: string; line: number[] }[]; furniture?: RoofFurniture; source: string; date: string; why: string };
   survey?: { p95: number; p99: number; max: number; points: number };
   /** why a person should check this building */
   review?: string;
@@ -197,6 +199,12 @@ export interface StationFront {
   id: string; ground: number; line: number[]; drum: number; revolving: number[]; doors: [number, number][]; windows: [number, number][];
   canopy: { from: number; to: number; /** height at the wall */ wall: number; /** height at the outer edge */ edge: number; out: number };
   glass: { from: number; to: number; low: number; high: number; deep: number }; billboard: { from: number; to: number; z: [number, number] };
+}
+/** Placed from `corner` (a point, then one a metre along the first wall): metres along that wall, then metres out from it, to its right. */
+export interface RoofFurniture {
+  corner: number[]; /** an L: the first part has its back to the first wall, the second to the other */ couch: [number, number, number, number][]; pit: [number, number];
+  umbrella: { pole: [number, number]; middle: [number, number]; radius: number; height: number };
+  plants: [number, number, 'tree' | 'shrub' | 'grass', number][];
 }
 export interface ClockFacts { id: string; x: number; y: number; ground: number; width: number; top: number; facing: number; dial: number; minuteHand: number; hourHand: number }
 

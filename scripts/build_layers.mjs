@@ -772,6 +772,24 @@ for (const p of pois) {
 }
 // A corrected height replaces the measured steps, which described the old one.
 for (const b of buildings) if (b.corrections?.some((c) => c.fields.includes('height_m'))) b.tiers = undefined;
+// Roofs with a floor and a wall round the edge, from a resident. The wall stands on the roof, so the height of the building stays the height of its roof.
+for (const { building, wall, rooms = [], furniture, ...k } of LOCAL.roofDecks ?? []) {
+  const b = buildings.find((q) => q.id === building), THICK = .3;
+  if (!b || b.tiers || b.rings.length > 1) throw new Error(`config/local_features.json roofDecks: ${building} must be a building with one flat roof and no courtyard`);
+  const p = pairs(b.rings[0]), n = p.length, turn = Math.sign(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % n]; return s + x * v - u * y; }, 0));
+  // each wall moved in by its thickness, then joined at the corners
+  const side = p.map(([x, y], i) => { const [u, v] = p[(i + 1) % n], l = Math.hypot(u - x, v - y), dx = (u - x) / l, dy = (v - y) / l; return { x: x - dy * THICK * turn, y: y + dx * THICK * turn, dx, dy }; });
+  const inner = side.map((s, i) => {
+    const q = side[(i + n - 1) % n], cross = q.dx * s.dy - q.dy * s.dx;
+    if (Math.abs(cross) < .05) return [s.x, s.y];
+    const t = ((s.x - q.x) * s.dy - (s.y - q.y) * s.dx) / cross;
+    return [q.x + q.dx * t, q.y + q.dy * t];
+  }).flat().map((v) => Math.round(v * 100) / 100);
+  b.tiers = [{ z0: 0, h: b.h }, { z0: b.h, h: Math.round((b.h + wall) * 100) / 100, rings: [b.rings[0], inner], by: 'resident' }];
+  const local = (line) => line.flatMap(([lon, lat]) => project(lon, lat)).map((v) => Math.round(v * 100) / 100);
+  for (const r of rooms) b.tiers.push({ z0: b.h, h: Math.round((b.h + r.height) * 100) / 100, rings: [local(r.ring)], by: 'resident', material: r.material, colour: r.colour });
+  b.deck = { ...k, wall, ring: inner, doors: rooms.flatMap((r) => r.doors.map((d) => ({ to: d.to, line: local(d.line) }))), furniture: furniture && { ...furniture, corner: local(furniture.corner) } };
+}
 
 // ---------------------------------------------------------------- facades
 // Which walls face a street: walk out from each wall until a street is met or another building is in the way.

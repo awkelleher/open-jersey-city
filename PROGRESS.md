@@ -207,3 +207,11 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] The plaza end of Exchange Place is closed to cars, as the map says. Parked cars had been drawn around the memorial.
 - [ ] The tall light poles, flagpoles, flower beds and umbrellas on the plaza are not drawn.
 - [ ] The other three sides of the station, and the elevator across the plaza, have not been photographed.
+
+## 2026-12-30: roof of 138 Essex Street
+
+- [x] One flat roof, level with the roof on its west side, from a resident's correction.
+- [x] Teak over the whole roof and a 4-foot wall around the edge. You cannot walk through the wall.
+- [x] An office of white stucco along the east side, from a resident's sketch: no windows, a glass door in the far short wall and another from the stairs near the street.
+- [x] An L-shaped couch in the back corner across from the office door, a fire pit that glows after dark, an umbrella and ten potted plants. They are not solid: you can walk through them.
+- [ ] The lidar shows lower parts at the front and back. They are not drawn.

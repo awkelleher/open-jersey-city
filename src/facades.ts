@@ -12,7 +12,7 @@ import { ENV, GLSL_COMMON } from './env';
 
 type Ring = [number, number][];
 /** One prism of a building, in data coordinates and metres above sea level. */
-export interface Block { rings: Ring[]; bottom: number; top: number }
+export interface Block { rings: Ring[]; bottom: number; top: number; /** told by a resident: no windows, no cornice */ plain?: boolean; /** where it differs from the building */ wall?: string; colour?: string }
 
 const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7, panel: 8 };
 const ROOF = 10, TRIM = 11;
@@ -223,6 +223,7 @@ export class FacadeLayer {
     for (const r of f.roofs ?? []) this.slopes(bi, r, detail, f.roofs!.filter((q) => q !== r && q.eave > r.eave));
     for (const block of this.blocks[bi]) {
       const onGround = block.bottom < b.gnd;
+      const tint = block.colour ? new THREE.Color(block.colour) : colour;
       const plant = !onGround && b.h > 35 && block.top - block.bottom < 15 && block.top >= b.gnd + b.h - .2 && area(block.rings[0]) < .22 * b.footprintM2; // rooftop plant rooms have no windows
       block.rings.forEach((ring, hole) => {
         const walls = wallsOf(ring);
@@ -231,15 +232,15 @@ export class FacadeLayer {
           const nx = w.dy, ny = -w.dx, angle = Math.atan2(ny, nx) * 180 / Math.PI;
           // Where a higher step rises straight from this wall, windows carry on and there is no cornice between.
           const mx = w.ax + w.dx * w.len / 2 - nx * .4, my = w.ay + w.dy * w.len / 2 - ny * .4;
-          const roofline = this.blocks[bi].reduce((z, o) => (o.top > z && within(o.rings, mx, my) ? o.top : z), block.top), eave = roofline - b.gnd, last = roofline < block.top + .3;
+          const roofline = this.blocks[bi].reduce((z, o) => (o.top > z && !o.plain && within(o.rings, mx, my) ? o.top : z), block.top), eave = roofline - b.gnd, last = roofline < block.top + .3;
           // A lower roof in front hides the bottom of this wall; a wall that simply carries on up from below has none.
           const below = !onGround && within([this.outlines(bi)], w.ax + w.dx * w.len / 2 + nx * .4, w.ay + w.dy * w.len / 2 + ny * .4);
           const street = facing(angle), rear = !!f.faces && turned(f.faces[0] + 180, angle) < 38;
           const touching = [.2, .5, .8].filter((t) => this.footprints.at(w.ax + w.dx * w.len * t + nx * .6, w.ay + w.dy * w.len * t + ny * .6, bi) >= 0).length >= 2;
-          const blank = b.open || plant || (low || f.kind === 'tenement') && (touching || !!f.faces && !street && !rear) || touching && !street && b.h < 35;
+          const blank = b.open || plant || !!block.plain || (low || f.kind === 'tenement') && (touching || !!f.faces && !street && !rear) || touching && !street && b.h < 35;
           const bays = Math.max(1, Math.round(w.run / p.bay)), bw = w.run / bays;
           const ww = Math.min(bw * p.wide, p.max);
-          const cornice = street && CORNICED.has(f.kind) && !plant && last && eave > 5;
+          const cornice = street && CORNICED.has(f.kind) && !plant && !block.plain && last && eave > 5;
           const venue = onGround && !hole ? this.venues.get(bi) : undefined, mid = venue && (venue.front.x - w.ax) * w.dx + (venue.front.y - w.ay) * w.dy;
           const gate = venue && nx * venue.front.nx + ny * venue.front.ny > .95 && mid! > 0 && mid! < w.len ? { from: mid! - venue.door.width / 2, to: mid! + venue.door.width / 2 } : null;
           let flags = (blank || gate ? BLANK : 0) | (cornice ? CORNICE : 0) | (street ? STREET : 0) | (f.basement && !f.shopSrc ? BASEMENT : 0) | (f.style && f.style !== 'greek' && hash(bi, 5) < .6 ? ARCH : 0);
@@ -249,8 +250,8 @@ export class FacadeLayer {
           let at = 0;
           const quad = (u0: number, u1: number, extra: number, bottom = block.bottom) => {
             if (u1 - u0 < .01) return;
-            const A = [MAT[f.wall], floor, ground, eave], B = [bi, flags | extra, p.style, bw], W = [ww, p.sill * floor, p.tall * floor, below ? block.bottom - b.gnd : -9];
-            const v = (u: number, z: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, z, nx, ny, 0, w.u + u, z - b.gnd, A, B, W, colour);
+            const A = [MAT[block.wall ?? f.wall], floor, ground, block.colour ? 99 : eave], B = [bi, flags | extra, p.style, bw], W = [ww, p.sill * floor, p.tall * floor, below ? block.bottom - b.gnd : -9];
+            const v = (u: number, z: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, z, nx, ny, 0, w.u + u, z - b.gnd, A, B, W, tint);
             v(u0, bottom); v(u1, bottom); v(u1, block.top); v(u0, bottom); v(u1, block.top); v(u0, block.top);
           };
           if (f.zones && !gate) {

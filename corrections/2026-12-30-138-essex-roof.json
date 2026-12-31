@@ -1,0 +1,16 @@
+{
+  "about": "The roof of 138 Essex Street, from a resident.",
+  "corrections": [
+    {
+      "id": "c-20261230-138-essex-roof",
+      "target": "bldg-w403591623",
+      "set": {
+        "height_m": 14.1
+      },
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident says the roof is flat and even with the roof next to it",
+      "date": "2026-12-30",
+      "note": "The height puts it level with the roof on its west side, 16.9 m above sea level in the lidar. The lidar of March 2025 reads 14.2 m here, with lower parts of about 11.1 m at the front and back that are not drawn."
+    }
+  ]
+}

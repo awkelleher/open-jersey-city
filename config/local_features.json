@@ -332,6 +332,47 @@
       "date": "2026-12-30"
     }
   ],
+  "roofDecks": [
+    {
+      "building": "bldg-w403591623",
+      "date": "2026-12-30",
+      "source": "A resident's description and sketch",
+      "floor": "teak",
+      "wall": 1.22,
+      "rooms": [
+        {
+          "name": "office",
+          "height": 2.6,
+          "material": "stucco",
+          "colour": "#f3f0e9",
+          "ring": [[-74.0405625, 40.7135031], [-74.0405442, 40.7135011], [-74.040543, 40.7135081], [-74.0405287, 40.7135072], [-74.0404997, 40.7136503], [-74.0405319, 40.713654]],
+          "doors": [
+            {"to": "the office", "line": [[-74.0405278, 40.7136535], [-74.0405167, 40.7136523]]},
+            {"to": "the stairs down", "line": [[-74.0405582, 40.7135244], [-74.0405565, 40.7135328]]}
+          ]
+        }
+      ],
+      "furniture": {
+        "corner": [[-74.0405788, 40.7136912], [-74.0405671, 40.7136898]],
+        "couch": [[0.12, 0.12, 3.2, 1.02], [0.12, 1.02, 1.02, 3.3]],
+        "pit": [2.95, 2.9],
+        "umbrella": {"pole": [0.55, 3.85], "middle": [1.5, 1.65], "radius": 1.8, "height": 2.45},
+        "plants": [
+          [3.75, 0.45, "tree", 1.0],
+          [6.85, 0.5, "shrub", 1.1],
+          [4.05, 4.3, "grass", 1.0],
+          [0.42, 5.6, "shrub", 0.8],
+          [0.4, 6.5, "grass", 1.15],
+          [0.42, 10.4, "tree", 1.1],
+          [0.4, 11.3, "shrub", 0.65],
+          [0.42, 15.6, "grass", 1.0],
+          [4.05, 16.1, "tree", 0.9],
+          [0.5, 18.7, "shrub", 1.15]
+        ]
+      },
+      "why": "A teak surface over the whole roof, a wall 4 feet high around its edge, and an office of white stucco along the east side. It has no windows and two glass doors: its own in the short wall at the far end, and the one from the stairs near the street. An L-shaped couch stands in the back corner across from the office door, with a fire pit, a large umbrella and potted plants. The office is placed from a resident's sketch. The size, colour and exact place of the furniture, the number and kind of the plants, the height of the office, the frames of the doors, the brick and thickness of the wall round the roof and the size of the planks are guesses."
+    }
+  ],
   "landmarks": [
     {
       "id": "katyn",

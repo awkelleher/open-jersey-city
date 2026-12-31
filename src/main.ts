@@ -29,6 +29,7 @@ import { Lookout } from './lookout';
 import { Boats, Ferries } from './boats';
 import { ColgateClock } from './clock';
 import { KatynMemorial, PathFront } from './landmarks';
+import { roofDecks } from './roofdeck';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
 import { Garage } from './garage';
@@ -115,7 +116,7 @@ async function main() {
   let infill: Awaited<ReturnType<typeof buildMissingWalks>>;
   let paving: Awaited<ReturnType<typeof buildPaving>> | undefined, parked: ParkedCars | undefined, driving: Driving | undefined;
   let streets: Awaited<ReturnType<typeof buildStreets>>;
-  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
+  let transit: THREE.Group | undefined, waterfront: Waterfront | undefined, trams: Trams | undefined, boats: Boats | undefined, ferries: Ferries | undefined, clock: ColgateClock | undefined, katyn: KatynMemorial | undefined, pathFront: PathFront | undefined, decks: THREE.Group | undefined, backdrop: Backdrop | undefined, stations: ReturnType<typeof buildStations> | undefined;
   let roadNet: RoadNet, traffic: TrafficSim | undefined, labels: LabelLayer;
   let footprints: Footprints, land: Land, buildings: BuildingLayer, walk: WalkControls, ride: RideControls;
   let trees: TreeLayer | undefined, objects: StreetObjects | undefined, stops: ReturnType<typeof buildStops> | undefined;
@@ -227,6 +228,7 @@ async function main() {
     if (ferries) ferries.group.visible = layerState.boats || passenger.aboard?.carrier === ferries;
     for (const q of [clock, katyn, pathFront]) if (q) q.group.visible = layerState.buildings;
     if (monument) monument.visible = layerState.buildings;
+    if (decks) decks.visible = layerState.buildings;
     if (fences) fences.group.visible = layerState.parks;
     showGarages();
     if (stops) { stops.group.visible = layerState.transit; }
@@ -1519,6 +1521,7 @@ async function main() {
     const known = world.places.landmarks;
     if (known?.katyn && !katyn) { katyn = new KatynMemorial(known.katyn, ground); footprints.clutter.push(katyn.blocked); scene.add(katyn.group); }
     if (known?.['path-front'] && !pathFront) { pathFront = new PathFront(known['path-front']); scene.add(pathFront.group); }
+    if (!decks) scene.add(decks = roofDecks(world.buildings));
     if (world.history && !historyWalk) {
       monument = battleMonument(world.history.monument);
       historyWalk = new HistoryWalk(world.history, ground, {

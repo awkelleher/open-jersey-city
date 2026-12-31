@@ -1,6 +1,22 @@
 {
   "applied": [
     {
+      "id": "c-20261230-138-essex-roof",
+      "date": "2026-12-30",
+      "method": "local-knowledge",
+      "source": "Local knowledge: a resident says the roof is flat and even with the roof next to it",
+      "note": "The height puts it level with the roof on its west side, 16.9 m above sea level in the lidar. The lidar of March 2025 reads 14.2 m here, with lower parts of about 11.1 m at the front and back that are not drawn.",
+      "fields": [
+        "height_m"
+      ],
+      "target": "bldg-w403591623",
+      "layer": "buildings",
+      "set": {
+        "h": 14.1
+      },
+      "file": "corrections/2026-12-30-138-essex-roof.json"
+    },
+    {
       "id": "c-20261230-my-mexico",
       "date": "2026-12-30",
       "method": "local-knowledge",

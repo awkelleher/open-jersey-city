@@ -106,7 +106,7 @@ export function renderInspector(sel: Selection, world: World): string {
       const heightBadge = b.hProv === 'verified' ? badge('verified', 'Height: community-verified') : b.hProv === 'measured' ? badge('measured', 'Height: measured') : badge('estimated', 'Height: estimated');
       const title = b.name || b.address || 'Building';
       const f = b.facade, recorded = { measured: 'recorded', estimated: 'estimated', verified: 'community-verified' };
-      const steps = [...new Set(b.tiers?.filter((t) => t.h > t.z0).map((t) => Math.round(t.h)))].sort((p, q) => p - q);
+      const steps = [...new Set(b.tiers?.filter((t) => t.h > t.z0 && !t.by).map((t) => Math.round(t.h)))].sort((p, q) => p - q);
       return `
         <div class="insp-kind">${b.open ? (b.footprintM2 < 20 ? 'Shelter' : 'Station canopy') : 'Building'}</div>
         <h2 class="insp-title">${esc(title)}</h2>
@@ -117,6 +117,7 @@ export function renderInspector(sel: Selection, world: World): string {
         ${b.open ? '' : forSale(b, world)}
         ${b.outline ? section('Outline', `<p>${esc(b.outline.why)}</p>`, `${esc(b.outline.source)}, ${esc(b.outline.date)}.`) : ''}
         ${b.review ? section('Needs a check', `<p>${esc(b.review)}</p>`) : ''}
+        ${b.deck ? section('On the roof', `<p>${esc(b.deck.why)}</p>`, `${esc(b.deck.source)}, ${esc(b.deck.date)}.`) : ''}
         ${section('Form', kv([
           ['Height', `${num(b.h, 1)} m <small>(${num(b.h / 0.3048, 0)} ft)</small>`],
           ['Height source', esc(b.hSource)],

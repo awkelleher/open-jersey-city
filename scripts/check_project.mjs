@@ -427,6 +427,7 @@ const history = read('history.json'), told = JSON.parse(text('config/history_tou
   const { fences } = read('fences.json'), wetHere = (x, y) => wet(x, y) && !pierAt(x, y);
   ok(fences.every((f) => f.source && /^\d{4}-\d\d-\d\d$/.test(f.date) && f.heightSrc && f.height > 0.5 && f.height < 3), 'every fence says who described it, when, and how its height is known');
   const ends = fences.flatMap((f) => f.pieces.flatMap((c) => c.flatMap((v, i) => (i % 2 ? [] : [[v, c[i + 1]]]))));
+  ok(fences.reduce((s, f) => s + f.metres, 0) > 4000, 'the railing follows the whole waterfront');
   ok(ends.length > 10 && !ends.some(([x, y]) => wetHere(x, y)), `fences stand on land: ${ends.filter(([x, y]) => wetHere(x, y)).length} of ${ends.length} points in the water`);
 }
 {

@@ -210,7 +210,11 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 
 ## Waterfront fences
 
-No public dataset records them. `config/local_features.json` lists those described by someone who knows the place, with a date. Each follows the mapped shoreline, 0.3 m inside its edge, between two named features. It opens where a mapped dock or path meets the shore. The height is as described (*estimated*). Pickets, posts and colour are illustrative.
+No public dataset records them. `config/local_features.json` lists those described by someone who knows the place, with a date. Each follows the mapped shoreline, 0.3 m inside its edge, between two named features. It opens where a mapped dock or path meets the shore. The height is as described (*estimated*).
+
+A resident says the same railing stands wherever the land meets the water. So `fence-hudson-waterfront` follows every mapped shore on the Jersey City side, from the end of the basin's fence to the north edge of the area, and the edges of the fixed piers. It leaves out seams between two water outlines and places where a building stands at the edge. The boatyards west of the basin and Liberty State Park have none, because nobody has described them. On the rocky banks of Morris Canal Peninsula Park the real railing may stand farther back than the mapped waterline.
+
+For both fences, pickets, posts and colour are illustrative.
 
 ## Street life
 

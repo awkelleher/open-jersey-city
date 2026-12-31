@@ -295,3 +295,7 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 
 - [x] The speed, street and height card is gone on phones. Its notices still show, such as how to take off from a roof. Computers keep the card.
 - [x] Inspect and Leave a note are a slim column on the right edge. Held sideways, a phone keeps them in a row at the left.
+
+## 2026-12-31: the railing along the whole waterfront
+
+- [x] The iron railing by the basin now carries on round Morris Canal Peninsula Park, past the Colgate Clock and Exchange Place to the north edge of the area, and round the piers: 3.7 km more. It opens at gangways and paths, and every pier and ferry landing can still be reached on foot.

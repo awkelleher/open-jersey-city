@@ -316,6 +316,7 @@ try {
   await shot('50-history-way', () => { window.ob.walkAt(-60, -150, 100); document.querySelector('#story [data-act=back]').click(); });
   await page.evaluate(() => { window.ob.history.end(); window.ob.setMode('atlas'); });
   await shot('51-waterfront-fence', () => { window.ob.setMode('atlas'); window.ob.walkAt(-318, -284, 165); });
+  await shot('75-railing-exchange-place', () => { window.ob.walkAt(362, -60, 20, -.08); });
   await shot('52-lobster-garage', () => { window.ob.setTime(14 * 60); window.ob.walkAt(-75, -123, 3, 0.02); });
   await shot('53-lobster-garage-bar', () => window.ob.walkAt(-75.6, -113.6, 2, -0.03));
   // step in front of the nearest family on a sidewalk

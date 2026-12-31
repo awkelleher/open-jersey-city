@@ -13,6 +13,23 @@
       "shore": "osm-relation-2788561",
       "source": "Local knowledge",
       "date": "2026-12-30"
+    },
+    {
+      "id": "fence-hudson-waterfront",
+      "name": "Waterfront fence",
+      "material": "iron",
+      "height": 1.22,
+      "heightSrc": "estimated",
+      "heightWhy": "the same railing as by the Morris Canal Basin, described as probably about 4 ft high; not measured",
+      "about": "A resident says this railing runs along the whole waterfront, wherever the land meets the water. It is drawn on the Jersey City side, from the end of the basin's fence past the Colgate Clock to the north edge of the area, and round the fixed piers. Not in Liberty State Park.",
+      "shores": [
+        { "water": "osm-relation-2788561", "from": "osm-node-6579162051", "to": { "lat": 40.711672, "lon": -74.033719 } },
+        { "water": "osm-relation-22293706" },
+        { "water": "osm-relation-2389611", "from": { "lat": 40.711672, "lon": -74.033719 }, "to": { "lat": 40.720526, "lon": -74.031373 } }
+      ],
+      "piers": true,
+      "source": "Local knowledge",
+      "date": "2026-12-31"
     }
   ],
   "people": {

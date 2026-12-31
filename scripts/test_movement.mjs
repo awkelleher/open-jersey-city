@@ -397,7 +397,7 @@ async function speedAndFence() {
       const [ax, ay, bx, by] = c.slice(i, i + 4), len = Math.hypot(bx - ax, by - ay);
       if (len < 6) continue;
       const mx = (ax + bx) / 2, my = (ay + by) / 2, n = [(by - ay) / len, (ax - bx) / len], k = ob.land.wet(mx + n[0], my + n[1]) ? 1 : -1;
-      const x = mx - n[0] * k * 3, y = my - n[1] * k * 3;
+      const back = ob.land.fenced(mx - n[0] * k * 3, my - n[1] * k * 3, 1) ? 1.3 : 3, x = mx - n[0] * k * back, y = my - n[1] * k * back; // a gangway is narrow
       if (ob.footprints.inside(x, y) || ob.land.wet(x, y)) continue;
       ob.walkAt(x, y, Math.atan2(n[0] * k, n[1] * k) * 180 / Math.PI);
       ob.walk.keys.add('KeyW'); ob.walk.keys.add('ShiftLeft');
@@ -406,6 +406,22 @@ async function speedAndFence() {
       out.stood++;
       if ((cam.x - mx) * n[0] * k + (-cam.z - my) * n[1] * k > 0 && ob.land.fenced(cam.x, -cam.z, 1)) out.crossed.push([mx, my]);
     }
+    // the ferry pier and the clock's shore can still be reached on foot: every spot within the railing
+    const flood = (x0, y0, x1, y1, sx, sy, fence) => {
+      const st = .3, w = Math.ceil((x1 - x0) / st), h = Math.ceil((y1 - y0) / st), seen = new Uint8Array(w * h), q = [Math.round((sy - y0) / st) * w + Math.round((sx - x0) / st)];
+      seen[q[0]] = 1;
+      while (q.length) {
+        const k = q.pop(), i = k % w, j = (k - i) / w;
+        for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+          if (u < 0 || v < 0 || u >= w || v >= h || seen[v * w + u]) continue;
+          const x = x0 + u * st, y = y0 + v * st;
+          if (ob.footprints.inside(x, y) || ob.land.wet(x, y) || (fence && ob.land.fenced(x, y))) continue;
+          seen[v * w + u] = 1; q.push(v * w + u);
+        }
+      }
+      return seen.reduce((s, v) => s + v, 0);
+    };
+    out.reach = [[360, -200, 485, -120, 368, -150], [220, -380, 360, -260, 300, -345]].map((a) => +(flood(...a, true) / flood(...a, false)).toFixed(2));
     // over the fence and down onto it by jet pack: never stuck there
     const [fx, fy] = ob.world.fences[0].pieces[0];
     ob.rideAt('jet', fx, fy, 0); ob.ride.z = ob.groundAt(fx, fy) + 6; ob.ride.landed = false;
@@ -419,6 +435,7 @@ async function speedAndFence() {
   });
   for (const m of ['walk', 'bike', 'jet']) assert(Math.abs(r.top[`${m} fast`] / r.top[m] - 3) < 0.35, `Shift is 3× on ${m}: ${JSON.stringify(r.top)}`);
   assert(r.stood > 10 && !r.crossed.length, `nobody walks through the fence: ${JSON.stringify(r.crossed)}`);
+  assert(r.reach.every((v) => v > .88), `the railing cuts nobody off: ${r.reach}`);
   assert(r.freed > 0.3, 'a pilot who lands on the fence can leave it');
   assert.match(r.record, /Waterfront fence[\s\S]*Local knowledge[\s\S]*estimated[\s\S]*4 ft/i);
   await page.close();

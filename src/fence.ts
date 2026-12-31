@@ -5,7 +5,7 @@ import type { Fence } from './data';
 import { pairs } from './data';
 import { Solid } from './waterfront';
 
-const IRON = 0x1b1e20, POST = 2.4, PICKET = 0.115, STRETCH = 24;
+const IRON = 0x1b1e20, POST = 2.4, PICKET = 0.115, STRETCH = 24, REACH = 220;
 const NEAR = 65; // past this, bars this thin only flicker, so a faint sheet stands in for them
 
 /** Cut a line into pieces no longer than `max`. */
@@ -20,23 +20,34 @@ function* sections(c: number[], max: number) {
 export class Fences {
   group = new THREE.Group();
   readonly pickables: THREE.Mesh[] = [];
-  private stretches: { at: THREE.Vector3; bars: THREE.Mesh; sheet: THREE.Mesh }[] = [];
+  private stretches: { at: THREE.Vector3; bars: THREE.Mesh }[] = [];
 
   constructor(fences: Fence[], ground: (x: number, y: number) => number) {
     const iron = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, envMapIntensity: 0.5 });
     const faint = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.6, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    faint.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.a *= smoothstep(${NEAR - 14}., ${NEAR + 6}., length(vViewPosition));`); };
     this.group.name = 'fences';
     fences.forEach((f, index) => {
-      const frame = new Solid();
-      let bars = new Solid(), sheet = new Solid(), run = 0, sum = new THREE.Vector3(), parts = 0;
+      let frame = new Solid(), sheet = new Solid(), long = 0;
+      let bars = new Solid(), run = 0, sum = new THREE.Vector3(), parts = 0;
+      /** The bars, in short stretches: only those near you are drawn. */
       const close = () => {
         if (!parts) return;
-        const b = new THREE.Mesh(bars.geometry(), iron), s = new THREE.Mesh(sheet.geometry(), faint);
+        const b = new THREE.Mesh(bars.geometry(), iron);
+        this.group.add(b);
+        this.stretches.push({ at: sum.divideScalar(parts), bars: b });
+        [bars, run, sum, parts] = [new Solid(), 0, new THREE.Vector3(), 0];
+      };
+      /** Posts, rails and the sheet, in long ones. */
+      const finish = () => {
+        if (!long) return;
+        const m = new THREE.Mesh(frame.geometry(), iron), s = new THREE.Mesh(sheet.geometry(), faint);
+        m.castShadow = m.receiveShadow = true;
+        m.name = f.id;
         s.userData.fence = index;
         this.pickables.push(s);
-        this.group.add(b, s);
-        this.stretches.push({ at: sum.divideScalar(parts), bars: b, sheet: s });
-        [bars, sheet, run, sum, parts] = [new Solid(), new Solid(), 0, new THREE.Vector3(), 0];
+        this.group.add(m, s);
+        [frame, sheet, long] = [new Solid(), new Solid(), 0];
       };
       const foot = (x: number, y: number) => ground(x, y) + 0.07; // the wall's coping
       for (const c of f.pieces) {
@@ -66,22 +77,16 @@ export class Fences {
           sum.add(new THREE.Vector3((ax + bx) / 2, za, -(ay + by) / 2));
           parts++;
           if ((run += len) >= STRETCH) close();
+          if ((long += len) >= REACH) finish();
         }
         post(end[0], end[1], a);
         close();
       }
-      const m = new THREE.Mesh(frame.geometry(), iron);
-      m.castShadow = m.receiveShadow = true;
-      m.name = f.id;
-      this.group.add(m);
+      finish();
     });
   }
 
   update(eye: THREE.Vector3) {
-    for (const s of this.stretches) {
-      const near = s.at.distanceToSquared(eye) < NEAR * NEAR;
-      s.bars.visible = near;
-      s.sheet.visible = !near;
-    }
+    for (const s of this.stretches) s.bars.visible = s.at.distanceToSquared(eye) < NEAR * NEAR;
   }
 }

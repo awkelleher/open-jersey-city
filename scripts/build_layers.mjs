@@ -700,9 +700,20 @@ for (const t of trees) {
 // ---------------------------------------------------------------- fences known locally
 // Each follows the mapped shoreline 0.3 m inside its edge, and opens where a dock or a path meets it.
 const r2 = (v) => Math.round(v * 100) / 100;
-const fences = LOCAL.fences.map(({ from, to, shore: along, ...f }) => {
-  const spot = (id) => trees.find((t) => t.id === id) ?? pois.find((p) => p.id === id) ?? (() => { throw new Error(`${f.id}: no feature ${id}`); })();
-  const water = landcover.find((l) => l.id === along).rings.map(pairsOf), ring = water[0], N = ring.length;
+const lengthOf = (l) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
+const fixedPiers = landcover.filter((l) => l.kind === 'pier' && !l.floating && l.deck >= 1), openWater = landcover.filter((l) => l.kind === 'water');
+const onOutline = (l, x, y) => pointInPolygon([x, y], l.rings.map(pairsOf));
+const blocks = buildings.map((b) => { const p = b.rings.map(pairsOf), xs = p[0].map((q) => q[0]), ys = p[0].map((q) => q[1]); return { p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
+/** Water with nothing standing over it. */
+const openAt = (x, y) => openWater.some((l) => onOutline(l, x, y)) && !fixedPiers.some((l) => onOutline(l, x, y));
+const spotOf = (id, ref) => {
+  if (typeof ref === 'object') { const [x, y] = project(ref.lon, ref.lat); return { x, y }; }
+  return trees.find((t) => t.id === ref) ?? pois.find((p) => p.id === ref) ?? (() => { throw new Error(`${id}: no feature ${ref}`); })();
+};
+/** The part of an outline from one spot to another, the shorter way round, or all of it. */
+function shoreLine(id, ring, from, to) {
+  const N = ring.length, near = (l) => l.filter((p, i) => !i || Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.05);
+  if (!from) return near([...ring, ring[0]]);
   const nearest = (p) => {
     let best = { d: Infinity };
     ring.forEach(([ax, ay], i) => {
@@ -712,21 +723,48 @@ const fences = LOCAL.fences.map(({ from, to, shore: along, ...f }) => {
     });
     return best;
   };
-  const lengthOf = (l) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
-  const a = nearest(spot(from)), b = nearest(spot(to)), forward = [[a.x, a.y]], back = [[a.x, a.y]];
+  const a = nearest(spotOf(id, from)), b = nearest(spotOf(id, to)), forward = [[a.x, a.y]], back = [[a.x, a.y]];
   for (let i = a.i; i !== b.i; i = (i + 1) % N) forward.push(ring[(i + 1) % N]);
   for (let i = a.i; i !== b.i; i = (i + N - 1) % N) back.push(ring[i]);
-  const line = [...(lengthOf(forward) < lengthOf(back) ? forward : back), [b.x, b.y]].filter((p, i, l) => !i || Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 0.05);
+  return near([...(lengthOf(forward) < lengthOf(back) ? forward : back), [b.x, b.y]]);
+}
+/** Metres from a point to a line. */
+const offLine = (x, y, c) => {
+  let d = Infinity;
+  for (let i = 0; i + 3 < c.length; i += 2) {
+    const ex = c[i + 2] - c[i], ey = c[i + 3] - c[i + 1], u = Math.max(0, Math.min(1, ((x - c[i]) * ex + (y - c[i + 1]) * ey) / (ex * ex + ey * ey || 1e-9)));
+    d = Math.min(d, Math.hypot(x - c[i] - ex * u, y - c[i + 1] - ey * u));
+  }
+  return d;
+};
+/** One line of fence, 0.3 m in from the edge. `wet`: is there water here. `anyEdge`: leave out what is not open water against land, and what `made` already has. */
+function fenceLine(line, wet, anyEdge, made = []) {
+  const closed = Math.hypot(line[0][0] - line.at(-1)[0], line[0][1] - line.at(-1)[1]) < 0.05;
   // square to each stretch, pointing at the land
-  const normals = line.slice(1).map(([x, y], i) => { const [u, v] = line[i], l = Math.hypot(x - u, y - v), n = [(y - v) / l, (u - x) / l], k = pointInPolygon([(x + u) / 2 + n[0] * 0.2, (y + v) / 2 + n[1] * 0.2], water) ? -1 : 1; return [n[0] * k, n[1] * k]; });
-  const inside = line.map(([x, y], i) => {
-    const n = normals[Math.max(0, i - 1)], m = normals[Math.min(normals.length - 1, i)], sx = n[0] + m[0], sy = n[1] + m[1], k = 0.3 / Math.max(0.5, (sx * sx + sy * sy) / 2);
+  const normals = line.slice(1).map(([x, y], i) => { const [u, v] = line[i], l = Math.hypot(x - u, y - v), n = [(y - v) / l, (u - x) / l], k = wet((x + u) / 2 + n[0] * 0.2, (y + v) / 2 + n[1] * 0.2) ? -1 : 1; return [n[0] * k, n[1] * k]; });
+  // a stretch with water on both sides has no say in where the corner next to it goes
+  const real = normals.map(([u, v], i) => { const x = (line[i][0] + line[i + 1][0]) / 2, y = (line[i][1] + line[i + 1][1]) / 2; return !anyEdge || openAt(x - u * 0.4, y - v * 0.4) !== openAt(x + u * 0.4, y + v * 0.4); });
+  const inner = line.map(([x, y], i) => {
+    const p = i ? i - 1 : closed ? normals.length - 1 : 0, q = i < normals.length ? i : closed ? 0 : i - 1, n = normals[real[p] ? p : q], m = normals[real[q] ? q : p], sx = n[0] + m[0], sy = n[1] + m[1], k = 0.3 / Math.max(0.5, (sx * sx + sy * sy) / 2);
     return [x + sx * k, y + sy * k];
   });
   const dist = [0];
   for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
-  const total = dist.at(-1), gaps = [];
-  const open = (s, w) => gaps.push([s - Math.max(1, w / 2 + 0.4), s + Math.max(1, w / 2 + 0.4)]);
+  const total = dist.at(-1), gaps = [], ways = [];
+  const between = (l, s) => { const k = Math.min(line.length - 1, Math.max(1, dist.findIndex((d) => d >= s))), q = (s - dist[k - 1]) / (dist[k] - dist[k - 1]); return [0, 1].map((j) => l[k - 1][j] + (l[k][j] - l[k - 1][j]) * q); };
+  const point = (s) => between(inner, s);
+  if (anyEdge) {
+    // no fence where two outlines of water meet, under a pier, or where a building stands at the edge
+    const step = 0.25, n = Math.floor(total / step);
+    let from = null;
+    for (let i = 0; i <= n + 1; i++) {
+      const s = Math.min(total, i * step), k = Math.min(line.length - 1, Math.max(1, dist.findIndex((d) => d >= s))), [x, y] = between(line, s), [u, v] = normals[k - 1], [px, py] = point(s);
+      const bare = i <= n && (!openAt(x - u * 0.4, y - v * 0.4) || openAt(x + u * 0.4, y + v * 0.4) || made.some((c) => offLine(px, py, c) < 0.7) || blocks.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && pointInPolygon([px, py], b.p)));
+      if (bare) from ??= s;
+      else if (from !== null) { if (s - from > 1.2 || from === 0 || i > n) gaps.push([from, i > n ? total : s - step]); from = null; } // shorter ones are only corners
+    }
+  }
+  const open = (s, w) => { const g = [s - Math.max(1, w / 2 + 0.4), s + Math.max(1, w / 2 + 0.4)]; gaps.push(g); ways.push(s); };
   for (const o of [...docks, ...roads.filter((r) => !r.tunnel)]) for (let i = 0; i + 3 < o.c.length; i += 2) {
     const [px, py, qx, qy] = o.c.slice(i, i + 4), ends = docks.includes(o) ? [[px, py], [qx, qy]] : [];
     for (let k = 1; k < line.length; k++) {
@@ -741,12 +779,28 @@ const fences = LOCAL.fences.map(({ from, to, shore: along, ...f }) => {
   }
   const pieces = [];
   let at = 0, shut = 0;
-  const point = (s) => { const k = Math.min(line.length - 1, Math.max(1, dist.findIndex((d) => d >= s))), q = (s - dist[k - 1]) / (dist[k] - dist[k - 1]); return [0, 1].map((j) => inside[k - 1][j] + (inside[k][j] - inside[k - 1][j]) * q); };
   for (const [lo, hi] of [...gaps.sort((p, q) => p[0] - q[0]), [total, total]]) {
-    if (lo - at > 0.5) { pieces.push([point(at), ...inside.filter((_, i) => dist[i] > at && dist[i] < lo), point(lo)].flat().map(r2)); shut += lo - at; }
+    if (lo - at > 0.5) {
+      const c = [point(at), ...inner.filter((_, i) => dist[i] > at && dist[i] < lo), point(lo)].filter(([x, y]) => !anyEdge || !openAt(x, y)); // a corner post stands on land
+      if (c.length > 1) { pieces.push(c.flat().map(r2)); shut += lo - at; }
+    }
     at = Math.max(at, hi);
   }
-  return { ...f, metres: Math.round(shut), openings: pieces.length - 1, pieces };
+  return { pieces, shut };
+}
+const fences = LOCAL.fences.map(({ from, to, shore: along, shores, piers, about, ...f }) => {
+  const ringOf = (id) => landcover.find((l) => l.id === id).rings.map(pairsOf);
+  if (!shores) {
+    const water = ringOf(along), { pieces, shut } = fenceLine(shoreLine(f.id, water[0], from, to), (x, y) => pointInPolygon([x, y], water), false);
+    return { ...f, metres: Math.round(shut), openings: pieces.length - 1, pieces };
+  }
+  // the piers first: the water's outline often runs along them too
+  const outlines = [...(piers ? fixedPiers.flatMap((p) => p.rings.map((r) => shoreLine(f.id, pairsOf(r)))) : []), ...shores.map((s) => shoreLine(f.id, ringOf(s.water)[0], s.from, s.to))], lines = [];
+  for (const l of outlines) lines.push(fenceLine(l, openAt, true, lines.flatMap((m) => m.pieces)));
+  const pieces = lines.flatMap((l) => l.pieces), ends = pieces.map((c) => [c.slice(0, 2), c.slice(-2)]);
+  // an opening is a gap of a few metres between two pieces
+  const openings = ends.filter(([, e], i) => ends.some(([s], j) => j !== i && Math.hypot(s[0] - e[0], s[1] - e[1]) > 0.8 && Math.hypot(s[0] - e[0], s[1] - e[1]) < 9)).length;
+  return { ...f, metres: Math.round(lines.reduce((s, l) => s + l.shut, 0)), openings, pieces };
 });
 console.log('  fences', fences.map((f) => `${f.name}: ${f.metres} m, ${f.openings} openings`));
 const treeRows = osmTrees.elements.filter((q) => q.type === 'way').map((e) => ({ id: `osm-way-${e.id}`, c: flat(lineOf(e)) }));
@@ -1209,7 +1263,7 @@ const layers = [
     snapshot: fences.map((f) => f.date).sort().at(-1), featureCount: fences.length, provenance: 'community-verified+estimated+illustrative',
     estimated: 'Heights are as described, not measured. The line is drawn 0.3 m inside the mapped shoreline.',
     notes: 'Pickets, rails, posts and colour are illustrative. Openings are placed where a mapped dock or path meets the shore.',
-    gaps: 'Only fences someone has described are drawn. The real gates may be elsewhere.',
+    gaps: 'Only fences someone has described are drawn, so there are none in the boatyards or Liberty State Park. The real gates may be elsewhere, and on rocky banks the real line may be farther from the water.',
   },
   {
     id: 'street_life', title: 'People, robots & open fronts', file: 'public/data/street_life.json', group: 'Context', source: 'Local knowledge, entered in config/local_features.json; fronts stand on OpenStreetMap outlines and people keep to its sidewalks', ...OSM,

@@ -353,7 +353,11 @@ async function phoneRides() {
     };
     for (const m of ['walk', 'bike', 'jet']) {
       await phone.evaluate((m) => { if (m === 'walk') ob.walkAt(-60, -55, 99); else ob.rideAt(m, -60, -55, 99); if (m === 'jet') { ob.ride.z = 40; ob.ride.landed = false; } }, m);
-      await crowded(m); await phone.tap('#now-pill'); await phone.waitForFunction(() => ob.rightNow.reading); await crowded(`${m} with the day's card`);
+      await crowded(m);
+      // no speed or height on a phone, and Inspect and Note stay out of the middle
+      const calm = await phone.evaluate(() => { const b = document.querySelector('#field-tools').getBoundingClientRect(), see = (q) => [...document.querySelectorAll(q)].some((e) => e.checkVisibility()); return { readout: see('#ride-hud :is(.spd, .row, .grip)'), small: [...document.querySelectorAll('#field-tools button')].some((e) => e.offsetHeight < 44), middle: b.left < innerWidth * .6 && b.right > innerWidth * .4 }; });
+      assert.deepEqual(calm, { readout: false, small: false, middle: false }, `${m}, ${w} × ${h}`);
+      await phone.tap('#now-pill'); await phone.waitForFunction(() => ob.rightNow.reading); await crowded(`${m} with the day's card`);
       await phone.tap('#now-close'); await crowded(`${m} right now`); await phone.evaluate(() => ob.rightNow.stop());
       await phone.tap('#curbs-pill'); await crowded(`${m} with the parking card`); await phone.tap('#curbs-card .off');
     }

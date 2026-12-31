@@ -40,7 +40,7 @@ async function cleanPhoto(file:File){
 export function fieldNotes(locate:()=>Pin,inspect:()=>void,active:()=>boolean){
   const dock=document.createElement('div');
   dock.id='field-tools';
-  dock.innerHTML='<button id="inspect-place" title="Inspect the center of the view (I)">Inspect</button><button id="add-note" title="Leave a note (N)">＋ Leave a note</button>';
+  dock.innerHTML=`<button id="inspect-place" title="Inspect the center of the view (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></svg>Inspect</button><button id="add-note" title="Leave a note (N)" aria-label="Leave a note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.500H11L7 19v-3.500H5zM12 7.700v5M9.500 10.200h5"/></svg><span class="long">＋ Leave a note</span><span class="short">Note</span></button>`;
   const aim=document.createElement('span');aim.id='field-aim';aim.ariaHidden='true';
   const dialog=document.createElement('dialog');dialog.id='field-note';
   dialog.setAttribute('aria-labelledby','note-heading');

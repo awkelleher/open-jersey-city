@@ -290,3 +290,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-31: lawns through the year
 
 - [x] Lawns fade to straw in winter and green up in spring. Only grass is coloured now: paths, courts and the turf field are left as they are, and snow covers the grass fully.
+
+## 2026-12-31: a quieter phone screen
+
+- [x] The speed, street and height card is gone on phones. Its notices still show, such as how to take off from a roof. Computers keep the card.
+- [x] Inspect and Leave a note are a slim column on the right edge. Held sideways, a phone keeps them in a row at the left.

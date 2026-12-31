@@ -86,6 +86,7 @@ body:is(.walk, .ride):not(.layers-open) #field-tools {
 #field-tools button:hover { filter: none; box-shadow: none; background: var(--hud-fill); color: var(--ink); }
 #field-tools #add-note:hover { background: #fff; color: var(--paper); }
 #field-tools :focus-visible { outline-color: var(--ink); }
+#field-tools :is(svg, .short) { display: none; }
 #trip { background: var(--hud); border: 1px solid var(--hud-line); color: var(--ink); backdrop-filter: blur(10px); }
 #trip button { background: var(--hud-fill); color: var(--ink); }
 /* on paper, the main action is ink, as in the inspector */
@@ -169,14 +170,6 @@ body.touch { --bar: 54px; --hud: rgba(19,31,35,.91); }
 }
 body:not(.touch):is(.walk,.ride) #search-input { text-overflow: ellipsis; }
 .touch #topbar .modes { border-left: 0; }
-@media (min-width: 380px) and (min-height: 600px) {
-  body.touch.walk:not(.layers-open) #field-tools {
-    left: auto; right: var(--right); bottom: calc(var(--bottom) + 68px); transform: none;
-    width: min(320px, 100vw - var(--pad) - var(--left) - var(--right) - 12px);
-    justify-content: space-evenly; border-radius: 16px; background: var(--hud);
-  }
-  body.touch.walk #field-tools button { padding-inline: 5px; font-size: 12px; }
-}
 /* Atlas and X-ray only: no travel bar, so the sources link stands alone. */
 .no-travel #travel { display: none; }
 .touch.no-travel:not(.walk,.ride) #statusbar { left: auto; right: var(--right); bottom: calc(var(--bottom) + 5px); }
@@ -357,4 +350,22 @@ body:is(.touch, .walk, .ride).layers-open #now, body:has(#inspector:not([hidden]
   .touch #ride-hud { top: calc(var(--top) + 62px + var(--now-row, 0px)); }
   .touch:is(.walk, .ride) #now-row { max-width: none; }
   .touch:is(.walk, .ride) .now-card { max-height: calc(100dvh - var(--top) - var(--bar) - var(--now-row, 0px) - var(--bottom) - 74px); }
+}
+
+/* ---------- a quieter phone screen ---------- */
+/* no speed or height on a phone, only what you need to be told */
+.touch #ride-hud :is(.spd, .row, .grip), .touch #ride-hud:not(:has(.warn)) { display: none; }
+.touch #ride-hud { padding: 0; border: 0; background: none; backdrop-filter: none; box-shadow: none; }
+.touch #ride-hud .warn { margin: 0; padding: 7px 11px; border-radius: 12px; font-size: 13px; }
+/* Inspect and Note: a slim column on the right edge, over the buttons for your thumb */
+@media (min-height: 501px) {
+  body.touch:is(.walk, .ride):not(.layers-open) #field-tools {
+    flex-direction: column; gap: 2px; top: auto; left: auto; right: var(--right); bottom: calc(var(--bottom) + 132px); transform: none; width: 58px; padding: 3px; border-radius: 16px;
+  }
+  body.touch.walk:not(.layers-open) #field-tools { bottom: calc(var(--bottom) + 76px); }
+  .touch #field-tools button { flex-direction: column; gap: 2px; min-height: 50px; padding: 5px 0; border-radius: 13px; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+  .touch #field-tools #add-note { background: none; color: var(--ink); }
+  .touch #field-tools svg { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .touch #field-tools .long { display: none; }
+  .touch #field-tools .short { display: inline; }
 }

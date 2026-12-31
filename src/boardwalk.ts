@@ -12,7 +12,7 @@ type P = [number, number];
 type Paving = Plan['paving'];
 /** A little above the coping of the river wall (src/waterfront.ts), so the ground never shows through, and how far the panels lie above the slabs under them. */
 const LIFT = .1, OVER = .012, STEP = 1.25;
-const STONE = '#a59f90', BRICK = '#8c867b';
+const STONE = '#a19e95', BRICK = '#7d7d7c';
 
 /** The part of a polygon inside a triangle. */
 function clip(poly: P[], tri: P[]) {

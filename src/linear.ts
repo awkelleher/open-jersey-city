@@ -429,8 +429,11 @@ normal=normalize(normal+.28*(1.-smoothstep(.035,.16,pixelWidth))*(dFdx(heightFie
 // a little light everywhere at night, and pools under the illustrative street lamps
 if (uNight > 0.01) totalEmissiveRadiance += diffuseColor.rgb * (vec3(1.0, 0.82, 0.6) * uNight * .06 + obLamp(vRW.xz, 0.)) * (1.0 + 0.6 * uWet);
 `);
+    // by day the boardwalk stays as grey as in the photograph, in the yellow of the sun and the blue of the shade
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `if (code > 12.5 && code < 14.5) outgoingLight = mix(outgoingLight, dot(outgoingLight, vec3(.2126, .7152, .0722)) * (code > 13.5 ? vec3(1.) : vec3(1.03, 1., .93)), .72 * (1. - uNight));
+#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'ob-road-v8' + (bike ? 'b' : '');
+  m.customProgramCacheKey = () => 'ob-road-v9' + (bike ? 'b' : '');
   return m;
 }
 

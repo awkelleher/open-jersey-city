@@ -299,3 +299,12 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-31: the railing along the whole waterfront
 
 - [x] The iron railing by the basin now carries on round Morris Canal Peninsula Park, past the Colgate Clock and Exchange Place to the north edge of the area, and round the piers: 3.7 km more. It opens at gangways and paths, and every pier and ferry landing can still be reached on foot.
+
+## 2026-12-31: Trader Joe's, 87 Sussex and the Sugar House from a resident's photographs
+
+- [x] 55 Hudson Street: gray brick with tall framed windows, louvres, a blue glass tower with small vents, and Trader Joe's red sign at Greene and Sussex, where it really is. The "Coming 2027" sign on Hudson Street is gone; the record still says it is not open.
+- [x] 87 Sussex: a brown timber front, double doors under the number and planters. It had been drawn in brick and 1.6 m too tall.
+- [x] 81 Sussex Street next door: green boards, red doors, a small gable and the old pattern makers' lettering.
+- [x] The Sugar House: brick piers, small-paned windows, metal panels, arches, and a penthouse with a cornice and a curved top.
+- [x] New ways to describe a front: shopfronts, plain panes, rows of sashes, vents, brick relief, gables and curved tops, and old lettering that names no business.
+- [ ] The sides that are not in the photographs.

@@ -231,11 +231,12 @@
       "name": "Trader Joe's",
       "kind": "supermarket",
       "addr": "55 Hudson Street",
+      "side": "Greene Street",
       "opens": "2027",
       "opensWhy": "News reports say the company lists the store as coming soon, with no date. They expect 2027.",
       "building": "bldg-w259759694",
       "buildingSrc": "measured",
-      "buildingWhy": "The address is from news reports. Where the store is along the front, and its sign, are estimated.",
+      "buildingWhy": "The address is from news reports. A resident's photograph shows its sign on Greene Street, at the corner of Sussex Street.",
       "source": "News reports",
       "sourceUrl": "https://www.hobokengirl.com/trader-joes-downtown-jersey-city-nj/",
       "date": "2026-12-30"
@@ -246,8 +247,8 @@
       "kind": "restaurant",
       "addr": "87 Sussex Street",
       "building": "bldg-w404214931",
-      "buildingSrc": "estimated",
-      "buildingWhy": "The address is from the restaurant's own site. No record gives this building the number 87: it is the one on the Sussex Street side of the corner lot, next to 81.",
+      "buildingSrc": "verified",
+      "buildingWhy": "The address is from the restaurant's own site. A resident's photograph shows the number 87 over the door of this building, next to 81.",
       "source": "Local knowledge",
       "sourceUrl": "https://87sussex.com/",
       "date": "2026-12-30"
@@ -1174,6 +1175,243 @@
         {"poi": "local-salad-house", "text": "SALAD HOUSE", "line": [[-74.0331587, 40.7160825], [-74.0334206, 40.7161112]], "u": 16.55, "z": 5.35, "wide": 2.6, "tall": 0.3, "colour": "#2a2a2b"}
       ],
       "unsigned": ["osm-node-7613531486"]
+    },
+    {
+      "id": "front-55-hudson",
+      "building": "bldg-w259759694",
+      "name": "55 Hudson Street and Trader Joe's",
+      "date": "2026-12-31",
+      "source": "A resident's photograph from Greene and Sussex streets",
+      "why": "Gray brick with tall windows in dark metal frames, a shopfront with red letters, metal louvres on Sussex Street and a blue glass tower with small vents. The camera's place was worked out from the photograph and the lidar's outline and podium height; window sizes and spacing are read from it. Thirteen windows fit the Greene Street wall; about ten can be counted before the photograph ends. Sussex Street beyond the sixth louvre and the Hudson and Morris Street sides are not in it and are drawn to match. The tower's outline is still the one the lidar saw half built.",
+      "zones": [
+        {"name": "Greene Street shopfront", "ring": [[-74.0359824, 40.7142474], [-74.036076, 40.7137957], [-74.0360725, 40.7137953], [-74.0359789, 40.714247]], "line": [[-74.0359807, 40.7142468], [-74.0360734, 40.7137995]], "z": [0, 3.65], "wall": "panel", "colour": "#1b1e21", "windows": {"style": "shop", "first": 4.5, "floor": 4.5, "width": 1.7, "sill": 0.44, "height": 3.2, "count": 28}},
+        {"name": "Greene Street band", "ring": [[-74.0359824, 40.7142474], [-74.036076, 40.7137957], [-74.0360725, 40.7137953], [-74.0359789, 40.714247]], "z": [3.65, 4.75], "wall": "panel", "colour": "#1b1e21", "bare": true},
+        {"name": "Greene Street lower windows", "ring": [[-74.0359824, 40.7142474], [-74.036076, 40.7137957], [-74.0360725, 40.7137953], [-74.0359789, 40.714247]], "line": [[-74.0359808, 40.7142463], [-74.0360741, 40.7137964]], "z": [4.75, 11], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 4.75, "floor": 6.25, "width": 2.5, "sill": 0.95, "height": 4.9, "clear": true, "count": 13}},
+        {"name": "Greene Street upper windows", "ring": [[-74.0359824, 40.7142474], [-74.036076, 40.7137957], [-74.0360725, 40.7137953], [-74.0359789, 40.714247]], "line": [[-74.0359808, 40.7142463], [-74.0360741, 40.7137964]], "z": [11, 20.4], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 11.1, "floor": 3.7, "width": 2.5, "sill": 0.1, "height": 3.55, "clear": true, "count": 13}},
+        {"name": "Sussex Street corner shopfront", "ring": [[-74.0359593, 40.714246], [-74.0359803, 40.7142485], [-74.0359809, 40.7142459], [-74.0359598, 40.7142434]], "line": [[-74.0359595, 40.7142447], [-74.0359806, 40.7142472]], "z": [0, 3.65], "wall": "panel", "colour": "#1b1e21", "windows": {"style": "shop", "first": 4.5, "floor": 4.5, "width": 1.7, "sill": 0.44, "height": 3.2, "count": 1}},
+        {"name": "Sussex Street ground floor", "ring": [[-74.0354582, 40.714186], [-74.0359803, 40.7142485], [-74.0359809, 40.7142459], [-74.0354588, 40.7141833]], "z": [0, 4.75], "wall": "panel", "colour": "#1b1e21", "bare": true},
+        {"name": "Sussex Street corner lower windows", "ring": [[-74.0359171, 40.714241], [-74.0359628, 40.7142464], [-74.0359633, 40.7142438], [-74.0359177, 40.7142383]], "line": [[-74.0359176, 40.7142397], [-74.0359633, 40.7142451]], "z": [4.75, 11], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 4.75, "floor": 6.25, "width": 2.5, "sill": 0.95, "height": 4.9, "clear": true, "count": 1}},
+        {"name": "Sussex Street corner upper windows", "ring": [[-74.0359171, 40.714241], [-74.0359628, 40.7142464], [-74.0359633, 40.7142438], [-74.0359177, 40.7142383]], "line": [[-74.0359176, 40.7142397], [-74.0359633, 40.7142451]], "z": [11, 20.4], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 11.1, "floor": 3.7, "width": 2.5, "sill": 0.1, "height": 3.55, "clear": true, "count": 1}},
+        {"name": "Sussex Street glass strip", "ring": [[-74.0358282, 40.7142303], [-74.0358726, 40.7142356], [-74.0358732, 40.714233], [-74.0358287, 40.7142276]], "z": [4.75, 19.7], "wall": "glass", "colour": "#5f7683", "kind": "glass"},
+        {"name": "Sussex Street louvres", "ring": [[-74.035458, 40.7141859], [-74.0358001, 40.7142269], [-74.0358006, 40.7142243], [-74.0354586, 40.7141833]], "z": [5.7, 18.8], "wall": "panel", "colour": "#23282c", "bare": true},
+        {"name": "Sussex Street brick", "ring": [[-74.0354536, 40.7141854], [-74.0359803, 40.7142485], [-74.0359809, 40.7142459], [-74.0354541, 40.7141827]], "z": [4.75, 20.4], "wall": "brick", "colour": "#94918d", "bare": true},
+        {"name": "other sides ground floor", "ring": [[-74.0347907, 40.7142508], [-74.0360908, 40.7142508], [-74.0360908, 40.713595], [-74.0347682, 40.713595], [-74.0347682, 40.7141107]], "z": [0, 3.65], "wall": "panel", "colour": "#1b1e21", "windows": {"style": "shop", "first": 4.5, "floor": 4.5, "width": 1.7, "sill": 0.44, "height": 3.2, "bay": 3.6}},
+        {"name": "other sides band", "ring": [[-74.0347907, 40.7142508], [-74.0360908, 40.7142508], [-74.0360908, 40.713595], [-74.0347682, 40.713595], [-74.0347682, 40.7141107]], "z": [3.65, 4.75], "wall": "panel", "colour": "#1b1e21", "bare": true},
+        {"name": "other sides lower windows", "ring": [[-74.0347907, 40.7142508], [-74.0360908, 40.7142508], [-74.0360908, 40.713595], [-74.0347682, 40.713595], [-74.0347682, 40.7141107]], "z": [4.75, 11], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 4.75, "floor": 6.25, "width": 2.5, "sill": 0.95, "height": 4.9, "bay": 3.9}},
+        {"name": "other sides upper windows", "ring": [[-74.0347907, 40.7142508], [-74.0360908, 40.7142508], [-74.0360908, 40.713595], [-74.0347682, 40.713595], [-74.0347682, 40.7141107]], "z": [11, 20.4], "wall": "brick", "colour": "#94918d", "windows": {"style": "pane", "first": 11.1, "floor": 3.7, "width": 2.5, "sill": 0.1, "height": 3.55, "bay": 3.9}},
+        {"name": "tower", "ring": [[-74.0347907, 40.7142508], [-74.0360908, 40.7142508], [-74.0360908, 40.713595], [-74.0347682, 40.713595], [-74.0347682, 40.7141107]], "z": [20.4, 194.2], "wall": "glass", "colour": "#7189a8", "kind": "glass", "vents": true}
+      ],
+      "relief": [
+        {"line": [[-74.0359806, 40.7142472], [-74.0360737, 40.7137982]], "parts": [
+          {"z": [5.6, 18.6], "out": 0.45, "colour": "#363b3f", "at": [0.78, 3.32, 4.68, 7.22, 8.58, 11.12, 12.48, 15.02, 16.38, 18.92, 20.28, 22.82, 24.18, 26.72, 28.08, 30.62, 31.98, 34.52, 35.88, 38.42, 39.78, 42.32, 43.68, 46.22, 47.58, 50.12], "wide": 0.14},
+          {"z": [18.45, 18.65], "out": 0.45, "colour": "#363b3f", "at": [2.05, 5.95, 9.85, 13.75, 17.65, 21.55, 25.45, 29.35, 33.25, 37.15, 41.05, 44.95, 48.85], "wide": 2.68},
+          {"z": [5.55, 5.72], "out": 0.5, "colour": "#363b3f", "at": [2.05, 5.95, 9.85, 13.75, 17.65, 21.55, 25.45, 29.35, 33.25, 37.15, 41.05, 44.95, 48.85], "wide": 2.68},
+          {"z": [10.6, 11.2], "out": 0.08, "colour": "#24282b", "at": [2.05, 5.95, 9.85, 13.75, 17.65, 21.55, 25.45, 29.35, 33.25, 37.15, 41.05, 44.95, 48.85], "wide": 2.4},
+          {"z": [14.72, 14.92], "out": 0.08, "colour": "#363b3f", "at": [2.05, 5.95, 9.85, 13.75, 17.65, 21.55, 25.45, 29.35, 33.25, 37.15, 41.05, 44.95, 48.85], "wide": 2.4},
+          {"z": [7.9, 8.0], "out": 0.07, "colour": "#363b3f", "at": [2.05, 5.95, 9.85, 13.75, 17.65, 21.55, 25.45, 29.35, 33.25, 37.15, 41.05, 44.95, 48.85], "wide": 2.4},
+          {"z": [14.2, 14.75], "out": 0.04, "colour": "#15181a", "at": [1.43, 5.33, 9.23, 13.13, 17.03, 20.93, 24.83, 28.73, 32.63, 36.53, 40.43, 44.33, 48.23], "wide": 1.2},
+          {"z": [17.75, 18.3], "out": 0.04, "colour": "#15181a", "at": [1.43, 5.33, 9.23, 13.13, 17.03, 20.93, 24.83, 28.73, 32.63, 36.53, 40.43, 44.33, 48.23], "wide": 1.2},
+          {"z": [20.1, 20.4], "out": 0.12, "colour": "#2c3033"},
+          {"z": [20.4, 21.3], "out": 0.02, "colour": "#24282b", "every": 1.6, "wide": 0.05},
+          {"z": [21.25, 21.32], "out": 0.02, "colour": "#24282b"},
+          {"z": [3.75, 3.8], "out": 0.05, "colour": "#33393d"},
+          {"z": [3.93, 3.98], "out": 0.05, "colour": "#33393d"},
+          {"z": [4.11, 4.16], "out": 0.05, "colour": "#33393d"},
+          {"z": [4.29, 4.34], "out": 0.05, "colour": "#33393d"},
+          {"z": [4.47, 4.52], "out": 0.05, "colour": "#33393d"},
+          {"z": [4.65, 4.7], "out": 0.05, "colour": "#33393d"}
+        ]},
+        {"line": [[-74.0347741, 40.7141026], [-74.0359806, 40.7142472]], "parts": [
+          {"z": [5.6, 18.6], "out": 0.45, "colour": "#363b3f", "at": [98.06, 101.22], "wide": 0.14},
+          {"z": [18.45, 18.65], "out": 0.45, "colour": "#363b3f", "at": [99.64], "wide": 3.3},
+          {"z": [5.55, 5.72], "out": 0.5, "colour": "#363b3f", "at": [99.64], "wide": 3.3},
+          {"z": [10.6, 11.2], "out": 0.08, "colour": "#24282b", "at": [99.64], "wide": 2.4},
+          {"z": [14.72, 14.92], "out": 0.08, "colour": "#363b3f", "at": [99.64], "wide": 2.4},
+          {"z": [7.9, 8.0], "out": 0.07, "colour": "#363b3f", "at": [99.64], "wide": 2.4},
+          {"z": [14.2, 14.75], "out": 0.04, "colour": "#15181a", "at": [99.02], "wide": 1.2},
+          {"z": [17.75, 18.3], "out": 0.04, "colour": "#15181a", "at": [99.02], "wide": 1.2},
+          {"z": [20.1, 20.4], "out": 0.12, "colour": "#2c3033"}
+        ]},
+        {"line": [[-74.0354559, 40.7141843], [-74.0358027, 40.7142259]], "parts": [
+          {"z": [5.7, 18.8], "out": 0.5, "colour": "#4b5256", "at": [0.2, 5.07, 9.94, 14.81, 19.68, 24.55, 29.42], "wide": 0.32},
+          {"z": [18.75, 18.95], "out": 0.5, "colour": "#4b5256"},
+          {"z": [5.55, 5.72], "out": 0.5, "colour": "#4b5256"},
+          {"z": [5.9, 5.96], "out": 0.06, "colour": "#3d4448"},
+          {"z": [6.33, 6.39], "out": 0.06, "colour": "#3d4448"},
+          {"z": [6.76, 6.82], "out": 0.06, "colour": "#3d4448"},
+          {"z": [7.19, 7.25], "out": 0.06, "colour": "#3d4448"},
+          {"z": [7.62, 7.68], "out": 0.06, "colour": "#3d4448"},
+          {"z": [8.05, 8.11], "out": 0.06, "colour": "#3d4448"},
+          {"z": [8.48, 8.54], "out": 0.06, "colour": "#3d4448"},
+          {"z": [8.91, 8.97], "out": 0.06, "colour": "#3d4448"},
+          {"z": [9.34, 9.4], "out": 0.06, "colour": "#3d4448"},
+          {"z": [9.77, 9.83], "out": 0.06, "colour": "#3d4448"},
+          {"z": [10.2, 10.26], "out": 0.06, "colour": "#3d4448"},
+          {"z": [10.63, 10.69], "out": 0.06, "colour": "#3d4448"},
+          {"z": [11.06, 11.12], "out": 0.06, "colour": "#3d4448"},
+          {"z": [11.49, 11.55], "out": 0.06, "colour": "#3d4448"},
+          {"z": [11.92, 11.98], "out": 0.06, "colour": "#3d4448"},
+          {"z": [12.35, 12.41], "out": 0.06, "colour": "#3d4448"},
+          {"z": [12.78, 12.84], "out": 0.06, "colour": "#3d4448"},
+          {"z": [13.21, 13.27], "out": 0.06, "colour": "#3d4448"},
+          {"z": [13.64, 13.7], "out": 0.06, "colour": "#3d4448"},
+          {"z": [14.07, 14.13], "out": 0.06, "colour": "#3d4448"},
+          {"z": [14.5, 14.56], "out": 0.06, "colour": "#3d4448"},
+          {"z": [14.93, 14.99], "out": 0.06, "colour": "#3d4448"},
+          {"z": [15.36, 15.42], "out": 0.06, "colour": "#3d4448"},
+          {"z": [15.79, 15.85], "out": 0.06, "colour": "#3d4448"},
+          {"z": [16.22, 16.28], "out": 0.06, "colour": "#3d4448"},
+          {"z": [16.65, 16.71], "out": 0.06, "colour": "#3d4448"},
+          {"z": [17.08, 17.14], "out": 0.06, "colour": "#3d4448"},
+          {"z": [17.51, 17.57], "out": 0.06, "colour": "#3d4448"},
+          {"z": [17.94, 18.0], "out": 0.06, "colour": "#3d4448"},
+          {"z": [18.37, 18.43], "out": 0.06, "colour": "#3d4448"}
+        ]}
+      ],
+      "letters": [
+        {"poi": "local-trader-joes", "text": "TRADER JOE'S", "line": [[-74.0359806, 40.7142472], [-74.0360849, 40.7137442]], "u": 6.1, "z": 4.26, "wide": 8, "tall": 0.8, "colour": "#c8201f", "serif": true, "fit": true}
+      ]
+    },
+    {
+      "id": "front-87-sussex",
+      "building": "bldg-w404214931",
+      "name": "87 Sussex",
+      "date": "2026-12-31",
+      "floors": 2,
+      "source": "A resident's photograph from across Sussex Street",
+      "why": "Brown timber front with rows of windows on two floors, a bracketed cornice, double doors under the number 87 and planters along the sidewalk. The photograph is nearly straight on, so it was scaled to the mapped width; the height it gives, 6.8 m, is the lidar's too. A tree hides part of the left side, which is drawn like the rest. Only the Sussex Street front is in it.",
+      "zones": [
+        {"name": "upper windows, left", "ring": [[-74.0373575, 40.7144278], [-74.0374325, 40.7144363], [-74.037433, 40.7144336], [-74.037358, 40.7144252]], "line": [[-74.0373577, 40.7144265], [-74.0374328, 40.7144349]], "z": [3, 5.6], "wall": "panel", "colour": "#4d3531", "windows": {"style": "sash", "first": 3, "floor": 2.6, "width": 0.64, "sill": 0.1, "height": 2.35, "count": 8, "frame": "brown", "clear": true}},
+        {"name": "upper windows, over the door", "ring": [[-74.037436, 40.7144367], [-74.0374618, 40.7144396], [-74.0374623, 40.7144369], [-74.0374365, 40.714434]], "line": [[-74.0374363, 40.7144353], [-74.0374621, 40.7144382]], "z": [3.75, 5.6], "wall": "panel", "colour": "#4d3531", "windows": {"style": "sash", "first": 3.75, "floor": 1.85, "width": 0.62, "sill": 0.08, "height": 1.6, "count": 3, "frame": "brown", "clear": true}},
+        {"name": "upper windows, right", "ring": [[-74.0374647, 40.7144399], [-74.0375005, 40.7144439], [-74.037501, 40.7144413], [-74.0374653, 40.7144372]], "line": [[-74.037465, 40.7144386], [-74.0375008, 40.7144426]], "z": [3.75, 5.6], "wall": "panel", "colour": "#4d3531", "windows": {"style": "sash", "first": 3.75, "floor": 1.85, "width": 0.62, "sill": 0.08, "height": 1.6, "count": 4, "frame": "brown", "clear": true}},
+        {"name": "ground floor windows, left", "ring": [[-74.0373575, 40.7144278], [-74.0374372, 40.7144368], [-74.0374377, 40.7144341], [-74.037358, 40.7144252]], "line": [[-74.0373577, 40.7144265], [-74.0374374, 40.7144355]], "z": [0, 2.75], "wall": "panel", "colour": "#4d3531", "windows": {"style": "shop", "first": 3.55, "floor": 3.55, "width": 0.62, "sill": 0.45, "height": 2.3, "count": 8, "frame": "brown", "clear": true}},
+        {"name": "doors", "ring": [[-74.0374413, 40.7144373], [-74.0374659, 40.71444], [-74.0374664, 40.7144374], [-74.0374418, 40.7144346]], "line": [[-74.0374415, 40.7144359], [-74.0374662, 40.7144387]], "z": [0, 2.75], "wall": "panel", "colour": "#1d1c1f", "windows": {"style": "grid", "first": 0, "floor": 2.75, "width": 0.72, "sill": 0.75, "height": 1.8, "count": 2}},
+        {"name": "ground floor windows, right", "ring": [[-74.0374688, 40.7144404], [-74.0375005, 40.7144439], [-74.037501, 40.7144413], [-74.0374694, 40.7144377]], "line": [[-74.0374691, 40.714439], [-74.0375008, 40.7144426]], "z": [0, 2.75], "wall": "panel", "colour": "#4d3531", "windows": {"style": "shop", "first": 3.55, "floor": 3.55, "width": 0.68, "sill": 0.45, "height": 2.3, "count": 3, "frame": "brown", "clear": true}},
+        {"name": "front", "ring": [[-74.0373528, 40.7144273], [-74.0375045, 40.7144444], [-74.037505, 40.7144417], [-74.0373533, 40.7144246]], "z": [0, 8], "wall": "panel", "colour": "#4d3531", "bare": true}
+      ],
+      "relief": [
+        {"line": [[-74.037353, 40.714426], [-74.0375047, 40.714443]], "parts": [
+          {"z": [6.55, 6.85], "out": 0.5, "colour": "#26211f"},
+          {"z": [6.35, 6.55], "out": 0.3, "colour": "#4d3531"},
+          {"z": [6.1, 6.4], "out": 0.26, "colour": "#2b2422", "every": 0.72, "wide": 0.13},
+          {"z": [5.95, 6.05], "out": 0.14, "colour": "#2b2422"},
+          {"z": [5.6, 5.7], "out": 0.12, "colour": "#2b2422"},
+          {"z": [2.78, 3.0], "out": 0.12, "colour": "#4d3531"},
+          {"z": [0, 5.65], "out": 0.16, "colour": "#4d3531", "at": [0.2, 3.6, 6.95, 9.42, 12.74], "wide": 0.3},
+          {"z": [4.98, 5.06], "out": 0.1, "colour": "#4d3531", "at": [3.6], "wide": 6.4},
+          {"z": [4.98, 5.06], "out": 0.1, "colour": "#4d3531", "at": [8.2], "wide": 2.2},
+          {"z": [4.98, 5.06], "out": 0.1, "colour": "#4d3531", "at": [11.07], "wide": 3},
+          {"z": [3.68, 3.76], "out": 0.1, "colour": "#4d3531", "at": [3.6], "wide": 6.4},
+          {"z": [3.1, 3.65], "out": 0.07, "colour": "#5a403b", "at": [7.47, 8.2, 8.93, 9.95, 10.7, 11.45, 12.2], "wide": 0.62},
+          {"z": [0, 2.75], "out": 0.1, "colour": "#4d3531", "at": [8.6], "wide": 0.14},
+          {"z": [1.1, 1.5], "out": 0.12, "colour": "#b9b7b0", "at": [8.42, 8.78], "wide": 0.05},
+          {"z": [1.25, 1.9], "out": 0.2, "colour": "#1d1c1f", "at": [7.36], "wide": 0.36},
+          {"z": [4.75, 5.05], "out": 0.24, "colour": "#1d1c1f", "at": [6.95, 9.42, 12.74], "wide": 0.16},
+          {"z": [0, 0.82], "out": 0.95, "colour": "#3a3b3d", "at": [0.55, 1.55, 2.55, 3.55, 4.55, 5.55, 6.55], "wide": 0.97},
+          {"z": [0.82, 1.2], "out": 0.85, "colour": "#2c4026", "at": [3.55], "wide": 6.9}
+        ]}
+      ],
+      "letters": [
+        {"poi": "local-87-sussex", "text": "87", "line": [[-74.037353, 40.714426], [-74.0375047, 40.714443]], "u": 8.6, "z": 2.89, "wide": 1, "tall": 0.17, "colour": "#d8cdb8", "serif": true}
+      ]
+    },
+    {
+      "id": "front-81-sussex",
+      "building": "bldg-w404214932",
+      "name": "81 Sussex Street, once Alexander Thomson & Sons, pattern makers",
+      "date": "2026-12-31",
+      "source": "A resident's photograph from across Sussex Street",
+      "why": "Dark green boards, a red double door and old white lettering under a small gable. Scaled to the mapped width; the lidar gives 6.5 m for the front and 7.3 m for the point of the gable. The left end is outside the photograph: the windows there are drawn like those on the right, and the start of each line of letters, ALEX and PA, is filled in.",
+      "zones": [
+        {"name": "windows, left", "ring": [[-74.0372342, 40.7144133], [-74.0372611, 40.7144165], [-74.0372617, 40.7144139], [-74.0372348, 40.7144107]], "line": [[-74.0372345, 40.714412], [-74.0372614, 40.7144152]], "z": [0, 4.7], "wall": "siding", "colour": "#22302e", "windows": {"style": "sash", "first": 0, "floor": 4.7, "width": 0.95, "sill": 1.35, "height": 1.8, "count": 2, "frame": "green"}},
+        {"name": "windows, right", "ring": [[-74.0373127, 40.7144226], [-74.0373414, 40.714426], [-74.0373419, 40.7144233], [-74.0373132, 40.7144199]], "line": [[-74.0373129, 40.7144213], [-74.0373416, 40.7144246]], "z": [0, 4.7], "wall": "siding", "colour": "#22302e", "windows": {"style": "sash", "first": 0, "floor": 4.7, "width": 0.95, "sill": 1.35, "height": 1.8, "count": 2, "frame": "green"}},
+        {"name": "door", "ring": [[-74.0372764, 40.7144183], [-74.0372986, 40.7144209], [-74.0372992, 40.7144183], [-74.0372769, 40.7144156]], "line": [[-74.0372766, 40.714417], [-74.0372989, 40.7144196]], "z": [0, 2.55], "wall": "panel", "colour": "#54241b", "windows": {"style": "pane", "first": 0, "floor": 2.55, "width": 0.62, "sill": 0.6, "height": 1.6, "count": 2, "frame": "red"}},
+        {"name": "front", "ring": [[-74.0372307, 40.7144129], [-74.0373527, 40.7144273], [-74.0373533, 40.7144246], [-74.0372312, 40.7144103]], "z": [0, 8.4], "wall": "siding", "colour": "#22302e", "bare": true}
+      ],
+      "relief": [
+        {"line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "parts": [
+          {"z": [6.3, 6.5], "out": 0.25, "colour": "#1a2422"},
+          {"z": [4.72, 4.92], "out": 0.55, "colour": "#2b3634"},
+          {"z": [5.7, 5.74], "out": 0.04, "colour": "#cfd2cd", "at": [5.0], "wide": 9.2},
+          {"z": [5.0, 5.68], "out": 0.05, "colour": "#22302e"},
+          {"z": [0, 2.55], "out": 0.09, "colour": "#54241b", "at": [3.86, 4.85, 5.84], "wide": 0.12},
+          {"z": [2.45, 2.6], "out": 0.12, "colour": "#54241b", "at": [4.85], "wide": 2.1},
+          {"z": [0, 0.75], "out": 0.8, "colour": "#33393b", "at": [8.2], "wide": 4},
+          {"z": [0.75, 1.25], "out": 0.7, "colour": "#2c4026", "at": [8.2], "wide": 3.9}
+        ]}
+      ],
+      "roofs": [
+        {"shape": "gable", "ring": [[-74.0372742, 40.7144171], [-74.0373105, 40.7144214], [-74.0373133, 40.7144077], [-74.037277, 40.7144034]], "eave": 6.5, "top": 7.35, "inset": 0, "colour": "#1f2b29"}
+      ],
+      "letters": [
+        {"text": "ALEXANDER", "line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "u": 2.2, "z": 6.03, "wide": 3.2, "tall": 0.28, "colour": "#cfd2cd", "serif": false, "fit": true},
+        {"text": "THOMSON & SONS.", "line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "u": 6.55, "z": 6.03, "wide": 4.0, "tall": 0.28, "colour": "#cfd2cd", "serif": false, "fit": true},
+        {"text": "INC.", "line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "u": 9.2, "z": 6.03, "wide": 0.95, "tall": 0.28, "colour": "#cfd2cd", "serif": false, "fit": true},
+        {"text": "PATTERN", "line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "u": 3.0, "z": 5.36, "wide": 4.1, "tall": 0.42, "colour": "#cfd2cd", "serif": true, "fit": true},
+        {"text": "MAKERS.", "line": [[-74.037231, 40.7144116], [-74.037353, 40.714426]], "u": 7.3, "z": 5.36, "wide": 3.8, "tall": 0.42, "colour": "#cfd2cd", "serif": true, "fit": true}
+      ]
+    },
+    {
+      "id": "front-sugar-house",
+      "building": "bldg-w403274952",
+      "name": "The Sugar House",
+      "date": "2026-12-31",
+      "source": "A resident's photograph from Washington and Essex streets",
+      "why": "Red brick piers with wide windows of small panes, dark metal panels between the floors, arches along the top floor on Washington Street, and a penthouse with brick posts, a deep dark cornice and a curved top. Sizes are worked out from the photograph's perspective, using the lidar's height of the brick, 17.5 m, and the mapped walls. Twelve bays on Washington Street and four on Essex Street are counted in it. The open porch of the penthouse is drawn flat, and the entrance steps and fences are left out. The water side and the courtyard side are not in the photograph and are drawn to match.",
+      "zones": [
+        {"name": "Washington Street ground floor", "ring": [[-74.0379948, 40.71305], [-74.0380943, 40.7125451], [-74.0380908, 40.7125447], [-74.0379913, 40.7130496]], "line": [[-74.0379936, 40.7130471], [-74.0380919, 40.7125481]], "z": [0, 4.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 0, "floor": 4.5, "width": 3.35, "sill": 1.5, "height": 2.5, "count": 12}},
+        {"name": "Washington Street middle floors", "ring": [[-74.0379948, 40.71305], [-74.0380943, 40.7125451], [-74.0380908, 40.7125447], [-74.0379913, 40.7130496]], "line": [[-74.0379936, 40.7130471], [-74.0380919, 40.7125481]], "z": [4.5, 12.2], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 4.6, "floor": 3.7, "width": 3.35, "sill": 0.8, "height": 2.4, "count": 12}},
+        {"name": "Washington Street top floor", "ring": [[-74.0379948, 40.71305], [-74.0380943, 40.7125451], [-74.0380908, 40.7125447], [-74.0379913, 40.7130496]], "line": [[-74.0379936, 40.7130471], [-74.0380919, 40.7125481]], "z": [12.2, 17.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 12.2, "floor": 5.3, "width": 3.35, "sill": 0.7, "height": 2.55, "count": 12, "arch": "segment"}},
+        {"name": "penthouse porch", "ring": [[-74.0380174, 40.7129353], [-74.0380731, 40.7126528], [-74.0380696, 40.7126524], [-74.0380139, 40.7129349]], "z": [17.5, 20], "wall": "panel", "colour": "#231e1c", "bare": true},
+        {"name": "penthouse cornice", "ring": [[-74.0380174, 40.7129353], [-74.0380731, 40.7126528], [-74.0380696, 40.7126524], [-74.0380139, 40.7129349]], "z": [20, 21.5], "wall": "panel", "colour": "#40362f", "bare": true},
+        {"name": "Essex Street ground floor", "ring": [[-74.037636, 40.7130107], [-74.0379928, 40.7130511], [-74.0379933, 40.7130484], [-74.0376366, 40.713008]], "line": [[-74.0376363, 40.7130093], [-74.037993, 40.7130498]], "z": [0, 4.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 0, "floor": 4.5, "width": 5.7, "sill": 1.5, "height": 2.5, "count": 4}},
+        {"name": "Essex Street middle floors", "ring": [[-74.037636, 40.7130107], [-74.0379928, 40.7130511], [-74.0379933, 40.7130484], [-74.0376366, 40.713008]], "line": [[-74.0376363, 40.7130093], [-74.037993, 40.7130498]], "z": [4.5, 12.2], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 4.6, "floor": 3.7, "width": 5.7, "sill": 0.8, "height": 2.4, "count": 4}},
+        {"name": "Essex Street top floor", "ring": [[-74.037636, 40.7130107], [-74.0379928, 40.7130511], [-74.0379933, 40.7130484], [-74.0376366, 40.713008]], "line": [[-74.0376363, 40.7130093], [-74.037993, 40.7130498]], "z": [12.2, 17.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 12.2, "floor": 5.3, "width": 5.7, "sill": 0.7, "height": 2.55, "count": 4}},
+        {"name": "other sides ground floor", "ring": [[-74.0379883, 40.7130542], [-74.0380997, 40.7125458], [-74.0376233, 40.7124874], [-74.0375604, 40.7127964], [-74.0376707, 40.7128099], [-74.0376316, 40.7130129]], "z": [0, 4.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 0, "floor": 4.5, "width": 3.35, "sill": 1.5, "height": 2.5, "bay": 4.68}},
+        {"name": "other sides middle floors", "ring": [[-74.0379883, 40.7130542], [-74.0380997, 40.7125458], [-74.0376233, 40.7124874], [-74.0375604, 40.7127964], [-74.0376707, 40.7128099], [-74.0376316, 40.7130129]], "z": [4.5, 12.2], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 4.6, "floor": 3.7, "width": 3.35, "sill": 0.8, "height": 2.4, "bay": 4.68}},
+        {"name": "other sides top floor", "ring": [[-74.0379883, 40.7130542], [-74.0380997, 40.7125458], [-74.0376233, 40.7124874], [-74.0375604, 40.7127964], [-74.0376707, 40.7128099], [-74.0376316, 40.7130129]], "z": [12.2, 17.5], "wall": "brick", "colour": "#875a49", "windows": {"style": "units", "first": 12.2, "floor": 5.3, "width": 3.35, "sill": 0.7, "height": 2.55, "bay": 4.68}},
+        {"name": "penthouse", "ring": [[-74.0379883, 40.7130542], [-74.0380997, 40.7125458], [-74.0376233, 40.7124874], [-74.0375604, 40.7127964], [-74.0376707, 40.7128099], [-74.0376316, 40.7130129]], "z": [17.5, 20.8], "wall": "panel", "colour": "#4a403a", "windows": {"style": "grid", "first": 17.5, "floor": 3.3, "width": 2.2, "sill": 0.5, "height": 2.1, "bay": 4.68}},
+        {"name": "machine rooms", "ring": [[-74.0379883, 40.7130542], [-74.0380997, 40.7125458], [-74.0376233, 40.7124874], [-74.0375604, 40.7127964], [-74.0376707, 40.7128099], [-74.0376316, 40.7130129]], "z": [20.8, 23.5], "wall": "panel", "colour": "#40362f", "bare": true}
+      ],
+      "relief": [
+        {"line": [[-74.037993, 40.7130498], [-74.0380926, 40.7125449]], "parts": [
+          {"z": [0.3, 1.45], "out": 0.05, "colour": "#3a312d", "at": [2.64, 7.32, 12.0, 16.68, 21.36, 26.04, 30.72, 35.4, 40.08, 44.76, 49.44, 54.12], "wide": 3.35},
+          {"z": [0.55, 1.2], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.64, 3.76, 6.2, 7.32, 8.44, 10.88, 12.0, 13.12, 15.56, 16.68, 17.8, 20.24, 21.36, 22.48, 24.92, 26.04, 27.16, 29.6, 30.72, 31.84, 34.28, 35.4, 36.52, 38.96, 40.08, 41.2, 43.64, 44.76, 45.88, 48.32, 49.44, 50.56, 53.0, 54.12, 55.24], "wide": 0.7666666666666667},
+          {"z": [4.05, 5.35], "out": 0.05, "colour": "#3a312d", "at": [2.64, 7.32, 12.0, 16.68, 21.36, 26.04, 30.72, 35.4, 40.08, 44.76, 49.44, 54.12], "wide": 3.35},
+          {"z": [4.3, 5.1], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.64, 3.76, 6.2, 7.32, 8.44, 10.88, 12.0, 13.12, 15.56, 16.68, 17.8, 20.24, 21.36, 22.48, 24.92, 26.04, 27.16, 29.6, 30.72, 31.84, 34.28, 35.4, 36.52, 38.96, 40.08, 41.2, 43.64, 44.76, 45.88, 48.32, 49.44, 50.56, 53.0, 54.12, 55.24], "wide": 0.7666666666666667},
+          {"z": [7.85, 9.05], "out": 0.05, "colour": "#3a312d", "at": [2.64, 7.32, 12.0, 16.68, 21.36, 26.04, 30.72, 35.4, 40.08, 44.76, 49.44, 54.12], "wide": 3.35},
+          {"z": [8.1, 8.8], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.64, 3.76, 6.2, 7.32, 8.44, 10.88, 12.0, 13.12, 15.56, 16.68, 17.8, 20.24, 21.36, 22.48, 24.92, 26.04, 27.16, 29.6, 30.72, 31.84, 34.28, 35.4, 36.52, 38.96, 40.08, 41.2, 43.64, 44.76, 45.88, 48.32, 49.44, 50.56, 53.0, 54.12, 55.24], "wide": 0.7666666666666667},
+          {"z": [11.55, 12.85], "out": 0.05, "colour": "#3a312d", "at": [2.64, 7.32, 12.0, 16.68, 21.36, 26.04, 30.72, 35.4, 40.08, 44.76, 49.44, 54.12], "wide": 3.35},
+          {"z": [11.8, 12.6], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.64, 3.76, 6.2, 7.32, 8.44, 10.88, 12.0, 13.12, 15.56, 16.68, 17.8, 20.24, 21.36, 22.48, 24.92, 26.04, 27.16, 29.6, 30.72, 31.84, 34.28, 35.4, 36.52, 38.96, 40.08, 41.2, 43.64, 44.76, 45.88, 48.32, 49.44, 50.56, 53.0, 54.12, 55.24], "wide": 0.7666666666666667},
+          {"z": [0, 16.95], "out": 0.18, "colour": "#875a49", "at": [0.75, 4.98, 9.66, 14.34, 19.02, 23.7, 28.38, 33.06, 37.74, 42.42, 47.1, 51.78, 56.12], "wide": 1.2, "brick": true},
+          {"z": [16.95, 17.45], "out": 0.3, "colour": "#8c7c6c", "at": [0.75, 4.98, 9.66, 14.34, 19.02, 23.7, 28.38, 33.06, 37.74, 42.42, 47.1, 51.78, 56.12], "wide": 1.3499999999999999},
+          {"z": [17.2, 17.5], "out": 0.14, "colour": "#75665a"},
+          {"z": [17.5, 19.6], "out": 0.25, "colour": "#875a49", "at": [14.34, 19.02, 23.7, 28.38, 33.06, 37.74, 42.42], "wide": 1.25, "brick": true},
+          {"z": [19.6, 20], "out": 0.4, "colour": "#8c7c6c", "at": [14.34, 19.02, 23.7, 28.38, 33.06, 37.74, 42.42], "wide": 1.5},
+          {"z": [4.15, 4.6], "out": 1.45, "colour": "#2a2522", "at": [28.4], "wide": 10}
+        ]},
+        {"line": [[-74.0380156, 40.7129351], [-74.0380713, 40.7126526]], "parts": [
+          {"z": [20, 20.35], "out": 0.35, "colour": "#40362f"},
+          {"z": [20.35, 21.1], "out": 0.5, "colour": "#4a3f38"},
+          {"z": [21.1, 21.5], "out": 0.85, "colour": "#40362f"}
+        ]},
+        {"line": [[-74.0376363, 40.7130093], [-74.037993, 40.7130498]], "parts": [
+          {"z": [0.3, 1.45], "out": 0.05, "colour": "#3a312d", "at": [3.8, 11.41, 19.02, 26.63], "wide": 5.7},
+          {"z": [0.55, 1.2], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.66, 3.8, 4.94, 6.08, 9.13, 10.27, 11.41, 12.55, 13.69, 16.74, 17.88, 19.02, 20.16, 21.3, 24.35, 25.49, 26.63, 27.77, 28.91], "wide": 0.7900000000000001},
+          {"z": [4.05, 5.35], "out": 0.05, "colour": "#3a312d", "at": [3.8, 11.41, 19.02, 26.63], "wide": 5.7},
+          {"z": [4.3, 5.1], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.66, 3.8, 4.94, 6.08, 9.13, 10.27, 11.41, 12.55, 13.69, 16.74, 17.88, 19.02, 20.16, 21.3, 24.35, 25.49, 26.63, 27.77, 28.91], "wide": 0.7900000000000001},
+          {"z": [7.85, 9.05], "out": 0.05, "colour": "#3a312d", "at": [3.8, 11.41, 19.02, 26.63], "wide": 5.7},
+          {"z": [8.1, 8.8], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.66, 3.8, 4.94, 6.08, 9.13, 10.27, 11.41, 12.55, 13.69, 16.74, 17.88, 19.02, 20.16, 21.3, 24.35, 25.49, 26.63, 27.77, 28.91], "wide": 0.7900000000000001},
+          {"z": [11.55, 12.85], "out": 0.05, "colour": "#3a312d", "at": [3.8, 11.41, 19.02, 26.63], "wide": 5.7},
+          {"z": [11.8, 12.6], "out": 0.1, "colour": "#4b403a", "at": [1.52, 2.66, 3.8, 4.94, 6.08, 9.13, 10.27, 11.41, 12.55, 13.69, 16.74, 17.88, 19.02, 20.16, 21.3, 24.35, 25.49, 26.63, 27.77, 28.91], "wide": 0.7900000000000001},
+          {"z": [0, 16.95], "out": 0.18, "colour": "#875a49", "at": [0.75, 7.61, 15.22, 22.83, 29.68], "wide": 1.35, "brick": true},
+          {"z": [16.95, 17.45], "out": 0.3, "colour": "#8c7c6c", "at": [0.75, 7.61, 15.22, 22.83, 29.68], "wide": 1.5},
+          {"z": [17.2, 17.5], "out": 0.14, "colour": "#75665a"}
+        ]}
+      ],
+      "roofs": [
+        {"shape": "arch", "ring": [[-74.0380404, 40.7128399], [-74.0380569, 40.7127563], [-74.0380159, 40.7127517], [-74.0379994, 40.7128352]], "eave": 21.45, "top": 23.5, "inset": 0, "colour": "#40362f"}
+      ]
     }
   ]
 }

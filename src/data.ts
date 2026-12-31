@@ -42,23 +42,24 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { poi: string; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
 }
-/** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. */
-export interface Roof { shape: 'mansard' | 'pyramid'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
+/** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. An arch or a gable stands on four corners, the first two along its front. */
+export interface Roof { shape: 'mansard' | 'pyramid' | 'arch' | 'gable'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
 /** Stone that stands out from a wall. `line` runs along the wall with the outside on its right; places are metres along it. */
 export interface Relief {
   line: [number, number][];
   parts: { z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
     /** left out, it runs the whole length */ wide?: number; at?: number[]; /** repeated every so many metres */ every?: number;
-    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number }[];
+    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number; /** laid in brick, like the wall */ brick?: boolean }[];
 }
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {
   ring: [number, number][]; z: [number, number]; /** windows are counted along this line, so they carry on across a wall mapped in pieces */ line?: [number, number][]; kind?: Facade['kind']; /** no windows or doors, even at street level */ bare?: boolean; wall: Facade['wall']; colour: string;
   /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
   /** windows with sizes of their own, in metres; `first` is the height of the lowest floor and `floor` the step to the next */
-  windows?: { style: 'sash' | 'grid'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown' };
+  windows?: { /** `pane` is plain glass with one post, `shop` a shopfront under `first`, `units` rows of small-paned sashes side by side */ style: 'sash' | 'grid' | 'pane' | 'shop' | 'units'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown'; /** no blinds or curtains */ clear?: boolean };
+  /** small dark vents in a glass wall */ vents?: boolean;
   /** heights of stone bands */ belts?: number[];
   /** round shafts up the wall, at its ends or `every` so many metres */ pipes?: { z: [number, number]; width: number; ends?: boolean; every?: number; colour: string };
   /** heights of metal boxes, and of three-cornered balconies, on this stretch of wall */ boxes?: number[]; balconies?: number[];
@@ -188,7 +189,7 @@ export interface Poi extends Correctable {
   /** Not open yet: the year it is expected, and why. */
   opens?: string; opensWhy?: string;
   /** Not on the map: added from local knowledge. `placed` says how its building was chosen. */
-  local?: { source: string; sourceUrl?: string; date: string; placed: string; placedSrc: 'measured' | 'estimated' };
+  local?: { source: string; sourceUrl?: string; date: string; placed: string; placedSrc: 'measured' | 'estimated' | 'verified' };
 }
 const FOOD = new Set(['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'food_court', 'biergarten', 'bakery']);
 export const isFood = (p: Poi) => FOOD.has(p.kind ?? '');

@@ -348,7 +348,9 @@ try {
     D.update = live;
     if (c) window.ob.walkAt(c.x - c.hx * 7 + c.hy * 3.4, c.y - c.hy * 7 - c.hx * 3.4, Math.atan2(c.hx, c.hy) * 180 / Math.PI);
   });
-  await shot('63-trader-joes', () => window.ob.walkAt(233, -122, 235, 0.14));
+  await shot('63-trader-joes', () => window.ob.walkAt(112, -52, 155, 0.3));
+  await shot('76-87-sussex', () => window.ob.walkAt(5, -54, 172, 0.22));
+  await shot('77-sugar-house', () => window.ob.walkAt(-66, -222, 115, 0.3));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));
   // every layer switch and tour stop, for errors only

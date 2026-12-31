@@ -957,9 +957,13 @@ for (const q of LOCAL.fronts ?? []) {
   }
   // letters say where a shop is along the front
   if (q.letters) b.facade.letters = q.letters.map((l) => {
-    const line = local(l.line), [[ax, ay], [bx, by]] = line, t = l.u / Math.hypot(bx - ax, by - ay), shop = b.facade.shops?.find((o) => o.poi === l.poi);
+    const line = local(l.line);
+    if (!l.poi) return { ...l, line }; // old lettering that names no business here
+    const [[ax, ay], [bx, by]] = line, t = l.u / Math.hypot(bx - ax, by - ay), shop = b.facade.shops?.find((o) => o.poi === l.poi);
     if (!shop) throw new Error(`config/local_features.json fronts: ${l.poi} is not in ${q.name}`);
     Object.assign(shop, { x: r1(ax + (bx - ax) * t), y: r1(ay + (by - ay) * t) });
+    const known = pois.find((p) => p.id === l.poi);
+    if (known.local) Object.assign(known, { x: shop.x, y: shop.y });
     return { ...l, line };
   });
   if (q.unsigned) b.facade.unsigned = q.unsigned;

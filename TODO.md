@@ -23,8 +23,9 @@ Last updated: 2026-12-31
 - [ ] 61 Grand (The Grand View): the back and courtyard
 - [ ] 15 Exchange Place (Starbucks and Salad House): the park side and the back
 - [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong.
-- [ ] The Trader Joe's corner, 55 Hudson
-- [ ] 87 Sussex
+- [x] The Trader Joe's corner, 55 Hudson. Still to photograph: the Hudson and Morris Street sides, and the rest of Sussex Street.
+- [x] 87 Sussex, and 81 next door
+- [x] The Sugar House, 174 Washington. Still to photograph: the water side and the courtyard.
 - [ ] Shopfronts, especially where a sign is in the wrong spot
 
 ## Make it look more real
@@ -35,6 +36,7 @@ Last updated: 2026-12-31
 - [x] Pigeons, gulls and squirrels
 - [x] The two potbellied pigs. Their colors, and which pig is whose, are made up; a photo or a description would fix that.
 - [x] Winter lawns
+- [ ] The grass beside the river walkway looks icy and shows pavement cracks. It should look like the other winter lawns.
 - [ ] Trees that are missing from the city's 2020 and 2021 counts
 - [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
 - [ ] Warren Street ferry landing
@@ -58,5 +60,5 @@ Last updated: 2026-12-31
 
 ## Watch for
 
-- [ ] Trader Joe's opening in 2027: take "Coming 2027" off its sign
+- [ ] Trader Joe's opening, expected in 2027. Its real sign is up; its record says it is not open yet, so change that when it opens.
 - [ ] Magnolia Bakery opening at 247 Washington, due winter 2027

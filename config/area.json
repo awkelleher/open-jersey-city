@@ -247,7 +247,20 @@
           "ring": [[-74.0322876, 40.716626], [-74.0322616, 40.7166313], [-74.0322402, 40.7166439], [-74.0322331, 40.7166601], [-74.0322094, 40.7167715], [-74.0322094, 40.7167867], [-74.0322201, 40.7167975], [-74.0322367, 40.7168074], [-74.0322675, 40.7168137], [-74.03229, 40.7168074], [-74.0323018, 40.7167921], [-74.0323338, 40.7166529], [-74.0323256, 40.7166367], [-74.0323101, 40.7166277]]
         }
       ]
-    }
+    },
+    {"osm": "way/403274952", "h": 23.5, "eave": 17.5, "towers": [], "replaces": "The Sugar House", "why": "The plain rule joined the penthouse and its machine rooms into one block at 22.1 m. The lidar shows a brick wall that ends at 17.5 m, a penthouse roof at 20.8 m that starts 9 m back from Essex Street, a cornice at 21.5 m along the middle of the Washington Street side, machine rooms at about 22.6 m and a curved top that reaches 23.5 m.", "steps": [
+      {"name": "penthouse", "z0": 17.5, "h": 20.8, "ring": [[-74.0379854, 40.7129671], [-74.0380633, 40.7125718], [-74.0376273, 40.7125224], [-74.0375738, 40.7127934], [-74.0376864, 40.7128061], [-74.0376618, 40.7129305]]},
+      {"name": "front of the penthouse", "z0": 17.5, "h": 21.5, "ring": [[-74.0380156, 40.7129351], [-74.0380713, 40.7126526], [-74.0380362, 40.7126486], [-74.0379805, 40.7129312]]},
+      {"name": "machine rooms", "z0": 20.8, "h": 22.6, "ring": [[-74.0378578, 40.7128846], [-74.0378955, 40.7126936], [-74.0377783, 40.7126803], [-74.0377406, 40.7128713]]}
+    ]},
+    {"osm": "way/404214931", "h": 8, "eave": 6.8, "towers": [], "replaces": "87 Sussex", "why": "The plain rule took 8.4 m, the 95th percentile, from the edge of the taller house next door, which overhangs this outline. The lidar shows a flat roof at 6.8 to 6.9 m with a raised part of about 8 m toward the back.", "steps": [
+      {"name": "raised part", "z0": 6.8, "h": 8, "ring": [[-74.0373892, 40.7143637], [-74.0374783, 40.7143738], [-74.0374868, 40.7143302], [-74.0373977, 40.7143202]]}
+    ]},
+    {"osm": "way/404214932", "h": 8.4, "eave": 5.3, "towers": [], "replaces": "81 Sussex Street", "why": "The plain rule drew one flat block at 8.5 m. The lidar shows a front wall of 6.5 m with a point of 7.3 m, a low roof at 5.3 m behind it with a strip at 6.6 m on the west side, a back building at 8.4 m, and low roofs behind that.", "steps": [
+      {"name": "front wall", "z0": 5.3, "h": 6.5, "ring": [[-74.037231, 40.7144116], [-74.037353, 40.714426], [-74.0373558, 40.7144127], [-74.0372337, 40.7143983]]},
+      {"name": "west strip", "z0": 5.3, "h": 6.6, "ring": [[-74.0373157, 40.7144079], [-74.0373558, 40.7144127], [-74.0373694, 40.7143461], [-74.0373293, 40.7143414]]},
+      {"name": "back building", "z0": 5.3, "h": 8.4, "ring": [[-74.0372473, 40.7143317], [-74.0373694, 40.7143461], [-74.0373922, 40.7142351], [-74.0372701, 40.7142208]]}
+    ]}
   ],
   "lidarGaps": [
     {

@@ -48,6 +48,14 @@ The Katyn Memorial and the front of the Exchange Place PATH station are listed u
 
 The sign over the doors of the Exchange Place PATH station shows arrivals from the Port Authority's feed, read through `helper/`. It is drawn only when a helper is connected. A time is the feed's own countdown added to the moment the feed gives for it. A report older than five minutes is dropped, and the sign says "No live times" when none is left. It shows the real time of day, whatever the hour in the model. The place and look of the sign are illustrative. The trams in the model still run to no timetable.
 
+## Roofs whose steps are read by hand
+
+Three more buildings photographed by a resident are entered in `lidarSteps`, because the plain rule gave one flat block where the lidar shows several roofs. All heights are the lidar's.
+
+- **The Sugar House**, 174 Washington Street: brick to 17.5 m, a penthouse at 20.8 m set 9 m back from Essex Street, a cornice at 21.5 m, machine rooms at about 22.6 m and a curved top that reaches 23.5 m. It was one block of 22.1 m on the brick.
+- **87 Sussex**: 6.8 m, with a raised part of about 8 m. The plain rule took 8.4 m from the edge of the taller house next door, which overhangs this outline.
+- **81 Sussex Street**: a front wall of 6.5 m with a point of 7.3 m, a low roof at 5.3 m behind it and a back building at 8.4 m.
+
 ## Sloping roofs
 
 The plain rule draws flat blocks. The Grand View, 61 Grand Street, has slate slopes and a tower with a pointed roof, so its steps are also entered in `lidarSteps`.
@@ -110,7 +118,7 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 
 ## Building fronts
 
-`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 470 of 584 storey counts come from a record, and two of each from residents' photographs. The rest are estimated.
+`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 470 of 584 storey counts come from a record, and three of each from residents' photographs. The rest are estimated.
 
 **Wall material**, first match wins:
 
@@ -142,6 +150,10 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 - 70 Greene Street: brick base, green glass above it, blue glass tower.
 - The Grand View, 61 Grand Street: brick with a corner tower, arched ground-floor windows, red doors and slate roofs. The courtyard and back are not in the photograph and are drawn to match.
 - 15 Exchange Place: buff brick on a stone base, with patterned panels, arches, a deep cornice and a porch with columns. The photograph is nearly straight on, so it was flattened and scaled to the mapped width (22.3 m) and the lidar roof height (42.1 m). Window sizes, floors and cornices are read from it and are *estimated*, to about 0.2 m. Carving is simplified. The other sides are drawn to match and their window counts are guesses. The lidar traces the upper outline roughly, so it is pulled onto the straight line of the wall below, by less than 1 m. The signs are placed as in the photograph. PNC Bank is still on the map here, but no sign for it is visible on this front, so none is drawn.
+- 55 Hudson Street, with Trader Joe's: gray brick, tall windows in dark metal frames, louvres and a blue glass tower. Where the camera stood was solved from the podium's corner, edges and height. That gives windows 3.9 m apart, and thirteen of them fit the Greene Street wall. Sussex Street past the sixth louvre and the Hudson and Morris Street sides are drawn to match.
+- 87 Sussex: a brown timber front, scaled to its mapped width. The height the photograph then gives is the lidar's too. A tree hides part of the left side.
+- 81 Sussex Street, next door: dark green boards and the old lettering of Alexander Thomson & Sons, pattern makers. The left end is outside the photograph, so "Alex" and "Pa" and the windows there are filled in. No record of the firm was found.
+- The Sugar House: brick piers, wide small-paned windows, metal panels, arches on Washington Street and a penthouse with a deep cornice. Twelve bays on Washington Street and four on Essex Street are counted in the photograph; their sizes are *estimated*, to about 0.3 m. The penthouse's open porch is drawn flat, the entrance steps are left out, and the other sides are drawn to match.
 
 ## Waterfront
 
@@ -195,7 +207,7 @@ Position, species, trunk width and condition are as surveyed. Stumps are left ou
 - Where no working site was found, the menu can be the restaurant's own page on Toast, an ordering service. These are marked *toast*, and the record says so.
 - *Opened* means the site was opened and names the restaurant. *Search* means the site turns away automated visits, so the link comes from a search of its own domain.
 - These links replace the website in OpenStreetMap, because some of those are dead or have been taken over.
-- A place that has not opened is shown only with a page that says it is coming. Its sign gives the year expected, its record says it is not open yet, and it has no menu link. `opens` in `config/local_features.json` holds the year. The one so far is Trader Joe's at 55 Hudson Street. Where its sign hangs is *estimated* and the sign is *illustrative*.
+- A place that has not opened is shown only with a page that says it is coming. Its sign gives the year expected unless a photograph shows the real one, its record says it is not open yet, and it has no menu link. `opens` in `config/local_features.json` holds the year. The first was Trader Joe's at 55 Hudson Street. Its sign hangs where a resident's photograph shows it, in plain letters, not its logo.
 - A place is shown as closed or moved only with a page that says so, or a resident's word recorded in `corrections/`. It loses its sign and menu link, and stays on the map until OpenStreetMap removes it.
 - A place that is not on the map can be added in `config/local_features.json`. Its record says it comes from local knowledge. It goes on the building with its address, or, where that is unclear, on an *estimated* one, and the record says which. Its place along the front is *estimated*: on its own street, clear of the other shops. `side` names the street its front is on when that is not the one in its address. City Diner's building is one that OpenStreetMap lacks (see below).
 - A business that is announced but not open yet is a note on the old record, not a place of its own.

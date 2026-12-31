@@ -16,11 +16,13 @@ export interface Block { rings: Ring[]; bottom: number; top: number; /** told by
 
 const MAT: Record<string, number> = { brick: 0, brownstone: 1, stone: 2, stucco: 3, siding: 4, concrete: 5, glass: 6, metal: 7, panel: 8 };
 const ROOF = 10, TRIM = 11;
-const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, PALE = 256, ROUND = 512, SEGMENT = 1024, FRAME: Record<string, number> = { green: 2048, red: 4096, brown: 6144 };
+const SHOP = 1, DOOR = 2, BLANK = 4, CORNICE = 8, BASEMENT = 16, STREET = 32, ARCH = 64, LOBBY = 128, PALE = 256, ROUND = 512, SEGMENT = 1024, FRAME: Record<string, number> = { green: 2048, red: 4096, brown: 6144 }, UNITS = 8192, VENTS = 16384, CLEAR = 32768;
 
 /** Window pattern of a kind: bay width, window width share, sill and height as shares of the floor. */
 interface Pattern { style: number; bay: number; wide: number; sill: number; tall: number; max: number }
 const SASH = 0, LOFT = 1, PUNCHED = 2, CURTAIN = 3, WINDOWS = 4, CIVIC = 5, TALL = 6, GARAGE = 7, NONE = 8;
+/** Patterns of the windows described from a photograph. */
+const OWN = { sash: SASH, grid: LOFT, pane: PUNCHED, shop: PUNCHED, units: LOFT };
 const PATTERN: Record<Facade['kind'], Pattern> = {
   rowhouse: { style: SASH, bay: 2.25, wide: .46, sill: .22, tall: .58, max: 1.1 },
   tenement: { style: SASH, bay: 2.1, wide: .48, sill: .24, tall: .56, max: 1.05 },
@@ -87,10 +89,10 @@ class Buffers {
     this.pos.push(x, z, -y); this.nor.push(nx, nz, -ny); this.uv.push(u, v); this.a.push(...a); this.b.push(...b); this.w.push(...w); this.col.push(c.r, c.g, c.b);
   }
   /** Oriented box: along the wall, up, and out from it. */
-  box(w: Wall, g: number, u: number, z: number, out: number, wide: number, high: number, deep: number, c: THREE.Color, bi: number) {
-    const nx = w.dy, ny = -w.dx, a = [TRIM, 1, 0, 1], b = [bi, 0, NONE, 1], s = [0, 0, 0, 0];
-    const p = (i: number, k: number, o: number) => { const along = u + i * wide / 2, off = out + o * deep / 2; return [w.ax + w.dx * along + nx * off, w.ay + w.dy * along + ny * off, g + z + k * high / 2]; };
-    const face = (q: number[][], n: [number, number, number]) => { for (const i of [0, 1, 2, 0, 2, 3]) this.vert(q[i][0], q[i][1], q[i][2], ...n, q[i][0] + q[i][1], q[i][2], a, b, s, c); };
+  box(w: Wall, g: number, u: number, z: number, out: number, wide: number, high: number, deep: number, c: THREE.Color, bi: number, brick = false) {
+    const nx = w.dy, ny = -w.dx, a = brick ? [MAT.brick, 99, 0, 99] : [TRIM, 1, 0, 1], b = [bi, brick ? BLANK : 0, NONE, 1], s = [0, 0, 0, 0];
+    const p = (i: number, k: number, o: number) => { const along = u + i * wide / 2, off = out + o * deep / 2; return [w.ax + w.dx * along + nx * off, w.ay + w.dy * along + ny * off, g + z + k * high / 2, brick ? along + off : 0]; };
+    const face = (q: number[][], n: [number, number, number]) => { for (const i of [0, 1, 2, 0, 2, 3]) this.vert(q[i][0], q[i][1], q[i][2], ...n, brick ? q[i][3] : q[i][0] + q[i][1], brick ? q[i][2] - g : q[i][2], a, b, s, c); };
     face([p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)], [nx, ny, 0]);
     face([p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)], [0, 0, 1]);
     face([p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1)], [0, 0, -1]);
@@ -133,7 +135,7 @@ class Buffers {
 
 interface Stoop { bi: number; w: Wall; g: number; mid: number; step: number; n: number; run: number; stone: THREE.Color }
 const CELL = 24, NEAR = 60; // metres: stoops are grouped in squares, and those within NEAR get their railings
-interface Sign { poi: string; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string; /** letters fixed to the wall, this tall, in place of a board */ letters?: number }
+interface Sign { poi?: string; serif?: boolean; fit?: boolean; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string; /** letters fixed to the wall, this tall, in place of a board */ letters?: number }
 export interface FacadeStats { walls: number; doors: number; shops: number; stoops: number; signs: number; triangles: number }
 
 export class FacadeLayer {
@@ -180,10 +182,10 @@ export class FacadeLayer {
       cells.set(key, [...(cells.get(key) ?? []), s]);
     }
     layer.cells = [...cells].map(([key, stoops]) => { const [x, y] = key.split(',').map((v) => (+v + .5) * CELL); return { x, y, stoops }; });
-    const shut = new Set(buildings.flatMap((b) => (b.facade?.shops ?? []).filter((s) => s.shut).map((s) => s.poi))), up = layer.signs.filter((s) => !shut.has(s.poi));
+    const shut = new Set(buildings.flatMap((b) => (b.facade?.shops ?? []).filter((s) => s.shut).map((s) => s.poi))), up = layer.signs.filter((s) => !s.poi || !shut.has(s.poi));
     if (up.length) layer.group.add(signMesh(up));
-    layer.stats.signs = up.length;
-    for (const s of layer.signs) layer.fronts.set(s.poi, { poi: s.poi, x: s.wall.ax + s.wall.dx * s.u, y: s.wall.ay + s.wall.dy * s.u, z: s.g + s.z, nx: s.wall.dy, ny: -s.wall.dx });
+    layer.stats.signs = up.filter((s) => s.poi).length;
+    for (const s of layer.signs) if (s.poi) layer.fronts.set(s.poi, { poi: s.poi, x: s.wall.ax + s.wall.dx * s.u, y: s.wall.ay + s.wall.dy * s.u, z: s.g + s.z, nx: s.wall.dy, ny: -s.wall.dx });
     return layer;
   }
 
@@ -223,7 +225,7 @@ export class FacadeLayer {
     const baseWalls: Wall[] = [];
 
     for (const r of f.relief ?? []) this.relief(bi, r, detail);
-    for (const l of f.letters ?? []) this.signs.push({ poi: l.poi, name: l.text, wall: lineWall(l.line), g: b.gnd, u: l.u, z: l.z, wide: l.wide, color: l.colour, letters: l.tall });
+    for (const l of f.letters ?? []) this.signs.push({ poi: l.poi, name: l.text, wall: lineWall(l.line), g: b.gnd, u: l.u, z: l.z, wide: l.wide, color: l.colour, letters: l.tall, serif: l.serif, fit: l.fit });
     for (const r of f.roofs ?? []) this.slopes(bi, r, detail, f.roofs!.filter((q) => q !== r && q.eave > r.eave));
     for (const block of this.blocks[bi]) {
       const onGround = block.bottom < b.gnd;
@@ -300,11 +302,11 @@ export class FacadeLayer {
       const levels = order([k.ground, ...here.flatMap((z) => z.z)], k.lo, k.hi);
       for (let j = 1; j < levels.length; j++) {
         const z0 = levels[j - 1], z1 = levels[j], z = at((z0 + z1) / 2), c = z ? this.tmp.set(z.colour).clone() : colour, own = z?.windows, onStreet = !own && !z?.bare && z1 <= k.ground + .01;
-        const p: Pattern = own ? { style: own.style === 'sash' ? SASH : LOFT, bay: own.bay ?? 9, wide: 1, sill: own.sill / own.floor, tall: own.height / own.floor, max: own.width } : z && !onStreet ? PATTERN[z.kind ?? 'shed'] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED && !own, line = own && z?.line ? lineWall(z.line) : null, run = line ? line.len : whole ? w.run : u1 - u0, bays = own?.count ?? Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = line ? (w.ax - line.ax) * line.dx + (w.ay - line.ay) * line.dy : z && !onStreet ? (whole ? w.u : -u0) : w.u;
+        const p: Pattern = own ? { style: OWN[own.style], bay: own.bay ?? 9, wide: 1, sill: own.sill / own.floor, tall: own.height / own.floor, max: own.width } : z && !onStreet ? PATTERN[z.kind ?? 'shed'] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED && !own, line = own && z?.line ? lineWall(z.line) : null, across = !!line && Math.abs(line.dx * w.dx + line.dy * w.dy) < .7 /* the end of the zone, round the corner */, run = line ? line.len : whole ? w.run : u1 - u0, bays = own?.count ?? Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = line ? (w.ax - line.ax) * line.dx + (w.ay - line.ay) * line.dy : z && !onStreet ? (whole ? w.u : -u0) : w.u;
         const ww = z && !onStreet ? Math.min(bw * (own ? .8 : p.wide), p.max) : k.ww, top = z ? Math.min(k.eave, zones.reduce((h, o) => (o.wall === z.wall && here.includes(o) && o.z[0] <= h && o.z[1] > h ? o.z[1] : h), z.z[1])) : k.eave;
         const draw = (a: number, b: number, flag: number) => {
           if (b - a < .01) return;
-          const fh = own?.floor ?? k.floor, A = [MAT[z?.wall ?? this.buildings[bi].facade.wall], fh, own?.first ?? k.first, own ? z!.z[1] + .3 : top], B = [bi, (z?.bare ? 0 : k.flags) | flag | (z?.pale ? PALE : 0) | (own ? (own.arch === 'round' ? ROUND : own.arch ? SEGMENT : 0) + (FRAME[own.frame ?? ''] ?? 0) : 0) | (z?.bare || ((p.style === PUNCHED || own) && run < 1.7) ? BLANK : 0), p.style, bw], W = [ww, p.sill * fh, p.tall * fh, k.below];
+          const fh = own?.floor ?? k.floor, A = [MAT[z?.wall ?? this.buildings[bi].facade.wall], fh, own?.first ?? k.first, own ? z!.z[1] + .3 : top], B = [bi, (z?.bare ? 0 : own ? k.flags & ~(CORNICE | ARCH | BASEMENT) : k.flags) | flag | (z?.pale ? PALE : 0) | (own ? (own.arch === 'round' ? ROUND : own.arch ? SEGMENT : 0) + (FRAME[own.frame ?? ''] ?? 0) + (own.style === 'units' ? UNITS : 0) + (own.clear ? CLEAR : 0) + (own.style === 'shop' ? SHOP : 0) : 0) | (z?.vents ? VENTS : 0) | (z?.bare || across || ((p.style === PUNCHED || own) && run < 1.7) ? BLANK : 0), p.style, bw], W = [ww, p.sill * fh, p.tall * fh, k.below];
           const v = (u: number, h: number) => out.vert(w.ax + w.dx * u, w.ay + w.dy * u, g + h, nx, ny, 0, from + u, h, A, B, W, c);
           v(a, z0); v(b, z0); v(b, z1); v(a, z0); v(b, z1); v(a, z1);
         };
@@ -344,7 +346,7 @@ export class FacadeLayer {
         } else if (q.round) d.shaft({ ...w, ax: w.ax + w.dy * q.out, ay: w.ay - w.dx * q.out }, g, u, z0, z1, q.wide! / 2, c, bi);
         else {
           const wide = q.wide ?? w.len + q.out * 2;
-          d.box(w, g, u, z, q.out / 2 - .1, wide, high, q.out + .2, c, bi); // a little way into the wall, which may stand back from the line
+          d.box(w, g, u, z, q.out / 2 - .1, wide, high, q.out + .2, c, bi, q.brick); // a little way into the wall, which may stand back from the line
           if (!q.crosses) continue;
           const dark = c.clone().multiplyScalar(.72), cells = Math.max(1, Math.round(wide / high * 1.4)), cell = wide / cells, a = Math.min(cell, high) * .38;
           for (let i = 0; i < cells; i++) { const m = u - wide / 2 + (i + .5) * cell; for (const [p, v] of [[1, 1], [1, -1], [0, 1.2]]) d.bar(w, g, [m - a * p, z - a * v, q.out], [m + a * p, z + a * v, q.out], .06, dark, bi); }
@@ -363,6 +365,19 @@ export class FacadeLayer {
       const [A, B, C] = pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))), m = B.clone().sub(A).cross(C.clone().sub(A)).normalize();
       for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) d.vert(p[0], p[1], g + p[2], m.x, m.y, m.z, p[0] + p[1], p[2], a, b, s, c);
     };
+    if (r.shape === 'arch' || r.shape === 'gable') {
+      // a curved or pointed front with a roof running back from it
+      const [A, B, C, D] = ring, wide = Math.hypot(B[0] - A[0], B[1] - A[1]), up = r.top - r.eave, R = (wide * wide / 4 + up * up) / (2 * up), N = r.shape === 'arch' ? 14 : 2;
+      const high = (t: number) => r.eave + (r.shape === 'gable' ? up * (1 - Math.abs(2 * t - 1)) : Math.sqrt(Math.max(0, R * R - (wide * (t - .5)) ** 2)) - R + up);
+      const at = (p: number[], q: number[], t: number, z: number) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z], lead = colour.clone().multiplyScalar(.75);
+      for (let i = 0; i < N; i++) {
+        const t = i / N, v = (i + 1) / N, h = high(t), k = high(v);
+        face([at(A, B, t, r.eave), at(A, B, v, r.eave), at(A, B, v, k), at(A, B, t, h)], colour);
+        face([at(D, C, v, r.eave), at(D, C, t, r.eave), at(D, C, t, h), at(D, C, v, k)], colour);
+        face([at(A, B, t, h), at(A, B, v, k), at(D, C, v, k), at(D, C, t, h)], lead);
+      }
+      return;
+    }
     if (r.shape === 'pyramid') {
       const low = inward(r.inset), cx = ring.reduce((t, p) => t + p[0] / n, 0), cy = ring.reduce((t, p) => t + p[1] / n, 0);
       low.forEach((p, i) => face([[...p, r.eave], [...low[(i + 1) % n], r.eave], [cx, cy, r.top]], colour));
@@ -552,8 +567,12 @@ function signMesh(signs: Sign[]) {
     const used = Math.min(W, Math.round(H * wide / high)), board = Math.min(wide, W / H * high);
     if (!s.letters) { ctx.fillStyle = s.color; ctx.fillRect(x, y, W, H); }
     ctx.fillStyle = s.letters ? s.color : '#f3e9d2';
-    ctx.font = s.letters ? `800 ${H * .8}px Arial, Helvetica, sans-serif` : `600 ${H * .56}px Georgia, "Times New Roman", serif`;
-    ctx.fillText(s.name, x + W / 2, y + H * .53, used - 20);
+    ctx.font = s.letters ? `800 ${H * .8}px ${s.serif ? 'Rockwell, Georgia, "Times New Roman", serif' : 'Arial, Helvetica, sans-serif'}` : `600 ${H * .56}px Georgia, "Times New Roman", serif`;
+    // letters photographed on a wall are as wide as they are there
+    const wider = s.fit ? Math.max(1, (used - 20) / ctx.measureText(s.name).width) : 1;
+    ctx.setTransform(wider, 0, 0, 1, x + W / 2, y + H * .53);
+    ctx.fillText(s.name, 0, 0, (used - 20) / wider);
+    ctx.resetTransform();
     const { wall: w } = s, nx = w.dy, ny = -w.dx, out = .16;
     const u0 = (x + W / 2 - used / 2) / canvas.width, u1 = (x + W / 2 + used / 2) / canvas.width, trim = s.letters ? 6 : 0, v0 = 1 - (y + H - trim) / canvas.height, v1 = 1 - (y + trim) / canvas.height;
     const P = (k: number, v: number) => [w.ax + w.dx * (s.u + k * board / 2) + nx * out, s.g + s.z + v * high / 2, -(w.ay + w.dy * (s.u + k * board / 2) + ny * out)];
@@ -589,7 +608,7 @@ if (abs(vNor.y) < .3) normal = normalize(${world} * normalize(vNor - normalize(c
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = sf.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sf.emis + sf.col * obLamp(vPos.xz, vUvF.y) * .8;\nif (abs(vB.x - uSelected) < .5) totalEmissiveRadiance += vec3(.30, .085, .03);');
   };
-  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v9-' + photoKey : 'jc-facade-v8';
+  mat.customProgramCacheKey = () => fine ? 'jc-facade-fine-v10-' + photoKey : 'jc-facade-v9';
   return mat;
 }
 
@@ -757,7 +776,7 @@ Surface surface() {
 
   float fh = vA.y, g0 = vA.z, eave = vA.w, flags = floor(vB.y + .5), style = floor(vB.z + .5), bw = max(vB.w, .3);
   float ww = vW.x, sill = vW.y, wh = vW.z;
-  bool shop = has(flags, 1.0), door = has(flags, 2.0), blank = has(flags, 4.0), cornice = has(flags, 8.0), basement = has(flags, 16.0), street = has(flags, 32.0), arch = has(flags, 64.0), lobby = has(flags, 128.0), pale = has(flags, 256.0), roundTop = has(flags, 512.0), segment = has(flags, 1024.0);
+  bool shop = has(flags, 1.0), door = has(flags, 2.0), blank = has(flags, 4.0), cornice = has(flags, 8.0), basement = has(flags, 16.0), street = has(flags, 32.0), arch = has(flags, 64.0), lobby = has(flags, 128.0), pale = has(flags, 256.0), roundTop = has(flags, 512.0), segment = has(flags, 1024.0), units = has(flags, 8192.0);
   float paint = mod(floor(flags / 2048.0), 4.0);
   float rough = .88;
 #ifdef FINE_LOOK
@@ -853,10 +872,14 @@ Surface surface() {
     float edge = min(min(p.x, w - p.x), min(p.y, top - y0 - p.y));
     float bars = 1.0 - smoothstep(t, t + fw.x, edge);
     if (style < .5 && !shopGlass) bars = max(bars, 1.0 - smoothstep(.025, .025 + fw.y, abs(p.y - h * .5)));
-    else if (style < 1.5 && !shopGlass) { vec2 g = abs(fract(p / vec2(w / 4.0, h / 4.0) + .5) - .5) * vec2(w / 4.0, h / 4.0); bars = max(bars, 1.0 - smoothstep(.018, .018 + max(fw.x, fw.y), min(g.x, g.y))); }
+    else if (style < 1.5 && !shopGlass) { // small panes, in one frame or in sashes side by side with posts between
+      float one = units ? w / floor(w / 1.15 + .5) : w; vec2 c4 = vec2(one / (units ? 3.0 : 4.0), h / 4.0), g = abs(fract(p / c4 + .5) - .5) * c4;
+      bars = max(bars, 1.0 - smoothstep(.018, .018 + max(fw.x, fw.y), min(g.x, g.y)));
+      if (units) bars = max(bars, 1.0 - smoothstep(.085, .085 + fw.x, abs(fract(p.x / one + .5) - .5) * one));
+    }
     else if (style < 2.5 || style > 4.5 || shopGlass) bars = max(bars, 1.0 - smoothstep(.022, .022 + fw.x, abs(p.x - w * .5)));
     else if (style > 3.5) bars = max(bars, 1.0 - smoothstep(.03, .03 + fw.x, abs(p.x - w * (cell > .5 ? .34 : .66))));
-    if (segment) bars = max(bars, max(1.0 - smoothstep(.13, .13 + fw.x, abs(p.x - w * .5)), 1.0 - smoothstep(.07, .07 + fw.y, abs(p.y - h * .68)))); // a thick post and a transom
+    if (segment && !units) bars = max(bars, max(1.0 - smoothstep(.13, .13 + fw.x, abs(p.x - w * .5)), 1.0 - smoothstep(.07, .07 + fw.y, abs(p.y - h * .68)))); // a thick post and a transom
     if (segment && paint > 2.5) bars = max(bars, 1.0 - smoothstep(1.1, 1.1 + fw.y, p.y)); // a wooden panel under the glass
     if (segment && paint > 1.5 && paint < 2.5) { // three painted doors under a transom
       float leaf = abs(fract(p.x / w * 3.0 + .5) - .5) * w / 3.0;
@@ -867,14 +890,14 @@ Surface surface() {
 
     vec3 seen = uInterior > .5 && near > .05 ? room(p, size, ray, cell, depth) : vec3(.42, .39, .35);
     float cloth = 0.0;
-    if (gFine > .5 && !shopGlass && style < 5.5) { // blinds, curtains or nothing, window by window
+    if (gFine > .5 && !shopGlass && style < 5.5 && !has(flags, 32768.0)) { // blinds, curtains or nothing, window by window
       float pick = obH21(vec2(cell * 91.0, seed * 13.0)), tone = obH21(vec2(cell, 23.0));
       vec3 fabric = mix(vec3(.80, .77, .70), tone > .8 ? vec3(.42, .47, .50) : vec3(.74, .66, .54), tone * .6);
       if (pick < .36) { cloth = step(h * (.35 + .55 * tone), p.y); fabric *= .93 + .07 * step(.25, fract(p.y / .05)); }
       else if (pick < .68) { float open = w * (.18 + .16 * tone), d = min(p.x, w - p.x); cloth = 1.0 - smoothstep(open - .02, open, d + .03 * sin(p.y * 2.3)); fabric *= .72 + .28 * sin(d * 85.0 + cell * 9.0); }
       else if (pick < .76) { cloth = .8; fabric *= .86 + .14 * sin(p.x * 60.0); }
       seen = mix(seen, fabric, cloth * near);
-    } else if (!shopGlass && style < 5.5) { // blinds drawn to different heights
+    } else if (!shopGlass && style < 5.5 && !has(flags, 32768.0)) { // blinds drawn to different heights
       float drop = cell < .3 ? .25 + cell * 2.0 : 0.0;
       seen = mix(seen, vec3(.74, .70, .62), step(h * (1.0 - drop), p.y));
     }
@@ -905,7 +928,9 @@ Surface surface() {
     o.metal = (wallOfGlass ? .35 : .15) * cover * (1.0 - bars) * (paneled ? 0.0 : 1.0);
   }
   // floor bands on glass towers
-  if (style > 2.5 && style < 4.5 && !ground && !blank) { float band = 1.0 - span(ly, style < 3.5 ? .1 : .26, fh, fw.y); col = mix(col, style < 3.5 ? vCol * .55 : vec3(.40, .41, .42), band * vis(fw.y, fh)); }
+  if (style > 2.5 && style < 4.5 && !ground && !blank) { float band = 1.0 - span(ly, style < 3.5 ? .1 : .26, fh, fw.y); col = mix(col, style < 3.5 ? vCol * .55 : vec3(.40, .41, .42), band * vis(fw.y, fh));
+    // small vents, one in every fourth pane
+    if (has(flags, 16384.0)) col = mix(col, vec3(.03, .035, .045), step(mod(bay, 4.0), .5) * span(lx, .22, bw - .22, fw.x) * span(ly, .55, 1.0, fw.y) * vis(fw.x, bw)); }
 
   if (gFine > .5) col *= .72 + .28 * smoothstep(.1, .8, uv.y); else col *= .55 + .45 * smoothstep(0.0, .7, uv.y);
   col *= 1.0 - .2 * uWet; // grime where the wall meets the ground

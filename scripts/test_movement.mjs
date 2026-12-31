@@ -742,6 +742,10 @@ async function walls() {
   assert(r.after <= r.before + 12, `railings left behind are cleared from memory: ${r.before} then ${r.after}`);
   assert(r.slow < 14, `railings appear without a hitch: ${r.slow.toFixed(1)} ms in the worst frame`);
   assert(r.atlas[0] === 0 && r.atlas[1], 'the map view keeps the light walls');
+  // signs seen in a photograph hang where it shows them, and old lettering stands for no business
+  const signs = await page.evaluate(() => { const f = ob.buildings.facades, at = (id) => { const s = f.fronts.get(id); return s && [s.x, s.y, s.nx, s.ny]; }; return { tj: at('local-trader-joes'), sussex: at('local-87-sussex'), old: f.signs.filter((s) => !s.poi).map((s) => s.name).join(' '), ids: [...f.fronts.keys()].every(Boolean) }; });
+  assert(signs.tj && signs.tj[2] < -.95 && signs.tj[1] > -100 && signs.sussex[3] > .95, `Trader Joe's sign is on Greene Street near Sussex, and 87 is on Sussex: ${JSON.stringify(signs)}`);
+  assert(/THOMSON.*PATTERN MAKERS/.test(signs.old) && signs.ids, `old lettering is drawn and names no business: ${signs.old}`);
   const drawn = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   drawn.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await drawn.goto(page.url().split('?')[0].split('#')[0] + '?photo=off');
@@ -1007,8 +1011,8 @@ async function riders() {
       const bay = R.bays.find((b) => b.halt === h.id), foot = bay.ends[0].foot;
       ob.walkAt(foot[0], foot[1], 0); await frames(3);
       const from = { ...R.counts }, came = new Set(), left = new Set(); let most = 0;
-      // who gets off where is chance: give a stop one more round of trams when nobody has yet walked off
-      for (let t = 0; t < 280 || (t < 560 && !left.size); t += .1) {
+      // who gets off where is chance: give a quiet stop one more round of trams until someone has come and someone has walked off
+      for (let t = 0; t < 280 || (t < 560 && !(left.size && came.size)); t += .1) {
         T.tick(.1); R.update(.1, h.x, h.y, true); P.update(.1, cam, h.x, h.y, 840, true, null);
         if (Math.round(t * 10) % 5) continue;
         const lines = T.lines();

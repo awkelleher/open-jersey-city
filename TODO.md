@@ -29,8 +29,8 @@ Last updated: 2026-12-31
 - [x] The pier by the PATH station and its playground. The large artwork at the far end is missing, for want of a photo.
 - [x] The Trader Joe's corner, 55 Hudson. Still to photograph: the Hudson and Morris Street sides, and the rest of Sussex Street.
 - [x] 87 Sussex, and 81 next door
-- [x] Windsor at Liberty House, 115 Morris: the Essex Street side, with the courtyard and pool. Still to photograph: the Morris and Warren Street sides, and the west courtyard's steps.
-- [ ] Windsor's other building, 100 Dudley, across Essex. It is still a plain block with a flat roof.
+- [x] Windsor at Liberty House, 115 Morris: the Essex Street side, with the courtyard and pool. Still to photograph: the Morris and Warren Street sides.
+- [x] Windsor's other building, 100 Dudley, across Essex: drawn as the twin of 115 Morris, with matching gates. A photograph of any side would confirm it, above all the porch on Dudley Street: its posts, door and windows are a guess.
 - [x] The Sugar House, 174 Washington. Still to photograph: the water side and the courtyard.
 - [ ] Shopfronts, especially where a sign is in the wrong spot
 

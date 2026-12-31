@@ -329,3 +329,13 @@ From ten photographs by a resident.
 - [x] The pier: grey boards, umbrellas, lamps with two heads, both pavilions, and the playground with its tower and tube slide.
 - [x] Two fire hydrants on Washington Street.
 - [ ] Brick paving on the boardwalk, and the artwork at the end of the pier.
+
+## 2026-12-31: Windsor's second building
+
+A resident says 100 Dudley Street looks the same as 115 Morris Street, and that every courtyard has the same way in.
+
+- [x] 100 Dudley Street: the mirror image of 115 Morris Street, set on its own lidar roof, with gardens in both courtyards.
+- [x] The same steps, gate and oval sign at all four courtyards.
+- [x] The main entrances on Dudley and Morris Streets: a porch, steps and a ramp, measured from the lidar.
+- [x] People on foot now allow for the whole time a crossing takes before stepping in front of a tram. At Harborside one was sometimes caught halfway.
+- [ ] A photograph of 100 Dudley Street, to check it against.

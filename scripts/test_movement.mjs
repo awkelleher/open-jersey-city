@@ -710,25 +710,34 @@ async function streetLife() {
 }
 
 // the test block: paving, parked cars and trees with their own shapes
-/** Windsor's courtyard: shut to walkers, open to a jet pack, with a pool to stand in and sloping roofs to land on. */
+/** Windsor's four courtyards, two in each building: shut to walkers, open to a jet pack, with sloping roofs to land on and one pool to stand in. */
 async function courtyard() {
   const page = await open({ viewport: { width: 900, height: 600 } });
-  const r = await page.evaluate(() => {
-    const b = ob.world.buildings.find((o) => o.facade?.yard), y = b.facade.yard, F = ob.footprints, [[ax, ay], [bx, by]] = y.axis, l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
-    const at = (u, v) => [ax + dx * u - dy * v, ay + dy * u + dx * v], top = (u, v) => F.topAt(...at(u, v)) - b.gnd, mid = y.pool.reduce(([p, q], [u, v]) => [p + u / y.pool.length, q + v / y.pool.length], [0, 0]);
-    // walk at the gate and at the walls beside it, from the sidewalk
-    const reached = [-46, -38, -35, -31, -25].map((u) => { let [x, z] = at(u, -6); for (let i = 0; i < 120; i++) [x, z] = F.slide(x, z, -dy * .1, dx * .1, (p, q) => F.wall(p, q, true)); return (x - ax) * -dy + (z - ay) * dx; });
+  const all = await page.evaluate(() => ob.world.buildings.filter((o) => o.facade?.yard).map((b) => {
+    const y = b.facade.yard, F = ob.footprints, [[ax, ay], [bx, by]] = y.axis, l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, side = Math.sign(y.entrances[0][0]);
+    const at = (u, v) => [ax + dx * u - dy * v, ay + dy * u + dx * v], top = (u, v) => F.topAt(...at(u, v)) - b.gnd, mid = y.pool?.reduce(([p, q], [u, v]) => [p + u / y.pool.length, q + v / y.pool.length], [0, 0]);
+    // walk at each gate, up its steps and at the walls beside it, from the sidewalk
+    const reached = y.entrances.flatMap(([eu, ev]) => [-7.5, -3, 0, 4, 7.5].map((d) => { let [x, z] = at(eu + d, ev - 6); for (let i = 0; i < 120; i++) [x, z] = F.slide(x, z, -dy * .1, dx * .1, (p, q) => F.wall(p, q, true)); return (x - ax) * -dy + (z - ay) * dx - ev; }));
+    const steps = y.entrances.map(([u, v, foot]) => [top(u, v - 1) - y.stairs.rise, top(u - 4.9, v - 1) - foot, top(u + 4.9, v - 1) - foot, top(u, v + 1.5) - y.z]);
     // drop onto the paving, into the pool and onto the roof
     const land = (u, v) => { const [x, z] = at(u, v); ob.rideAt('jet', x, z, 0); ob.ride.z = b.gnd + 24; ob.ride.landed = false; ob.ride.prevKind = null; ob.ride.toggleJet(); for (let i = 0; i < 1500 && !ob.ride.landed; i++) ob.ride.update(1 / 60); return [ob.ride.landed, ob.ride.z - b.gnd]; };
-    return { z: y.z, reached, tops: [top(-35, 8), top(...mid), top(-11, 25), top(-1.5, 25), top(-35, 60)], paving: land(-35, 8), pool: land(...mid), ridge: land(-11, 25), eave: land(-2, 25),
-      drawn: ob._three.scene.getObjectByName('courtyard')?.children.length };
-  });
-  assert(r.reached.every((v) => v < .1), `the courtyard is shut from the sidewalk: ${r.reached.map((v) => v.toFixed(2))}`);
-  assert(r.tops[0] === r.z && r.tops[1] < r.z - 1 && r.tops[2] > 18.5 && r.tops[3] < 16.5 && r.tops[4] < 0, `paving, pool, ridge, eaves and the street have their own heights: ${r.tops}`);
-  for (const [name, want] of [['paving', r.z], ['pool', r.tops[1]], ['ridge', r.tops[2]], ['eave', r.tops[3]]]) assert(r[name][0] && Math.abs(r[name][1] - want) < .4, `a jet pack lands on the ${name}: ${r[name]}, not ${want}`);
-  assert(r.drawn > 6, 'the courtyard is drawn');
+    const spots = { ...Object.fromEntries(y.entrances.map(([u, v], i) => [`paving ${i + 1}`, [u, v + 1.6]])), ...(mid ? { pool: mid } : {}), ridge: [side * 11, 25], eave: [side * 2, 25] };
+    const e = b.facade.entry, [[px, py], [qx, qy]] = e.line, m = Math.hypot(qx - px, qy - py), ex = (qx - px) / m, ey = (qy - py) / m, out = (p, o) => [px + ex * p + ey * o, py + ey * p - ex * o], h = (p, o) => +(F.topAt(...out(p, o)) - b.gnd).toFixed(2), c = (e.steps[0] + e.steps[1]) / 2, w = e.ramp.wide, porch = {
+      roof: h(c, .8), steps: [.05, .5, .95].map((t) => h(c, e.deep + e.run * t)), ramp: [h(e.ramp.from + Math.sign(e.ramp.to - e.ramp.from) * .1, w[0] / 2), h((e.ramp.to + e.ramp.back) / 2, w[0]), h(e.ramp.end + Math.sign(e.ramp.to - e.ramp.end) * .1, w[0] + w[1] / 2)], street: F.topAt(...out(c, e.deep + e.run + .5)) };
+    { const [x, z] = out(c, .8); ob.rideAt('jet', x, z, 0); ob.ride.z = b.gnd + 9; ob.ride.landed = false; ob.ride.prevKind = null; ob.ride.toggleJet(); for (let i = 0; i < 1500 && !ob.ride.landed; i++) ob.ride.update(1 / 60); porch.landed = ob.ride.landed && ob.ride.z - b.gnd; }
+    return { porch, id: b.id, z: y.z, ways: y.entrances.length, reached, steps, street: top(side * 35, 60), spots: Object.fromEntries(Object.entries(spots).map(([k, p]) => [k, [top(...p), ...land(...p)]])) };
+  }));
+  const drawn = await page.evaluate(() => { const l = []; ob._three.scene.traverse((o) => { if (o.name === 'courtyard') l.push(o.children.length); }); return l; });
+  assert(all.length === 2 && all.every((r) => r.ways === 2) && drawn.length === 2 && drawn.every((n) => n > 6), `two buildings with two ways in each are drawn: ${JSON.stringify([all.map((r) => r.ways), drawn])}`);
+  for (const { id, porch: p } of all) assert(Math.abs(p.landed - p.roof) < .4 && p.roof > 4.5 && p.steps[0] > p.steps[1] && p.steps[1] > p.steps[2] && p.ramp[0] > p.ramp[1] && p.ramp[1] > p.ramp[2] && p.street < 0, `${id}: the porch, its steps and its ramp are solid, each at its own height: ${JSON.stringify(p)}`);
+  for (const r of all) {
+    assert(r.reached.every((v) => v < .1), `${r.id}: the courtyards are shut from the sidewalk: ${r.reached.map((v) => v.toFixed(2))}`);
+    assert(r.steps.every(([a, b, c, d]) => Math.abs(a) < .01 && b >= 0 && b < .2 && c >= 0 && c < .2 && Math.abs(d) < .01), `${r.id}: steps climb from the sidewalk to each gate: ${JSON.stringify(r.steps)}`);
+    assert(r.spots.ridge[0] > 18.5 && r.spots.eave[0] < 16.6 && r.street < 0 && (!r.spots.pool || r.spots.pool[0] < r.z - 1), `${r.id}: pool, ridge, eaves and the street have their own heights: ${JSON.stringify([r.spots, r.street])}`);
+    for (const [name, [want, down, z]] of Object.entries(r.spots)) assert(down && Math.abs(z - want) < .4, `${r.id}: a jet pack lands on the ${name}: ${z}, not ${want}`);
+  }
   await page.close();
-  console.log(`courtyard passed: shut on foot, landed on paving ${r.paving[1].toFixed(2)}, in the pool ${r.pool[1].toFixed(2)}, on a ridge ${r.ridge[1].toFixed(2)} m up`);
+  console.log(`courtyard passed: ${all.map((r) => `${r.ways} gates shut on foot, landed on ${Object.entries(r.spots).map(([k, v]) => `${k} ${v[2].toFixed(2)}`).join(', ')} m up`).join('; ')}`);
 }
 
 /** The waterfront: walkways to stroll under, boards to stand on, and things that stop you. */

@@ -14,7 +14,7 @@ type P = [number, number];
 /** How far something is clear, given the point d metres further along. */
 export type Clear = (at: (d: number) => P, reach: number) => number;
 /** A tram: where its line runs from d metres behind its nose (negative) to ahead of it, and how far ahead it needs. */
-export interface Sweep { at: (d: number) => P; long: number; ahead: number }
+export interface Sweep { at: (d: number) => P; long: number; ahead: number; within: (seconds: number) => number }
 
 const STREETS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link']);
 const SPEED: Record<string, number> = { primary: 10, secondary: 9.5, tertiary: 8.5, residential: 7, living_street: 4 };
@@ -313,12 +313,13 @@ export class Driving {
     if (near.length) for (let d = 0; d < reach; d += 1.5) { const [x, y] = at(d); if (near.some((o) => this.inside(o, x, y, 1.25, .2))) return d; }
     return Infinity;
   };
-  /** May someone step out between two points now? Not in front of a car that could not stop gently. */
+  /** May someone step out between two points now? Not in front of a car that could not stop gently, nor of a tram that could come before they are across. */
   safe = (ax: number, ay: number, bx: number, by: number) => {
     if (!this.group.visible) return true;
     const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, by0 = (x: number, y: number) => { const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2)); return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y); };
     for (const c of this.cars) { if (c.v < .4 || by0(c.x, c.y) > 24) continue; for (let u = -NOSE; u < NOSE + c.v * .8 + c.v ** 2 / 5; u += 1) if (by0(...this.at(c, c.s + u)) < 1.7) return false; }
-    return !this.trams().some((t) => { for (let d = -t.long; d < t.ahead * .8; d += 2) if (by0(...t.at(d)) < 2) return true; return false; });
+    const across = Math.sqrt(l2) / 1.2 + 1.5;
+    return !this.trams().some((t) => { for (let d = -t.long, far = Math.max(t.ahead * .8, t.within(across) + 2); d < far; d += 2) if (by0(...t.at(d)) < 2) return true; return false; });
   };
   /** Take away the cars where the trams now are, after the trams have jumped ahead in time. */
   clearTrack() {

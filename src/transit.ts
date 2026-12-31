@@ -407,7 +407,7 @@ export class Trams implements Carrier {
   left(v: number) { return Math.max(0, this.runs[v].wait); }
   within(v: number) { return this.rider === v; }
   /** Where each tram stands, and how much of the line ahead it is about to use. */
-  sweeps() { return this.group.visible ? this.runs.map((r) => ({ at: (d: number) => this.point(r.c, r.at, r.s + d), long: LENGTH, ahead: r.wait > 5 ? 1.5 : r.wait > 0 ? 14 : 6 + r.v * 4.5 })) : []; }
+  sweeps() { return this.group.visible ? this.runs.map((r) => ({ at: (d: number) => this.point(r.c, r.at, r.s + d), long: LENGTH, /** the furthest it could come in `t` seconds */ within: (t: number) => Math.min(8.5 * t, r.v * t + .45 * Math.max(0, t - r.wait) ** 2), ahead: r.wait > 5 ? 1.5 : r.wait > 0 ? 14 : 6 + r.v * 4.5 })) : []; }
   positions() { return this.runs.map((r) => ({ s: +r.s.toFixed(1), waiting: r.wait > 0, at: this.point(r.c, r.at, r.s) })); }
 }
 

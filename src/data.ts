@@ -42,7 +42,7 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; porches?: Porch[]; steps?: FrontSteps[]; escapes?: FireEscape[]; yard?: Courtyard; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; porches?: Porch[]; steps?: FrontSteps[]; escapes?: FireEscape[]; yard?: Courtyard; entry?: Entry; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { /** left out for old lettering that names no business here */ poi?: string; serif?: boolean; /** stretched to `wide` */ fit?: boolean; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
 }
 /** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. An arch or a gable stands on four corners, the first two along its front. */
 /** For `ridge`, a roof with a ridge (src/roofs.ts), the first side of `ring` runs along it: `ridge` is how far across it stands (0 to 1), `slope` its rise per metre on either side, `hips` how far in from each end it stops where that end slopes too, `side` the colour under it. */
@@ -75,9 +75,15 @@ export interface Promenade {
 }
 /** A raised courtyard with a pool. All places are metres along and in from `axis`, a line in local metres; heights are above the building's ground. */
 export interface Courtyard {
-  axis: [number, number][]; z: number; terraces: number[][]; pool: number[][]; tub: [number, number, number]; beds: number[][]; evergreens: number[][]; hedges: number[][]; bushes: number[][];
+  axis: [number, number][]; z: number; terraces: number[][]; pool?: number[][]; tub?: [number, number, number]; beds: number[][]; evergreens: number[][]; hedges: number[][];
+  /** where each way in stands, and how high the sidewalk is there. All are alike: `stairs`, `gate`, `sign` and `bushes` are measured from this point */ entrances: [number, number, number][]; bushes: number[][];
   /** where the flights start and end, and the front and back of them */ stairs: { from: number; to: number; landing: [number, number]; front: number; back: number; rise: number };
   gate: { from: number; to: number; at: number; height: number }; fences: number[][]; sign: { text: string[]; at: number; in: number; z: number; wide: number; tall: number }; loungers: number[][];
+}
+/** A porch on posts, with steps and a ramp that doubles back. Metres along `line` (the outside on its right) and out from it; heights are above the building's ground. */
+export interface Entry {
+  line: [number, number][]; number: string; porch: [number, number]; deep: number; floor: number; /** the sidewalk at the foot of the steps */ foot: number; /** its front edge, and where it meets the wall */ roof: [number, number]; steps: [number, number]; run: number;
+  /** the first lane runs from `from` to `to`, turns on a level place that ends at `back`, and comes down to `end` */ ramp: { from: number; to: number; back: number; end: number; top: number; turn: number; foot: number; wide: [number, number] };
 }
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {

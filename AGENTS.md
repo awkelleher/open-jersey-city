@@ -58,7 +58,8 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/roofdeck.ts`: floors laid on roofs, with their doors and furniture, from `roofDecks` in `config/local_features.json`. The wall round the edge is a step of the building, so it is solid.
 - `src/roofs.ts`: roofs with a ridge, for drawing and for landing on. A big roof is several of them standing in one another.
 - `src/promenade.ts`: the boardwalk's posts and seat walls, the 9/11 memorial, the walkways beside 15 Exchange Place, and the pier with its playground, from `promenade` in `config/local_features.json`. The memorial shows its date only: do not add the names without asking. Its lamps go into the picture of light through `Promenade.lamps`.
-- `src/courtyard.ts`: a courtyard raised above the street, with its pool, steps and gate, from `yard` under `fronts`. `raised` in `src/footprints.ts` makes it solid.
+- `src/courtyard.ts`: courtyards raised above the street, from `yard` under `fronts`. Each of its `entrances` gets the same steps, gate and sign; the pool is optional. `raised` in `src/footprints.ts` makes it solid.
+- `src/entry.ts`: a main entrance with a porch, steps and a ramp that doubles back, from `entry` under `fronts`.
 - `src/departures.ts`: the live PATH sign. `helper/`: the small Cloudflare Worker that feeds it, with its own README.
 - `src/riders.ts`: people waiting for, boarding, riding and leaving the trams. `src/pedestrians.ts` draws them and walks them along the sidewalks as `guests`.
 - `src/now.ts`: "Right now", the button that sets the model to the real date, time and weather. Setting a time or weather by hand turns it off (`ownTime` in `src/main.ts`).

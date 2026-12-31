@@ -957,8 +957,8 @@ for (const q of LOCAL.fronts ?? []) {
   b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: local(ring) }));
   for (const z of b.facade.zones) if (z.line) z.line = local(z.line);
   if (q.relief) b.facade.relief = q.relief.map((r) => ({ ...r, line: local(r.line) }));
-  // a wall the photograph shows flat is drawn flat: the lidar traces its upper outline only roughly
-  for (const { line: [[ax, ay], [bx, by]] } of b.facade.relief ?? []) for (const t of b.tiers ?? []) for (const r of t.rings ?? []) for (let i = 0; i < r.length; i += 2) {
+  // a wall the photograph shows flat is drawn flat: the lidar traces its upper outline only roughly. Garden walls and ramps (`loose`) stand clear of it
+  for (const { line: [[ax, ay], [bx, by]] } of (b.facade.relief ?? []).filter((r) => !r.loose)) for (const t of b.tiers ?? []) for (const r of t.rings ?? []) for (let i = 0; i < r.length; i += 2) {
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, u = (r[i] - ax) * dx + (r[i + 1] - ay) * dy, off = (r[i] - ax) * dy - (r[i + 1] - ay) * dx;
     if (u > -1 && u < l + 1 && Math.abs(off) < 1) { r[i] = Math.round((r[i] - dy * off) * 100) / 100; r[i + 1] = Math.round((r[i + 1] + dx * off) * 100) / 100; }
   }
@@ -978,6 +978,7 @@ for (const q of LOCAL.fronts ?? []) {
   for (const k of ['steps', 'escapes']) if (q[k]) b.facade[k] = q[k].map((p) => ({ ...p, line: local(p.line) }));
   if (q.porches) b.facade.porches = q.porches.map((p) => ({ ...p, line: local(p.line) }));
   if (q.yard) b.facade.yard = { ...q.yard, axis: local(q.yard.axis) };
+  if (q.entry) b.facade.entry = { ...q.entry, line: local(q.entry.line) };
   if (q.floors) Object.assign(b.facade, { floors: q.floors, floorsSrc: 'verified', floorsWhy: 'counted in a resident\'s photograph' });
   if (new Set(q.zones.map((z) => z.wall)).size === 1) Object.assign(b.facade, { wall: q.zones[0].wall, wallSrc: 'verified', wallWhy: 'seen in a resident\'s photograph' });
   Object.assign(b.facade, { zonesWhy: q.why, zonesFrom: `${q.source}, ${q.date}` });

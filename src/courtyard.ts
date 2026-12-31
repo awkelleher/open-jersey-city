@@ -1,7 +1,8 @@
-// A courtyard raised above the street, with a pool (`yard` under `fronts` in config/local_features.json).
+// Courtyards raised above the street, one with a pool (`yard` under `fronts` in config/local_features.json).
+// Every way in is the same: two flights of steps, a gate between brick posts and the oval sign.
 // The outlines of the pool, the hot tub and the beds are traced from the aerial photo and the heights are the lidar's.
 // The steps, gate, railings and sign follow a resident's photograph. Plants, loungers and paving are ILLUSTRATIVE.
-// Its brick walls are `relief` of the building (src/facades.ts). The gate is shut: nobody walks in, but you can land.
+// Its brick walls are `relief` of the building (src/facades.ts). The gates are shut: nobody walks in, but you can land.
 import * as THREE from 'three';
 import type { Building, Courtyard } from './data';
 import { ENV } from './env';
@@ -18,13 +19,16 @@ function frame(y: Courtyard) {
 /** How high the courtyard, its steps and its planters stand at a point, above sea level. The pool is waist deep. */
 export function yardTop(b: Building) {
   const y = b.facade.yard!, f = frame(y), s = y.stairs, us = y.terraces.flatMap((t) => [t[0], t[2]]), vs = y.terraces.flatMap((t) => [t[1], t[3]]);
-  const box = [Math.min(...us), s.front, Math.max(...us), Math.max(...vs)];
+  const box = [Math.min(...us), s.front + Math.min(...y.entrances.map((e) => e[1])), Math.max(...us), Math.max(...vs)];
   return (x: number, z: number) => {
     const [u, v] = f.into(x, z);
     if (u < box[0] || u > box[2] || v < box[1] || v > box[3]) return -Infinity;
-    if (y.terraces.some(([a, c, d, e]) => u >= a && u <= d && v >= c && v <= e)) return b.gnd + y.z - (within(y.pool, u, v) ? 1.05 : 0);
-    if (u < s.from || u > s.to || v > s.back) return -Infinity;
-    return b.gnd + s.rise * Math.max(0, Math.min(1, (u - s.from) / (s.landing[0] - s.from), (s.to - u) / (s.to - s.landing[1])));
+    if (y.terraces.some(([a, c, d, e]) => u >= a && u <= d && v >= c && v <= e)) return b.gnd + y.z - (y.pool && within(y.pool, u, v) ? 1.05 : 0);
+    for (const [eu, ev, foot] of y.entrances) {
+      const p = u - eu, q = v - ev;
+      if (p >= s.from && p <= s.to && q >= s.front && q <= s.back) return b.gnd + foot + (s.rise - foot) * Math.max(0, Math.min(1, (p - s.from) / (s.landing[0] - s.from), (s.to - p) / (s.to - s.landing[1])));
+    }
+    return -Infinity;
   };
 }
 
@@ -75,8 +79,8 @@ export function courtyard(b: Building) {
   };
 
   // paving, with the pool and the hot tub let into it
-  const stone = new THREE.MeshStandardMaterial({ map: pavers(), roughness: .92 }), [tu, tv, tr] = y.tub;
-  const round = Array.from({ length: 28 }, (_, i) => [tu + Math.cos(i / 28 * 6.2832) * tr, tv + Math.sin(i / 28 * 6.2832) * tr]);
+  const stone = new THREE.MeshStandardMaterial({ map: pavers(), roughness: .92 }), basins = y.pool ? [y.pool] : [];
+  if (y.tub) { const [tu, tv, tr] = y.tub; basins.push(Array.from({ length: 28 }, (_, i) => [tu + Math.cos(i / 28 * 6.2832) * tr, tv + Math.sin(i / 28 * 6.2832) * tr])); }
   const plate = (ring: number[][], holes: number[][][], z: number, m: THREE.Material, scale = 1.6) => {
     const shape = new THREE.Shape(ring.map(([u, v]) => new THREE.Vector2(u, v)));
     shape.holes.push(...holes.map((h) => new THREE.Path(h.map(([u, v]) => new THREE.Vector2(u, v)))));
@@ -85,7 +89,6 @@ export function courtyard(b: Building) {
     q.computeVertexNormals();
     const mesh = new THREE.Mesh(q, m); mesh.receiveShadow = true; group.add(mesh); return mesh;
   };
-  const basins = [y.pool, round];
   for (const [u0, v0, u1, v1] of y.terraces) plate([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], basins.filter((q) => q[0][0] > u0 && q[0][0] < u1), y.z, stone);
   const tile = new THREE.MeshStandardMaterial({ color: '#7fc4cf', roughness: .5 });
   const water = new THREE.MeshStandardMaterial({ color: '#2fa3b8', roughness: .06, transparent: true, opacity: .62, envMapIntensity: 1.2, emissive: '#1c8fa8' });
@@ -109,36 +112,55 @@ export function courtyard(b: Building) {
     for (let i = 0, n = Math.round((u1 - u0) * (v1 - v0) / 2.6); i < n; i++) { const h = .35 + r() * .35; leaves(u0 + .5 + r() * (u1 - u0 - 1), v0 + .5 + r() * (v1 - v0 - 1), y.z + .4 + h * .7, h, h * .8, 70, .11, HEDGE); }
   }
 
-  // two flights up to a landing, between the sign's wall and the courtyard's
-  const st = y.stairs, treads = 14;
-  for (const [a, e] of [[st.from, st.landing[0]], [st.to, st.landing[1]]]) for (let i = 0; i < treads; i++) {
-    const p = a + (e - a) * i / treads;
-    box(Math.min(p, e), st.front, Math.max(p, e), st.back, st.rise * i / treads - (i ? 0 : .1), st.rise * (i + 1) / treads, i % 2 ? 0xa59d90 : 0x9d9588);
-  }
-  box(st.landing[0], st.front, st.landing[1], st.back, -.1, st.rise, 0xa59d90);
-  const edge = st.front - .15;
-  fence(st.from, edge, .55, st.landing[0], edge, st.rise + .1, .95); fence(st.landing[0], edge, st.rise + .1, st.landing[1], edge, st.rise + .1, .95); fence(st.landing[1], edge, st.rise + .1, st.to, edge, .55, .95);
   for (const [u0, v0, u1, v1, z, high] of y.fences) fence(u0, v0, z, u1, v1, z, high);
+  const { text, wide, tall } = y.sign, plaque = new THREE.CircleGeometry(.5, 48);
+  const face = new THREE.MeshStandardMaterial({ roughness: .5, map: texture(1024, Math.round(1024 * tall / wide), (c) => {
+    const W = c.canvas.width, H = c.canvas.height, oval = (k: number) => { c.beginPath(); c.ellipse(W / 2, H / 2, W / 2 - k, H / 2 - k, 0, 0, 7); };
+    oval(2); c.fillStyle = '#14171a'; c.fill(); oval(14); c.lineWidth = 5; c.strokeStyle = '#4b5054'; c.stroke();
+    c.fillStyle = c.strokeStyle = '#f1efe8'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const line = (t: string, h: number, size: number, max: number) => { c.font = `600 ${size}px Georgia, 'Times New Roman', serif`; c.fillText(t, W / 2, H * h, max); };
+    line(text[0][0], .17, H * .17, W); c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H * .165, H * .115, 0, 7); c.stroke();
+    c.fillRect(W * .12, H * .32, W * .76, 6); line(text[0], .46, H * .23, W * .8); line(text[1], .63, H * .125, W * .72); c.fillRect(W * .12, H * .715, W * .76, 5); line(text[2], .8, H * .075, W * .62);
+  }) });
+  for (const [eu, ev, foot] of y.entrances) entrance(eu, ev, foot);
 
-  // the gate: two leaves under an arch, with a ring in the middle of each
-  const { from, to, at: v, height } = y.gate, mid = (from + to) / 2, foot = st.rise;
-  const arch = (t: number, lift: number): number[] => [from + (to - from) * t, v, foot + height + lift + Math.sin(Math.PI * t) * .42];
-  for (let i = 0; i < 12; i++) for (const lift of [0, -.22]) bar(arch(i / 12, lift), arch((i + 1) / 12, lift), .045);
-  for (let i = 0, n = Math.round((to - from) / .14); i <= n; i++) { const t = i / n, e = arch(t, 0); bar([e[0], v, foot + .06], e, .02); }
-  for (const u of [from + .04, mid, to - .04]) bar([u, v, foot], [u, v, foot + height + (u === mid ? .3 : 0)], .06);
-  for (const h of [.15, 1.1]) bar([from, v, foot + h], [to, v, foot + h], .04);
-  for (let i = 0; i < 16; i++) { const o = (k: number) => [mid + Math.cos(k / 16 * 6.283) * .3, v - .02, foot + height - .55 + Math.sin(k / 16 * 6.283) * .3]; bar(o(i), o(i + 1), .035); }
+  function entrance(eu: number, ev: number, base: number) {
+    // two flights up to a landing, between the sign's wall and the courtyard's
+    const D = y.stairs, treads = 14, st = { from: D.from + eu, to: D.to + eu, landing: D.landing.map((u) => u + eu), front: D.front + ev, back: D.back + ev, rise: D.rise }, climb = (st.rise - base) / treads;
+    for (const [a, e] of [[st.from, st.landing[0]], [st.to, st.landing[1]]]) for (let i = 0; i < treads; i++) {
+      const p = a + (e - a) * i / treads;
+      box(Math.min(p, e), st.front, Math.max(p, e), st.back, i ? base + climb * i : -.1, base + climb * (i + 1), i % 2 ? 0xa59d90 : 0x9d9588);
+    }
+    box(st.landing[0], st.front, st.landing[1], st.back, -.1, st.rise, 0xa59d90);
+    const edge = st.front - .15;
+    fence(st.from, edge, .55 + base * .7, st.landing[0], edge, st.rise + .1, .95); fence(st.landing[0], edge, st.rise + .1, st.landing[1], edge, st.rise + .1, .95); fence(st.landing[1], edge, st.rise + .1, st.to, edge, .55 + base * .7, .95);
 
-  // hedges on the planters by the sidewalk, shrubs under the sign
+    // the gate: two leaves under an arch, with a ring in the middle of each
+    const { height } = y.gate, from = y.gate.from + eu, to = y.gate.to + eu, v = y.gate.at + ev, mid = (from + to) / 2, foot = st.rise;
+    const arch = (t: number, lift: number): number[] => [from + (to - from) * t, v, foot + height + lift + Math.sin(Math.PI * t) * .42];
+    for (let i = 0; i < 12; i++) for (const lift of [0, -.22]) bar(arch(i / 12, lift), arch((i + 1) / 12, lift), .045);
+    for (let i = 0, n = Math.round((to - from) / .14); i <= n; i++) { const t = i / n, e = arch(t, 0); bar([e[0], v, foot + .06], e, .02); }
+    for (const u of [from + .04, mid, to - .04]) bar([u, v, foot], [u, v, foot + height + (u === mid ? .3 : 0)], .06);
+    for (const h of [.15, 1.1]) bar([from, v, foot + h], [to, v, foot + h], .04);
+    for (let i = 0; i < 16; i++) { const o = (k: number) => [mid + Math.cos(k / 16 * 6.283) * .3, v - .02, foot + height - .55 + Math.sin(k / 16 * 6.283) * .3]; bar(o(i), o(i + 1), .035); }
+
+    // shrubs under the sign
+    const front = [st.from + .4, st.front - 1.65, st.to - .4, st.front - .35];
+    box(front[0], front[1], front[2], front[3], -.1, base + .3, SOIL);
+    for (const [bu, bv, size] of y.bushes) { const u = bu + eu, w = bv + ev;  const [x, , z] = P(u, w, 0), core = new THREE.Mesh(new THREE.IcosahedronGeometry(size * .82, 1), new THREE.MeshStandardMaterial({ color: '#31492a', roughness: 1 })); core.position.set(x, g + base + .3 + size * .75, z); group.add(core); leaves(u, w, base + .3 + size * .75, size, size * .85, 190, .075, HEDGE); }
+    for (let u = front[0]; u < front[2]; u += .3) for (let i = 0; i < 5; i++) { const o = (k: number) => [u + .15 - Math.cos(k / 5 * Math.PI) * .15, front[1] - .06, base + .02 + Math.sin(k / 5 * Math.PI) * .36]; bar(o(i), o(i + 1), .016); }
+    for (let i = 0; i < 40; i++) { const u = front[0] + .4 + r() * (front[2] - front[0] - .8), w = .08 + r() * .13, a = r(); box(u - w, front[1] + .1 + a * .3, u + w, front[1] + .1 + a * .3 + w, base + .26, base + .3 + w, [0xb3aa9c, 0x978f84, 0xc4bdb1][i % 3]); }
+
+    // the oval sign
+    const sign = new THREE.Mesh(plaque, face), [sx, , sz] = P(y.sign.at + eu, y.sign.in + ev, 0);
+    sign.scale.set(y.sign.wide, y.sign.tall, 1); sign.position.set(sx, g + Math.min(y.sign.z + base * .5, D.rise - .06 - y.sign.tall / 2), sz); sign.rotation.y = f.a; group.add(sign);
+  }
+
+  // hedges on the planters by the sidewalk
   for (const [u0, v0, u1, v1, z, high] of y.hedges) {
     box(u0, v0, u1, v1, z - .5, z, SOIL); box(u0 + .15, v0 + .15, u1 - .15, v1 - .15, z, z + high * .82, 0x2f4727);
     for (let u = u0 + .35; u < u1; u += .55) for (let w = v0 + .35; w < v1; w += .6) leaves(u, w, z + high * .55, .42, high * .5, 46, .085, HEDGE);
   }
-  const front = [st.from + .4, st.front - 1.65, st.to - .4, st.front - .35];
-  box(front[0], front[1], front[2], front[3], -.1, .3, SOIL);
-  for (const [u, w, size] of y.bushes) { const [x, , z] = P(u, w, 0), core = new THREE.Mesh(new THREE.IcosahedronGeometry(size * .82, 1), new THREE.MeshStandardMaterial({ color: '#31492a', roughness: 1 })); core.position.set(x, g + .3 + size * .75, z); group.add(core); leaves(u, w, .3 + size * .75, size, size * .85, 190, .075, HEDGE); }
-  for (let u = front[0]; u < front[2]; u += .3) for (let i = 0; i < 5; i++) { const o = (k: number) => [u + .15 - Math.cos(k / 5 * Math.PI) * .15, front[1] - .06, .02 + Math.sin(k / 5 * Math.PI) * .36]; bar(o(i), o(i + 1), .016); }
-  for (let i = 0; i < 40; i++) { const u = front[0] + .4 + r() * (front[2] - front[0] - .8), w = .08 + r() * .13, a = r(); box(u - w, front[1] + .1 + a * .3, u + w, front[1] + .1 + a * .3 + w, .26, .3 + w, [0xb3aa9c, 0x978f84, 0xc4bdb1][i % 3]); }
 
   for (const [u, w, wide, tall, z] of y.evergreens) {
     bar([u, w, z], [u, w, z + tall * .5], .2);
@@ -152,19 +174,6 @@ export function courtyard(b: Building) {
     const c = Math.cos(a), e = Math.sin(a), Q = (d: number, k: number, h: number) => [x + c * d - e * k, g + y.z + h, -(n + e * d + c * k)];
     s.quad(Q(.42, -.31, .3), Q(.42, .31, .3), Q(.95, .31, .78), Q(.95, -.31, .78), 0xeeeae0);
   }
-
-  // the oval sign
-  const { text, at: su, in: sv, z, wide, tall } = y.sign;
-  const face = texture(1024, Math.round(1024 * tall / wide), (c) => {
-    const W = c.canvas.width, H = c.canvas.height, oval = (k: number) => { c.beginPath(); c.ellipse(W / 2, H / 2, W / 2 - k, H / 2 - k, 0, 0, 7); };
-    oval(2); c.fillStyle = '#14171a'; c.fill(); oval(14); c.lineWidth = 5; c.strokeStyle = '#4b5054'; c.stroke();
-    c.fillStyle = c.strokeStyle = '#f1efe8'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const line = (t: string, h: number, size: number, max: number) => { c.font = `600 ${size}px Georgia, 'Times New Roman', serif`; c.fillText(t, W / 2, H * h, max); };
-    line(text[0][0], .17, H * .17, W); c.lineWidth = 6; c.beginPath(); c.arc(W / 2, H * .165, H * .115, 0, 7); c.stroke();
-    c.fillRect(W * .12, H * .32, W * .76, 6); line(text[0], .46, H * .23, W * .8); line(text[1], .63, H * .125, W * .72); c.fillRect(W * .12, H * .715, W * .76, 5); line(text[2], .8, H * .075, W * .62);
-  });
-  const sign = new THREE.Mesh(new THREE.CircleGeometry(.5, 48), new THREE.MeshStandardMaterial({ map: face, roughness: .5 })), [sx, , sz] = P(su, sv, 0);
-  sign.scale.set(wide, tall, 1); sign.position.set(sx, g + z, sz); sign.rotation.y = f.a; group.add(sign);
 
   const metal = new THREE.Mesh(iron.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, side: THREE.DoubleSide }));
   metal.castShadow = true; group.add(s.mesh('courtyard-parts'), metal);

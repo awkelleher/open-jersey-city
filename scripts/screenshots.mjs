@@ -360,6 +360,10 @@ try {
   await shot('85-boardwalk', () => window.ob.walkAt(371, -66, 8, 0.02));
   await shot('86-pier', () => window.ob.walkAt(416, 148, 98, 0.03));
   await shot('87-playground', () => window.ob.walkAt(416, 176, 140, 0.2));
+  await shot('88-100-dudley', () => window.ob.walkAt(-92, -201, 215, 0.15));
+  await shot('89-dudley-gate', () => window.ob.walkAt(-151, -196.3, 192, 0.12));
+  await shot('90-windsor-west-gate', () => window.ob.walkAt(-137, -207, 330, 0.12));
+  await shot('91-dudley-entrance', () => window.ob.walkAt(-144.6, -270.5, 8, 0.2));
   await shot('77-sugar-house', () => window.ob.walkAt(-66, -222, 115, 0.3));
   await shot('57-delivery-robot', () => { const s = window.ob.people.robots[0]; s.v = 0; s.bot.wait = 60; const x = s.x + s.hx * 2.6 + s.hy * 0.9, y = s.y + s.hy * 2.6 - s.hx * 0.9; window.ob.walkAt(x, y, Math.atan2(s.x - x, s.y - y) * 180 / Math.PI, -0.3); });
   await page.evaluate(() => window.ob.setMode('atlas'));

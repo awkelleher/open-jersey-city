@@ -162,6 +162,9 @@ for (const g of AREA.lidarSteps ?? []) {
 for (const q of JSON.parse(fs.readFileSync('config/local_features.json', 'utf8')).fronts ?? []) {
   const f = buildings.find((o) => o.id === q.building);
   ok(q.source && /^\d{4}-\d\d-\d\d$/.test(q.date) && f?.facade.zones?.length === q.zones.length && f.facade.zones.every((z) => z.z[0] < z.z[1] && z.z[1] <= f.h + .5 && /^#[0-9a-f]{6}$/.test(z.colour) && z.ring.some(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < 12)) && (f.facade.roofs ?? []).every((r) => r.top > r.eave && r.top <= f.h + .05 && r.ring.every(([x, y]) => inRing(pts(f.rings[0]), x, y) || edgeDist(pts(f.rings[0]), x, y) < .2)), `front described from a photograph has a source, a date and sound zones: ${q.name}`);
+  const { relief = [], letters = [], unsigned = [], shops = [] } = f?.facade ?? {}, near = ([x, y]) => edgeDist(pts(f.rings[0]), x, y) < 1.2;
+  ok(relief.length === (q.relief ?? []).length && relief.every((r) => r.line.every(near) && r.parts.every((p) => p.z[0] <= p.z[1] && p.z[1] <= f.h + .05 && p.out > 0 && p.out < 1.5 && /^#[0-9a-f]{6}$/.test(p.colour) && (p.at ?? []).every((u) => u > 0 && u < Math.hypot(r.line[1][0] - r.line[0][0], r.line[1][1] - r.line[0][1])))), `stonework from a photograph is on the walls: ${q.name}`);
+  ok(letters.every((l) => shops.some((s) => s.poi === l.poi && near([s.x, s.y])) && l.line.every(near)) && unsigned.every((id) => shops.some((s) => s.poi === id)), `wall letters belong to shops in the building: ${q.name}`);
 }
 for (const g of AREA.lidarGaps) ok(buildings.some((f) => f.osm.id === g.osm && f.h === g.height && f.hProv === 'estimated'), `tower missed by lidar is drawn as estimated: ${g.osm}`);
 ok(buildings.every((f) => f.gnd >= meta.terrain.min && f.gnd <= meta.terrain.max + 2), 'building ground levels lie within the terrain range');

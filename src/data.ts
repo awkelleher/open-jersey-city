@@ -42,13 +42,20 @@ export interface Facade {
   shops?: { name: string; poi: string; x: number; y: number; /** closed for good: no sign */ shut?: boolean; /** year it is due to open */ opens?: string }[];
   shopSrc?: 'measured' | 'estimated' | 'verified';
   /** parts of the walls described from a resident's photograph; the first that fits wins */
-  zones?: Zone[]; roofs?: Roof[]; zonesWhy?: string; zonesFrom?: string;
+  zones?: Zone[]; roofs?: Roof[]; relief?: Relief[]; /** letters on the wall in place of a sign board, by business; `u` metres along `line` */ letters?: { poi: string; text: string; line: [number, number][]; u: number; z: number; wide: number; tall: number; colour: string }[]; /** businesses with no sign on this front */ unsigned?: string[]; zonesWhy?: string; zonesFrom?: string;
 }
 /** A sloping roof over an outline. A mansard slopes in by `inset` to a flat top; a pyramid comes to a point. */
 export interface Roof { shape: 'mansard' | 'pyramid'; ring: [number, number][]; eave: number; top: number; inset: number; colour: string; /** metres between vents and chimneys */ every?: number }
+/** Stone that stands out from a wall. `line` runs along the wall with the outside on its right; places are metres along it. */
+export interface Relief {
+  line: [number, number][];
+  parts: { z: [number, number]; /** how far it stands out; for a column, how far out its middle is */ out: number; colour: string;
+    /** left out, it runs the whole length */ wide?: number; at?: number[]; /** repeated every so many metres */ every?: number;
+    /** crosses cut in a panel */ crosses?: boolean; round?: boolean; /** an arch of this radius springing from the lower height */ arch?: number }[];
+}
 /** Walls inside `ring`, between two heights above the ground, that look different from the rest of the building. */
 export interface Zone {
-  ring: [number, number][]; z: [number, number]; kind?: Facade['kind']; /** no windows or doors, even at street level */ bare?: boolean; wall: Facade['wall']; colour: string;
+  ring: [number, number][]; z: [number, number]; /** windows are counted along this line, so they carry on across a wall mapped in pieces */ line?: [number, number][]; kind?: Facade['kind']; /** no windows or doors, even at street level */ bare?: boolean; wall: Facade['wall']; colour: string;
   /** cream window frames and panels */ pale?: boolean; /** a bracketed cornice along the top */ cornice?: boolean;
   /** windows with sizes of their own, in metres; `first` is the height of the lowest floor and `floor` the step to the next */
   windows?: { style: 'sash' | 'grid'; count?: number; bay?: number; first: number; floor: number; width: number; sill: number; height: number; arch?: 'round' | 'segment'; frame?: 'green' | 'red' | 'brown' };

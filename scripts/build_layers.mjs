@@ -894,6 +894,21 @@ for (const q of LOCAL.fronts ?? []) {
   if (!b) throw new Error(`config/local_features.json fronts: no building ${q.building}`);
   const local = (ring) => ring.map(([lon, lat]) => project(lon, lat).map((v) => Math.round(v * 100) / 100));
   b.facade.zones = q.zones.map(({ ring, name, ...z }) => ({ ...z, ring: local(ring) }));
+  for (const z of b.facade.zones) if (z.line) z.line = local(z.line);
+  if (q.relief) b.facade.relief = q.relief.map((r) => ({ ...r, line: local(r.line) }));
+  // a wall the photograph shows flat is drawn flat: the lidar traces its upper outline only roughly
+  for (const { line: [[ax, ay], [bx, by]] } of b.facade.relief ?? []) for (const t of b.tiers ?? []) for (const r of t.rings ?? []) for (let i = 0; i < r.length; i += 2) {
+    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, u = (r[i] - ax) * dx + (r[i + 1] - ay) * dy, off = (r[i] - ax) * dy - (r[i + 1] - ay) * dx;
+    if (u > -1 && u < l + 1 && Math.abs(off) < 1) { r[i] = Math.round((r[i] - dy * off) * 100) / 100; r[i + 1] = Math.round((r[i + 1] + dx * off) * 100) / 100; }
+  }
+  // letters say where a shop is along the front
+  if (q.letters) b.facade.letters = q.letters.map((l) => {
+    const line = local(l.line), [[ax, ay], [bx, by]] = line, t = l.u / Math.hypot(bx - ax, by - ay), shop = b.facade.shops?.find((o) => o.poi === l.poi);
+    if (!shop) throw new Error(`config/local_features.json fronts: ${l.poi} is not in ${q.name}`);
+    Object.assign(shop, { x: r1(ax + (bx - ax) * t), y: r1(ay + (by - ay) * t) });
+    return { ...l, line };
+  });
+  if (q.unsigned) b.facade.unsigned = q.unsigned;
   if (q.roofs) b.facade.roofs = q.roofs.map((r) => ({ ...r, ring: local(r.ring) }));
   if (q.floors) Object.assign(b.facade, { floors: q.floors, floorsSrc: 'verified', floorsWhy: 'counted in a resident\'s photograph' });
   if (new Set(q.zones.map((z) => z.wall)).size === 1) Object.assign(b.facade, { wall: q.zones[0].wall, wallSrc: 'verified', wallWhy: 'seen in a resident\'s photograph' });

@@ -330,6 +330,7 @@ try {
   await shot('64-track-in-cobbles', () => window.ob.walkAt(247, -160, 190, -0.12));
   await shot('65-essex-street', () => window.ob.walkAt(-150, -190, 98, -0.1));
   await shot('71-teak-roof', () => { window.ob.rideAt('jet', -263, -141, 155); window.ob.ride.z = 22; window.ob.ride.camPitch = .5; });
+  await shot('72-15-exchange', () => window.ob.walkAt(359.5, 152, 188, 0.3));
   await shot('70-path-station', () => window.ob.walkAt(405.5, 193.5, 95, 0.22));
   await shot('69-katyn-memorial', () => window.ob.walkAt(361, 142.8, 101, 0.14));
   await shot('68-61-grand', () => window.ob.walkAt(113, 19, 220, 0.3));

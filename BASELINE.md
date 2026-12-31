@@ -110,7 +110,7 @@ Use comes from the OpenStreetMap building tag, then the tax class. Class 15F cov
 
 ## Building fronts
 
-`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 471 of 584 storey counts come from a record, and one of each from a resident's photograph. The rest are estimated.
+`scripts/lib/facades.mjs` decides what each front looks like and stores a source for every fact. 411 of 584 walls and 470 of 584 storey counts come from a record, and two of each from residents' photographs. The rest are estimated.
 
 **Wall material**, first match wins:
 
@@ -141,6 +141,7 @@ A resident's own photograph can say more than the rules above. Such fronts are l
 - Sides that are not in the photograph follow the usual rules, and the record says which they are.
 - 70 Greene Street: brick base, green glass above it, blue glass tower.
 - The Grand View, 61 Grand Street: brick with a corner tower, arched ground-floor windows, red doors and slate roofs. The courtyard and back are not in the photograph and are drawn to match.
+- 15 Exchange Place: buff brick on a stone base, with patterned panels, arches, a deep cornice and a porch with columns. The photograph is nearly straight on, so it was flattened and scaled to the mapped width (22.3 m) and the lidar roof height (42.1 m). Window sizes, floors and cornices are read from it and are *estimated*, to about 0.2 m. Carving is simplified. The other sides are drawn to match and their window counts are guesses. The lidar traces the upper outline roughly, so it is pulled onto the straight line of the wall below, by less than 1 m. The signs are placed as in the photograph. PNC Bank is still on the map here, but no sign for it is visible on this front, so none is drawn.
 
 ## Waterfront
 

@@ -99,6 +99,7 @@
     "osm-way-327704394": {"name":"Surf City","website":"https://surfcitybar.com/","menu":"https://surfcitybar.com/menu/","how":"opened"},
     "osm-way-1076697341": {"name":"Lobster Garage","website":null},
     "local-87-sussex": {"name":"87 Sussex","website":"https://87sussex.com/","menu":"https://87sussex.com/menus/dinner/","how":"opened"},
+    "local-salad-house": {"name":"Salad House","website":"https://www.thesaladhouse.com/","menu":"https://www.thesaladhouse.com/menu/","how":"opened","note":"The chain's site; it has no page for this branch."},
     "local-nigiri": {"name":"Nigiri","website":"https://www.nigirijc.com/","menu":"https://www.nigirijc.com/menus/","how":"opened"},
     "local-south-lions": {"name":"South Lions","website":"https://www.southlionsusa.com/","menu":"https://www.southlionsusa.com/jersey-city-menu/","how":"search"},
     "local-muteki-ramen": {"name":"Muteki Ramen","website":"https://mutekiramen.com/","how":"opened"},

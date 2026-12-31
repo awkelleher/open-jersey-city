@@ -5,7 +5,7 @@
 import { PHOTO, PHOTO_GLSL, photoKey } from './photos';
 import type { Front } from './nearby';
 import * as THREE from 'three';
-import type { Building, Facade, Roof, Venue, Zone } from './data';
+import type { Building, Facade, Roof, Venue, Relief, Zone } from './data';
 import { nextFrame } from './data';
 import type { Footprints } from './footprints';
 import { ENV, GLSL_COMMON, LAMP_GLSL, lampUniforms } from './env';
@@ -62,6 +62,8 @@ export function levelsOf(b: Building): Levels {
 }
 
 interface Wall { ax: number; ay: number; dx: number; dy: number; len: number; u: number; run: number }
+/** A line of two points as a wall. */
+function lineWall([[ax, ay], [bx, by]]: [number, number][]): Wall { const len = Math.hypot(bx - ax, by - ay); return { ax, ay, dx: (bx - ax) / len, dy: (by - ay) / len, len, u: 0, run: len }; }
 /** Edges of a ring, with the distance along runs of walls that turn less than 25° at a time. */
 function wallsOf(r: Ring): Wall[] {
   const n = r.length, e = r.map(([ax, ay], i) => { const [bx, by] = r[(i + 1) % n], len = Math.hypot(bx - ax, by - ay); return { ax, ay, dx: (bx - ax) / (len || 1), dy: (by - ay) / (len || 1), len, u: 0, run: len }; }).filter((w) => w.len > .02);
@@ -131,7 +133,7 @@ class Buffers {
 
 interface Stoop { bi: number; w: Wall; g: number; mid: number; step: number; n: number; run: number; stone: THREE.Color }
 const CELL = 24, NEAR = 60; // metres: stoops are grouped in squares, and those within NEAR get their railings
-interface Sign { poi: string; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string }
+interface Sign { poi: string; name: string; wall: Wall; g: number; u: number; z: number; wide: number; color: string; /** letters fixed to the wall, this tall, in place of a board */ letters?: number }
 export interface FacadeStats { walls: number; doors: number; shops: number; stoops: number; signs: number; triangles: number }
 
 export class FacadeLayer {
@@ -220,6 +222,8 @@ export class FacadeLayer {
     const facing = (a: number, list = f.faces ?? []) => list.some((q) => turned(q, a) < 38);
     const baseWalls: Wall[] = [];
 
+    for (const r of f.relief ?? []) this.relief(bi, r, detail);
+    for (const l of f.letters ?? []) this.signs.push({ poi: l.poi, name: l.text, wall: lineWall(l.line), g: b.gnd, u: l.u, z: l.z, wide: l.wide, color: l.colour, letters: l.tall });
     for (const r of f.roofs ?? []) this.slopes(bi, r, detail, f.roofs!.filter((q) => q !== r && q.eave > r.eave));
     for (const block of this.blocks[bi]) {
       const onGround = block.bottom < b.gnd;
@@ -296,7 +300,7 @@ export class FacadeLayer {
       const levels = order([k.ground, ...here.flatMap((z) => z.z)], k.lo, k.hi);
       for (let j = 1; j < levels.length; j++) {
         const z0 = levels[j - 1], z1 = levels[j], z = at((z0 + z1) / 2), c = z ? this.tmp.set(z.colour).clone() : colour, own = z?.windows, onStreet = !own && !z?.bare && z1 <= k.ground + .01;
-        const p: Pattern = own ? { style: own.style === 'sash' ? SASH : LOFT, bay: own.bay ?? 9, wide: 1, sill: own.sill / own.floor, tall: own.height / own.floor, max: own.width } : z && !onStreet ? PATTERN[z.kind ?? 'shed'] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED && !own, run = whole ? w.run : u1 - u0, bays = own?.count ?? Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = z && !onStreet ? (whole ? w.u : -u0) : w.u;
+        const p: Pattern = own ? { style: own.style === 'sash' ? SASH : LOFT, bay: own.bay ?? 9, wide: 1, sill: own.sill / own.floor, tall: own.height / own.floor, max: own.width } : z && !onStreet ? PATTERN[z.kind ?? 'shed'] : k.p, whole = u1 - u0 > w.len - .02 && p.style !== PUNCHED && !own, line = own && z?.line ? lineWall(z.line) : null, run = line ? line.len : whole ? w.run : u1 - u0, bays = own?.count ?? Math.max(1, Math.round(run / p.bay)), bw = z && !onStreet ? run / bays : k.bw, from = line ? (w.ax - line.ax) * line.dx + (w.ay - line.ay) * line.dy : z && !onStreet ? (whole ? w.u : -u0) : w.u;
         const ww = z && !onStreet ? Math.min(bw * (own ? .8 : p.wide), p.max) : k.ww, top = z ? Math.min(k.eave, zones.reduce((h, o) => (o.wall === z.wall && here.includes(o) && o.z[0] <= h && o.z[1] > h ? o.z[1] : h), z.z[1])) : k.eave;
         const draw = (a: number, b: number, flag: number) => {
           if (b - a < .01) return;
@@ -324,6 +328,27 @@ export class FacadeLayer {
       for (const z of here) if (u1 - u0 > 4) {
         for (const h of z.boxes ?? []) if (h > k.lo && h <= k.hi) d.box(w, g, um + east * .7, h, .7, u1 - u0 - .4, 1.5, 1.4, this.tmp.set('#cdd0cf').clone(), bi);
         for (const h of z.balconies ?? []) if (h > k.lo && h <= k.hi) this.balcony(w, g, east > 0 ? u0 : u1, east, h, Math.min(8, u1 - u0), d, bi);
+      }
+    }
+  }
+  /** Cornices, panels, capitals and columns seen in a photograph. */
+  private relief(bi: number, r: Relief, d: Buffers) {
+    const w = lineWall(r.line), g = this.buildings[bi].gnd;
+    for (const q of r.parts) {
+      const c = new THREE.Color(q.colour), [z0, z1] = q.z, z = (z0 + z1) / 2, high = z1 - z0, n = q.every ? Math.round(w.len / q.every) : 0;
+      const at = q.every ? Array.from({ length: n }, (_, i) => (i + .5) * w.len / n) : q.at ?? [w.len / 2];
+      for (const u of at) {
+        if (q.arch) {
+          const p = (i: number) => { const t = Math.PI * i / 10; return [u + Math.cos(t) * q.arch!, z0 + Math.sin(t) * q.arch!, q.out / 2]; };
+          for (let i = 0; i < 10; i++) d.bar(w, g, p(i), p(i + 1), q.wide ?? .2, c, bi);
+        } else if (q.round) d.shaft({ ...w, ax: w.ax + w.dy * q.out, ay: w.ay - w.dx * q.out }, g, u, z0, z1, q.wide! / 2, c, bi);
+        else {
+          const wide = q.wide ?? w.len + q.out * 2;
+          d.box(w, g, u, z, q.out / 2 - .1, wide, high, q.out + .2, c, bi); // a little way into the wall, which may stand back from the line
+          if (!q.crosses) continue;
+          const dark = c.clone().multiplyScalar(.72), cells = Math.max(1, Math.round(wide / high * 1.4)), cell = wide / cells, a = Math.min(cell, high) * .38;
+          for (let i = 0; i < cells; i++) { const m = u - wide / 2 + (i + .5) * cell; for (const [p, v] of [[1, 1], [1, -1], [0, 1.2]]) d.bar(w, g, [m - a * p, z - a * v, q.out], [m + a * p, z + a * v, q.out], .06, dark, bi); }
+        }
       }
     }
   }
@@ -417,7 +442,7 @@ export class FacadeLayer {
       const from = Math.max(0, a * bw - wall.u), to = Math.min(wall.len, z * bw - wall.u);
       if (to - from < .6) continue;
       this.stats.shops++;
-      if (name) this.signs.push({ poi, name, wall, g: b.gnd, u: (from + to) / 2, z: shopTop(ground) + .3, wide: to - from - .3, color: SIGNS[Math.floor(hash(bi, a + 7) * SIGNS.length)] });
+      if (name && !f.letters?.some((l) => l.poi === poi) && !f.unsigned?.includes(poi)) this.signs.push({ poi, name, wall, g: b.gnd, u: (from + to) / 2, z: shopTop(ground) + .3, wide: to - from - .3, color: SIGNS[Math.floor(hash(bi, a + 7) * SIGNS.length)] });
     }
     return cuts;
   }
@@ -522,15 +547,15 @@ function signMesh(signs: Sign[]) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const pos: number[] = [], nor: number[] = [], uv: number[] = [];
   signs.forEach((s, i) => {
-    const x = (i % COLS) * W, y = Math.floor(i / COLS) * H, high = .52, wide = Math.max(1, s.wide);
+    const x = (i % COLS) * W, y = Math.floor(i / COLS) * H, high = s.letters ? s.letters * 1.7 : .52, wide = Math.max(1, s.wide);
     // The text keeps its shape: a wide board uses the whole cell, a narrow one the middle of it.
     const used = Math.min(W, Math.round(H * wide / high)), board = Math.min(wide, W / H * high);
-    ctx.fillStyle = s.color; ctx.fillRect(x, y, W, H);
-    ctx.fillStyle = '#f3e9d2';
-    ctx.font = `600 ${H * .56}px Georgia, "Times New Roman", serif`;
+    if (!s.letters) { ctx.fillStyle = s.color; ctx.fillRect(x, y, W, H); }
+    ctx.fillStyle = s.letters ? s.color : '#f3e9d2';
+    ctx.font = s.letters ? `800 ${H * .8}px Arial, Helvetica, sans-serif` : `600 ${H * .56}px Georgia, "Times New Roman", serif`;
     ctx.fillText(s.name, x + W / 2, y + H * .53, used - 20);
     const { wall: w } = s, nx = w.dy, ny = -w.dx, out = .16;
-    const u0 = (x + W / 2 - used / 2) / canvas.width, u1 = (x + W / 2 + used / 2) / canvas.width, v0 = 1 - (y + H) / canvas.height, v1 = 1 - y / canvas.height;
+    const u0 = (x + W / 2 - used / 2) / canvas.width, u1 = (x + W / 2 + used / 2) / canvas.width, trim = s.letters ? 6 : 0, v0 = 1 - (y + H - trim) / canvas.height, v1 = 1 - (y + trim) / canvas.height;
     const P = (k: number, v: number) => [w.ax + w.dx * (s.u + k * board / 2) + nx * out, s.g + s.z + v * high / 2, -(w.ay + w.dy * (s.u + k * board / 2) + ny * out)];
     for (const [k, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { pos.push(...P(k, v)); nor.push(nx, 0, -ny); uv.push(k < 0 ? u0 : u1, v < 0 ? v0 : v1); }
   });
@@ -540,7 +565,7 @@ function signMesh(signs: Sign[]) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .12, roughness: .6 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .12, roughness: .6, alphaTest: .4 }));
   m.name = 'shop-signs';
   return m;
 }

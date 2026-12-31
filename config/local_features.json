@@ -692,7 +692,8 @@
       "source": "Overture Maps places, December 2026, confirmed by a resident",
       "date": "2026-12-30",
       "sourceUrl": "https://docs.overturemaps.org/attribution/"
-    }
+    },
+    {"id": "local-salad-house", "name": "Salad House", "kind": "fast_food", "addr": "15 Exchange Place", "building": "bldg-w424998795", "buildingSrc": "verified", "buildingWhy": "Its sign is on the plaza front in a resident's photograph, and news reports give the address.", "source": "Local knowledge", "sourceUrl": "https://nj1015.com/salad-house-jersey-city-opening/", "date": "2026-12-30"}
   ],
   "buildings": [
     {
@@ -1034,6 +1035,107 @@
           "bare": true
         }
       ]
+    },
+    {
+      "id": "front-15-exchange",
+      "building": "bldg-w424998795",
+      "name": "15 Exchange Place",
+      "date": "2026-12-30",
+      "floors": 10,
+      "source": "A resident's photograph from Exchange Place plaza",
+      "why": "Buff brick over a pale stone base, with patterned panels between the windows, arches on the eighth floor and a deep cornice. The photograph was straightened and scaled to the lidar height and mapped width; window sizes, floors and cornices are read from it. It shows only the front on the plaza. The other sides are drawn to match, and the number of windows on them is a guess. Carving is simplified.",
+      "zones": [
+        {"name": "front door", "ring": [[-74.0332707, 40.7160839], [-74.0333128, 40.7160885], [-74.0333087, 40.7161098], [-74.0332666, 40.7161052]], "line": [[-74.0332686, 40.7160945], [-74.0333107, 40.7160992]], "z": [0, 6.2], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "grid", "count": 1, "first": 0, "floor": 6.2, "width": 2.2, "sill": 0.02, "height": 4.25, "arch": "round", "frame": "brown"}},
+        {"name": "front ground floor", "ring": [[-74.0331865, 40.7160746], [-74.033397, 40.7160977], [-74.0333929, 40.7161191], [-74.0331824, 40.716096]], "line": [[-74.0331844, 40.7160853], [-74.033395, 40.7161084]], "z": [0, 6.2], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "grid", "first": 0, "floor": 6.2, "width": 2.3, "sill": 0.35, "height": 4.4, "frame": "brown", "count": 5}},
+        {"name": "front second floor", "ring": [[-74.0331865, 40.7160746], [-74.033397, 40.7160977], [-74.0333929, 40.7161191], [-74.0331824, 40.716096]], "line": [[-74.0331844, 40.7160853], [-74.033395, 40.7161084]], "z": [6.2, 9.6], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "sash", "first": 6.2, "floor": 3.4, "width": 2.4, "sill": 0.15, "height": 2.0, "frame": "green", "count": 5}},
+        {"name": "front shaft", "ring": [[-74.0331865, 40.7160746], [-74.033397, 40.7160977], [-74.0333929, 40.7161191], [-74.0331824, 40.716096]], "line": [[-74.0331844, 40.7160853], [-74.033395, 40.7161084]], "z": [9.6, 27.05], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 9.6, "floor": 3.49, "width": 2.1, "sill": 0.1, "height": 2.15, "frame": "green", "count": 5}},
+        {"name": "front arches", "ring": [[-74.0331865, 40.7160746], [-74.033397, 40.7160977], [-74.0333929, 40.7161191], [-74.0331824, 40.716096]], "line": [[-74.0331844, 40.7160853], [-74.033395, 40.7161084]], "z": [27.05, 31], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 27.05, "floor": 3.95, "width": 2.1, "sill": 0.05, "height": 2.45, "arch": "round", "frame": "green", "count": 5}},
+        {"name": "front top floors", "ring": [[-74.0331865, 40.7160746], [-74.033397, 40.7160977], [-74.0333929, 40.7161191], [-74.0331824, 40.716096]], "line": [[-74.0331844, 40.7160853], [-74.033395, 40.7161084]], "z": [33.9, 40.55], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 33.9, "floor": 3.37, "width": 2.05, "sill": 0.1, "height": 1.95, "frame": "green", "count": 5}},
+        {"name": "front corner stone", "ring": [[-74.0331572, 40.7160714], [-74.0334262, 40.7161009], [-74.0334221, 40.7161223], [-74.0331532, 40.7160928]], "z": [0, 9.6], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "front corner brick", "ring": [[-74.0331572, 40.7160714], [-74.0334262, 40.7161009], [-74.0334221, 40.7161223], [-74.0331532, 40.7160928]], "z": [9.6, 31], "wall": "brick", "colour": "#b3a693", "bare": true},
+        {"name": "front frieze", "ring": [[-74.0331572, 40.7160714], [-74.0334262, 40.7161009], [-74.0334221, 40.7161223], [-74.0331532, 40.7160928]], "z": [31, 33.9], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "front top corners", "ring": [[-74.0331572, 40.7160714], [-74.0334262, 40.7161009], [-74.0334221, 40.7161223], [-74.0331532, 40.7160928]], "z": [33.9, 40.55], "wall": "brick", "colour": "#b3a693", "bare": true},
+        {"name": "front parapet", "ring": [[-74.0331572, 40.7160714], [-74.0334262, 40.7161009], [-74.0334221, 40.7161223], [-74.0331532, 40.7160928]], "z": [40.55, 42.1], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "park side ground floor", "ring": [[-74.0332314, 40.715786], [-74.0331746, 40.7160731], [-74.0331465, 40.7160699], [-74.0332033, 40.7157828]], "line": [[-74.0332173, 40.7157844], [-74.0331605, 40.7160715]], "z": [0, 6.2], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "grid", "first": 0, "floor": 6.2, "width": 2.3, "sill": 0.35, "height": 4.4, "frame": "brown", "count": 9}},
+        {"name": "park side second floor", "ring": [[-74.0332314, 40.715786], [-74.0331746, 40.7160731], [-74.0331465, 40.7160699], [-74.0332033, 40.7157828]], "line": [[-74.0332173, 40.7157844], [-74.0331605, 40.7160715]], "z": [6.2, 9.6], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "sash", "first": 6.2, "floor": 3.4, "width": 2.4, "sill": 0.15, "height": 2.0, "frame": "green", "count": 9}},
+        {"name": "park side shaft", "ring": [[-74.0332314, 40.715786], [-74.0331746, 40.7160731], [-74.0331465, 40.7160699], [-74.0332033, 40.7157828]], "line": [[-74.0332173, 40.7157844], [-74.0331605, 40.7160715]], "z": [9.6, 27.05], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 9.6, "floor": 3.49, "width": 2.1, "sill": 0.1, "height": 2.15, "frame": "green", "count": 9}},
+        {"name": "park side arches", "ring": [[-74.0332314, 40.715786], [-74.0331746, 40.7160731], [-74.0331465, 40.7160699], [-74.0332033, 40.7157828]], "line": [[-74.0332173, 40.7157844], [-74.0331605, 40.7160715]], "z": [27.05, 31], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 27.05, "floor": 3.95, "width": 2.1, "sill": 0.05, "height": 2.45, "arch": "round", "frame": "green", "count": 9}},
+        {"name": "park side top floors", "ring": [[-74.0332314, 40.715786], [-74.0331746, 40.7160731], [-74.0331465, 40.7160699], [-74.0332033, 40.7157828]], "line": [[-74.0332173, 40.7157844], [-74.0331605, 40.7160715]], "z": [33.9, 40.55], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 33.9, "floor": 3.37, "width": 2.05, "sill": 0.1, "height": 1.95, "frame": "green", "count": 9}},
+        {"name": "park side corner stone", "ring": [[-74.0332338, 40.7157742], [-74.0331723, 40.7160849], [-74.0331441, 40.7160817], [-74.0332056, 40.715771]], "z": [0, 9.6], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "park side corner brick", "ring": [[-74.0332338, 40.7157742], [-74.0331723, 40.7160849], [-74.0331441, 40.7160817], [-74.0332056, 40.715771]], "z": [9.6, 31], "wall": "brick", "colour": "#b3a693", "bare": true},
+        {"name": "park side frieze", "ring": [[-74.0332338, 40.7157742], [-74.0331723, 40.7160849], [-74.0331441, 40.7160817], [-74.0332056, 40.715771]], "z": [31, 33.9], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "park side top corners", "ring": [[-74.0332338, 40.7157742], [-74.0331723, 40.7160849], [-74.0331441, 40.7160817], [-74.0332056, 40.715771]], "z": [33.9, 40.55], "wall": "brick", "colour": "#b3a693", "bare": true},
+        {"name": "park side parapet", "ring": [[-74.0332338, 40.7157742], [-74.0331723, 40.7160849], [-74.0331441, 40.7160817], [-74.0332056, 40.715771]], "z": [40.55, 42.1], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "other sides ground floor", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [0, 6.2], "wall": "stone", "colour": "#cfc9bd", "kind": "loft"},
+        {"name": "other sides second floor", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [6.2, 9.6], "wall": "stone", "colour": "#cfc9bd", "windows": {"style": "sash", "first": 6.2, "floor": 3.4, "width": 2.4, "sill": 0.15, "height": 2.0, "frame": "green", "bay": 3.59}},
+        {"name": "other sides shaft", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [9.6, 27.05], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 9.6, "floor": 3.49, "width": 2.1, "sill": 0.1, "height": 2.15, "frame": "green", "bay": 3.59}},
+        {"name": "other sides arches", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [27.05, 31], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 27.05, "floor": 3.95, "width": 2.1, "sill": 0.05, "height": 2.45, "arch": "round", "frame": "green", "bay": 3.59}},
+        {"name": "other sides frieze", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [31, 33.9], "wall": "stone", "colour": "#cfc9bd", "bare": true},
+        {"name": "other sides top floors", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [33.9, 40.55], "wall": "brick", "colour": "#b3a693", "windows": {"style": "grid", "first": 33.9, "floor": 3.37, "width": 2.05, "sill": 0.1, "height": 1.95, "frame": "green", "bay": 3.59}},
+        {"name": "other sides parapet", "ring": [[-74.0336601, 40.7156109], [-74.0331267, 40.7156109], [-74.0331267, 40.7161409], [-74.0336601, 40.7161409]], "z": [40.55, 42.1], "wall": "stone", "colour": "#cfc9bd", "bare": true}
+      ],
+      "relief": [
+        {"line": [[-74.0331587, 40.7160825], [-74.0334206, 40.7161112]], "parts": [
+          {"z": [5.95, 6.2], "out": 0.45, "colour": "#ded4c0"},
+          {"z": [5.75, 5.95], "out": 0.25, "colour": "#ded4c0", "wide": 0.2, "every": 0.42},
+          {"z": [9.2, 9.5], "out": 0.3, "colour": "#ded4c0"},
+          {"z": [6.3, 8.4], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 0.42},
+          {"z": [11.98, 13.06], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.3, "crosses": true},
+          {"z": [15.47, 16.55], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.3, "crosses": true},
+          {"z": [18.96, 20.04], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.3, "crosses": true},
+          {"z": [22.45, 23.53], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.3, "crosses": true},
+          {"z": [25.92, 27.05], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.3, "crosses": true},
+          {"z": [28.5, 28.5], "out": 0.16, "colour": "#b5a690", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 0.22, "arch": 1.3},
+          {"z": [27.95, 28.5], "out": 0.22, "colour": "#ded4c0", "at": [2.19, 5.78, 9.37, 12.96, 16.55, 20.14], "wide": 0.85},
+          {"z": [28.5, 28.85], "out": 0.34, "colour": "#ded4c0", "at": [2.19, 5.78, 9.37, 12.96, 16.55, 20.14], "wide": 1.25},
+          {"z": [31.95, 32.4], "out": 0.95, "colour": "#ded4c0"},
+          {"z": [31.2, 31.95], "out": 0.75, "colour": "#ded4c0", "wide": 0.5, "every": 1.12},
+          {"z": [32.6, 33.45], "out": 0.2, "colour": "#ded4c0"},
+          {"z": [33.6, 33.9], "out": 0.35, "colour": "#ded4c0"},
+          {"z": [29.4, 30.8], "out": 0.24, "colour": "#ded4c0", "at": [1.1, 21.24], "wide": 0.95},
+          {"z": [28.8, 29.4], "out": 0.18, "colour": "#ded4c0", "at": [1.1, 21.24], "wide": 0.5},
+          {"z": [36.08, 37.2], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.25, "crosses": true},
+          {"z": [39.7, 40.4], "out": 0.1, "colour": "#ded4c0", "at": [3.99, 7.58, 11.17, 14.76, 18.35], "wide": 2.25, "crosses": true},
+          {"z": [40.6, 41.7], "out": 0.18, "colour": "#ded4c0", "at": [2.19, 5.78, 9.37, 12.96, 16.55, 20.14], "wide": 1.3},
+          {"z": [41.7, 42.1], "out": 0.3, "colour": "#ded4c0"},
+          {"z": [39.6, 40.6], "out": 0.22, "colour": "#ded4c0", "at": [1.1, 21.24], "wide": 0.8},
+          {"z": [0.3, 4.75], "out": 0.45, "colour": "#ded4c0", "at": [9.22, 13.12], "wide": 0.62, "round": true},
+          {"z": [0, 0.3], "out": 0.85, "colour": "#ded4c0", "at": [9.22, 13.12], "wide": 0.85},
+          {"z": [4.95, 5.9], "out": 0.8, "colour": "#ded4c0", "at": [11.17], "wide": 4.8},
+          {"z": [5.9, 6.3], "out": 1.05, "colour": "#ded4c0", "at": [11.17], "wide": 5.2},
+          {"z": [2.25, 2.45], "out": 0.08, "colour": "#5b4a3c", "at": [11.17], "wide": 2.2}
+        ]},
+        {"line": [[-74.0332192, 40.7157752], [-74.0331587, 40.7160807]], "parts": [
+          {"z": [5.95, 6.2], "out": 0.45, "colour": "#ded4c0"},
+          {"z": [5.75, 5.95], "out": 0.25, "colour": "#ded4c0", "wide": 0.2, "every": 0.42},
+          {"z": [9.2, 9.5], "out": 0.3, "colour": "#ded4c0"},
+          {"z": [6.3, 8.4], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 0.42},
+          {"z": [11.98, 13.06], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.3, "crosses": true},
+          {"z": [15.47, 16.55], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.3, "crosses": true},
+          {"z": [18.96, 20.04], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.3, "crosses": true},
+          {"z": [22.45, 23.53], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.3, "crosses": true},
+          {"z": [25.92, 27.05], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.3, "crosses": true},
+          {"z": [28.5, 28.5], "out": 0.16, "colour": "#b5a690", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 0.22, "arch": 1.3},
+          {"z": [27.95, 28.5], "out": 0.22, "colour": "#ded4c0", "at": [1.04, 4.63, 8.22, 11.81, 15.4, 18.99, 22.58, 26.17, 29.76, 33.35], "wide": 0.85},
+          {"z": [28.5, 28.85], "out": 0.34, "colour": "#ded4c0", "at": [1.04, 4.63, 8.22, 11.81, 15.4, 18.99, 22.58, 26.17, 29.76, 33.35], "wide": 1.25},
+          {"z": [31.95, 32.4], "out": 0.95, "colour": "#ded4c0"},
+          {"z": [31.2, 31.95], "out": 0.75, "colour": "#ded4c0", "wide": 0.5, "every": 1.12},
+          {"z": [32.6, 33.45], "out": 0.2, "colour": "#ded4c0"},
+          {"z": [33.6, 33.9], "out": 0.35, "colour": "#ded4c0"},
+          {"z": [29.4, 30.8], "out": 0.24, "colour": "#ded4c0", "at": [0.52, 33.86], "wide": 0.95},
+          {"z": [28.8, 29.4], "out": 0.18, "colour": "#ded4c0", "at": [0.52, 33.86], "wide": 0.5},
+          {"z": [36.08, 37.2], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.25, "crosses": true},
+          {"z": [39.7, 40.4], "out": 0.1, "colour": "#ded4c0", "at": [2.83, 6.42, 10.01, 13.6, 17.19, 20.78, 24.37, 27.96, 31.55], "wide": 2.25, "crosses": true},
+          {"z": [40.6, 41.7], "out": 0.18, "colour": "#ded4c0", "at": [1.04, 4.63, 8.22, 11.81, 15.4, 18.99, 22.58, 26.17, 29.76, 33.35], "wide": 1.3},
+          {"z": [41.7, 42.1], "out": 0.3, "colour": "#ded4c0"},
+          {"z": [39.6, 40.6], "out": 0.22, "colour": "#ded4c0", "at": [0.52, 33.86], "wide": 0.8}
+        ]}
+      ],
+      "letters": [
+        {"poi": "osm-node-4825490321", "text": "STARBUCKS COFFEE", "line": [[-74.0331587, 40.7160825], [-74.0334206, 40.7161112]], "u": 5.79, "z": 5.35, "wide": 4.4, "tall": 0.36, "colour": "#2a2a2b"},
+        {"poi": "local-salad-house", "text": "SALAD HOUSE", "line": [[-74.0331587, 40.7160825], [-74.0334206, 40.7161112]], "u": 16.55, "z": 5.35, "wide": 2.6, "tall": 0.3, "colour": "#2a2a2b"}
+      ],
+      "unsigned": ["osm-node-7613531486"]
     }
   ]
 }

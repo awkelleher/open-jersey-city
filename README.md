@@ -105,7 +105,7 @@ Details, URLs and the fields requested are in [DATA_SOURCES.md](DATA_SOURCES.md)
 - **15 small outlines have no measurement.** They are drawn one storey high and flagged. Some may be newer than the survey or gone.
 - **235 Grand Street** measures 143.9 m against a published 163.7 m. The reason is unknown.
 - **Newer buildings may be missing.** Anything OpenStreetMap lacks is not drawn. Harborside 4 and 8 and the second Urby tower (201 Hudson Street) need a manual check.
-- **Fronts are not portraits.** 411 of 584 wall materials are on record. Only three buildings, 70 Greene Street, 61 Grand Street and the Exchange Place PATH station, are drawn from a resident's photographs, and so is the Katyn Memorial. For the rest, colours, windows and doors will not match the real buildings.
+- **Fronts are not portraits.** 411 of 584 wall materials are on record. Only four buildings, 70 Greene Street, 61 Grand Street, 15 Exchange Place and the Exchange Place PATH station, are drawn from a resident's photographs, and so is the Katyn Memorial. For the rest, colours, windows and doors will not match the real buildings.
 - **Glass towers are mostly estimated.** Tax records give their structure, not their cladding. 30 Hudson Street is recorded as glass.
 - **Historic surveys are about 45 years old**, and fronts may have been altered or restored since.
 - **Bay windows, balconies, fire escapes and rooftop equipment are not drawn.** You can walk through stoops.

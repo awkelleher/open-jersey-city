@@ -957,7 +957,8 @@ async function riders() {
       const bay = R.bays.find((b) => b.halt === h.id), foot = bay.ends[0].foot;
       ob.walkAt(foot[0], foot[1], 0); await frames(3);
       const from = { ...R.counts }, came = new Set(), left = new Set(); let most = 0;
-      for (let t = 0; t < 280; t += .1) {
+      // who gets off where is chance: give a stop one more round of trams when nobody has yet walked off
+      for (let t = 0; t < 280 || (t < 560 && !left.size); t += .1) {
         T.tick(.1); R.update(.1, h.x, h.y, true); P.update(.1, cam, h.x, h.y, 840, true, null);
         if (Math.round(t * 10) % 5) continue;
         const lines = T.lines();

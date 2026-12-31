@@ -10,6 +10,7 @@ Last updated: 2026-12-30
 - [ ] **Refresh the event boards.** The last event listed is on January 23, 2027. New ones are added by hand in `config/events.json`.
 - [ ] **Check the rest of the business list.** 341 possible places outside Paulus Hook, including around Grove Street, have not been narrowed down or checked. Many will be closed or duplicates.
 - [ ] **Name the blank storefronts.** 201 and 213 Washington; 217, 219 and 221 Warren; 137 and 161 Grand; 99 Greene; the foot of Sussex. 67 Greene may now be covered by IMUR Gallery.
+- [ ] **PNC Bank at 15 Exchange Place.** The map lists it where Salad House is now. Has it closed, or is it on another side?
 - [ ] **Record fire hydrants.** Send an address ("outside 88 Sussex") or a corner. Only 5 are mapped so far.
 - [ ] **Street cleaning signs.** A photo of the sign on each block. The city's schedule is out of date.
 
@@ -20,6 +21,8 @@ Last updated: 2026-12-30
 - [ ] Katyn Memorial and the plaza around it, for the light poles, flagpoles and flower beds
 - [ ] 70 Greene: the Sussex and Hudson Street sides
 - [ ] 61 Grand (The Grand View): the back and courtyard
+- [ ] 15 Exchange Place (Starbucks and Salad House): the park side and the back
+- [ ] 1 Exchange Place (Hyatt House), next door. It is drawn in red brick, which is wrong.
 - [ ] The Trader Joe's corner, 55 Hudson
 - [ ] 87 Sussex
 - [ ] Shopfronts, especially where a sign is in the wrong spot

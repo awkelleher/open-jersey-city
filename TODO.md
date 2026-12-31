@@ -1,0 +1,53 @@
+# To do
+
+What we want to come back to. Tick things off as they are done. Finished work is in [PROGRESS.md](PROGRESS.md).
+
+Last updated: 2026-12-30
+
+## Started, needs a next step
+
+- [ ] **Turn on the live PATH sign.** The sign and its helper are built. The helper needs a Cloudflare account to run on; then its address goes into `departures` in `src/config.ts`. Steps are in [helper/README.md](helper/README.md).
+- [ ] **Refresh the event boards.** The last event listed is on January 23, 2027. New ones are added by hand in `config/events.json`.
+- [ ] **Check the rest of the business list.** 341 possible places outside Paulus Hook, including around Grove Street, have not been narrowed down or checked. Many will be closed or duplicates.
+- [ ] **Name the blank storefronts.** 201 and 213 Washington; 217, 219 and 221 Warren; 137 and 161 Grand; 99 Greene; the foot of Sussex. 67 Greene may now be covered by IMUR Gallery.
+
+## Photos that would help
+
+- [ ] Exchange Place light rail stop
+- [ ] Exchange Place PATH station: the other three sides, and the elevator across the plaza
+- [ ] Katyn Memorial and the plaza around it, for the light poles, flagpoles and flower beds
+- [ ] 70 Greene: the Sussex and Hudson Street sides
+- [ ] 61 Grand (The Grand View): the back and courtyard
+- [ ] The Trader Joe's corner, 55 Hudson
+- [ ] 87 Sussex
+- [ ] Shopfronts, especially where a sign is in the wrong spot
+
+## Make it look more real
+
+- [ ] Bare trees in winter. They keep their leaves all year now.
+- [ ] More street lights. Many streets are very dark at night because few lights are mapped.
+- [ ] Trees that are missing from the city's 2020 and 2021 counts
+- [ ] Newer buildings that may be missing: Harborside 4 and 8, and the second Urby tower
+- [ ] Warren Street ferry landing
+
+## Bigger features
+
+- [ ] **For-sale signs on buildings.** Needs a listings service with an account and key, and its terms checked first. Buildings link to Zillow for now.
+- [ ] **Ratings beside the restaurant menu icon.** Needs a source that allows its ratings to be shown.
+- [ ] **Live light rail times.** Needs an NJ Transit account, and it is not confirmed that their feed covers the light rail.
+- [ ] **Grow the map.** The rest of downtown first, then the whole city.
+
+## Ideas, not decided
+
+- [ ] Scavenger hunt
+- [ ] Then and now photos
+- [ ] Best sunset spots
+- [ ] Public art list
+- [ ] Restaurant specials
+- [ ] Dog of the day
+- [ ] A way for neighbors to send in places and fixes
+
+## Watch for
+
+- [ ] Trader Joe's opening in 2027: take "Coming 2027" off its sign
+- [ ] Magnolia Bakery opening at 247 Washington, due winter 2027

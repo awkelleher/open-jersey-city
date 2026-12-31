@@ -482,7 +482,8 @@ for (const c of files) for (const f of [c.photo, c.evidence]) if (f?.startsWith(
   ok(['view', 'time', 'month', 'dow', 'look', 'quality'].every((k) => main.includes(`h.set('${k}'`)), 'viewer: links keep view, time, month, weekday, look and quality');
   const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
   const code = [...walk('src'), 'index.html'].filter((f) => /\.(ts|css|html)$/.test(f));
-  const net = code.filter((f) => /fetch\(\s*['"`]https?:/.test(text(f)));
+  // "Right now" asks one public service, and only once it is on
+  const net = code.filter((f) => [...text(f).matchAll(/fetch\(\s*['"`](https?:\/\/[^/'"`]*)/g)].some((m) => !(f === 'src/now.ts' && m[1] === 'https://api.weather.gov')));
   ok(!net.length, `viewer requests only its own files${few(net)}`);
   const set = text('src/config.ts').match(/departures: '([^']*)'/)?.[1], asks = code.filter((f) => /fetch\(this\.url/.test(text(f)));
   ok(set !== undefined && (!set || /^https:\/\/[\w.-]+\/exchange-place$/.test(set)) && asks.join() === 'src/departures.ts', `live departures: ${set ? 'connected' : 'not connected, so no outside requests'}`);

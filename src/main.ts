@@ -32,6 +32,7 @@ import { KatynMemorial, PathFront } from './landmarks';
 import { roofDecks } from './roofdeck';
 import { DepartureSign, helperUrl } from './departures';
 import { EventBoards } from './events';
+import { RightNow, sunTimes, type Moment } from './now';
 import { Riders } from './riders';
 import { Waterfront } from './waterfront';
 import { Fences } from './fence';
@@ -317,14 +318,14 @@ async function main() {
   let month = 3, day = 20; // 1-12, day of month
   let dow = 2; // 0 = Monday
   const defaultMinutes = 10 * 60 + 30; // morning light on the waterfront
-  let minutes = defaultMinutes;
+  let minutes = defaultMinutes, year = 2026;
   const sunDir = new THREE.Vector3(0, 1, 0);
   const monthSel = $<HTMLSelectElement>('#month'), dowSel = $<HTMLSelectElement>('#dow');
   monthSel.innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
   dowSel.innerHTML = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
   function updateSun() {
     const { lat, lon } = world.meta.origin;
-    const sp = solarPositionOn(lat, lon, month, day, minutes);
+    const sp = solarPositionOn(lat, lon, month, day, minutes, year);
     sunDir.set(...solarDirection(sp.azimuth, sp.elevation));
     atmosphere.setSun(sunDir, sp.elevation);
     const up = sp.elevation > 0;
@@ -340,7 +341,7 @@ async function main() {
     traffic.minutes = minutes; traffic.month = month - 1; traffic.day = dow;
     updateTrafficReadout();
   }
-  $<HTMLInputElement>('#time').addEventListener('input', (e) => { minutes = +(e.target as HTMLInputElement).value; updateSun(); });
+  $<HTMLInputElement>('#time').addEventListener('input', (e) => { ownTime(); minutes = +(e.target as HTMLInputElement).value; updateSun(); });
   $<HTMLInputElement>('#time').addEventListener('change', () => updateHash());
   /** Season buttons and window.ob.setSun share this, so the sun position always uses the season's month and day. */
   function setSeason(s: Season) {
@@ -349,17 +350,28 @@ async function main() {
     updateSun();
     updateHash();
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-season]').forEach((b) => b.addEventListener('click', () => setSeason(b.dataset.season as Season)));
-  monthSel.addEventListener('change', () => { month = +monthSel.value; day = 15; season = null; updateSun(); updateHash(); });
-  dowSel.addEventListener('change', () => { dow = +dowSel.value; updateSun(); updateHash(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-season]').forEach((b) => b.addEventListener('click', () => { ownTime(); setSeason(b.dataset.season as Season); }));
+  monthSel.addEventListener('change', () => { ownTime(); month = +monthSel.value; day = 15; season = null; updateSun(); updateHash(); });
+  dowSel.addEventListener('change', () => { ownTime(); dow = +dowSel.value; updateSun(); updateHash(); });
   $<HTMLInputElement>('#shadows').addEventListener('change', (e) => { sun.castShadow = (e.target as HTMLInputElement).checked; });
+
+  // ------------------------------------------------------------ right now: the real date, time and weather
+  let rightNow: RightNow | null = null;
+  let before: { m: Moment; season: Season | null; weather: Weather } | null = null; // what was set by hand
+  function showTime(m: Moment, s: Season | null) {
+    ({ year, month, day, dow, minutes } = m); season = s;
+    $<HTMLInputElement>('#time').value = String(minutes);
+    updateSun();
+  }
+  /** Setting a time or weather yourself turns "right now" off, and keeps what you set. */
+  function ownTime() { if (rightNow?.on) { rightNow.stop(true); year = 2026; before = null; } }
 
   // ------------------------------------------------------------ weather & quality
   function setWeather(w: Weather) {
     atmosphere.setWeather(w);
     document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.classList.toggle('active', b.dataset.weather === w));
     const P = WEATHER[w];
-    $('#weather-readout').textContent = `${P.label}. Road grip ${Math.round(P.grip * 100)}% of dry${P.grip < 1 ? ': bikes and cars brake later and slide in turns' : ''}. Weather is a simulation, not a forecast.`;
+    $('#weather-readout').textContent = `${P.label}. Road grip ${Math.round(P.grip * 100)}% of dry${P.grip < 1 ? ': bikes and cars brake later and slide in turns' : ''}. ${rightNow?.on ? 'Matched to the latest reading nearby.' : 'Weather is a simulation, not a forecast.'}`;
     $('#shadow-note').hidden = w === 'clear';
     $('#weather-sum').textContent = P.label;
     updateHash();
@@ -402,9 +414,9 @@ async function main() {
     document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === q));
     updateHash();
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.addEventListener('click', () => setWeather(b.dataset.weather as Weather)));
+  document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => b.addEventListener('click', () => { ownTime(); setWeather(b.dataset.weather as Weather); }));
   document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach((b) => b.addEventListener('click', () => { picked = true; setQuality(b.dataset.quality as Quality); pace.settle(); }));
-  $('#shadow-clear').addEventListener('click', (e) => { e.preventDefault(); setWeather('clear'); });
+  $('#shadow-clear').addEventListener('click', (e) => { e.preventDefault(); ownTime(); setWeather('clear'); });
 
   // ------------------------------------------------------------ traffic readout
   function updateTrafficReadout() {
@@ -681,16 +693,19 @@ async function main() {
     const h = new URLSearchParams();
     if (current) h.set('select', current.f.id);
     if (mode !== 'atlas') h.set('mode', mode);
-    if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
+    if (rightNow?.on) h.set('now', '1');
+    else if (atmosphere.weather !== 'clear') h.set('weather', atmosphere.weather);
     if (mode === 'atlas' || mode === 'xray') {
       const t = controls.target, d = camera.position.clone().sub(t);
       const dist = d.length(), hd = (Math.atan2(-d.x, d.z) * 180) / Math.PI, pt = (Math.asin(Math.min(1, d.y / dist)) * 180) / Math.PI;
       h.set('view', [t.x, -t.z, dist, hd, pt].map((v) => v.toFixed(0)).join(','));
     }
-    if (minutes !== defaultMinutes) h.set('time', String(minutes));
-    if (season) { if (season !== 'equinox') h.set('season', season); }
-    else { h.set('month', String(month)); h.set('day', String(day)); }
-    if (dow !== 2) h.set('dow', String(dow));
+    if (!rightNow?.on) {
+      if (minutes !== defaultMinutes) h.set('time', String(minutes));
+      if (season) { if (season !== 'equinox') h.set('season', season); }
+      else { h.set('month', String(month)); h.set('day', String(day)); }
+      if (dow !== 2) h.set('dow', String(dow));
+    }
     if (colour !== 'real') h.set('look', colour);
     if (picked && atmosphere.quality !== defaultQuality) h.set('quality', atmosphere.quality);
     const str = h.toString();
@@ -954,6 +969,7 @@ async function main() {
       <h3>Credits</h3>
       <p>A fork of <a href="https://github.com/citizenlee/openbrookline" target="_blank" rel="noopener">Open Brookline</a> (MIT), which was inspired by Open Cambridge. Riders, bicycle and jetpack adapted from Jetpack City © 2026 dannomayernotabot, with the Microsoft Rocketbox avatar © 2020 Microsoft. Drawn with three.js. All are <a href="${import.meta.env.BASE_URL}THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener">MIT licensed</a>.</p>
       ${CONFIG.departures ? '<p>The sign at the Exchange Place PATH station shows live times from the Port Authority of New York and New Jersey, which has not reviewed or endorsed this site. They are fetched, through a small helper, only while you are near the sign.</p>' : ''}
+      ${CONFIG.stations.length ? '<p>"Right now" follows the real date and time, and asks the National Weather Service for the latest reading nearby. Nothing is asked until you turn it on. The service has not reviewed or endorsed this site.</p>' : ''}
       <h3>Layers & sources</h3>
       <table><tr><th>Layer</th><th>Source</th><th>Snapshot</th><th>Count</th><th>Licence</th></tr>
       ${(catalog?.layers || []).map((l) => `<tr><td>${esc(l.title)}<br><small class="fine">${esc(l.provenance)}</small></td><td>${esc(l.source)}</td><td>${esc(l.snapshot)}</td><td>${l.featureCount.toLocaleString()}</td><td><small>${esc(l.license)}</small></td></tr>`).join('')}
@@ -1108,6 +1124,7 @@ async function main() {
     trams?.tick(dt);
     departures?.tick(camera.position);
     eventBoards?.tick();
+    rightNow?.tick();
     boats?.tick(dt);
     ferries?.tick(dt);
     if(notes.paused() || (isStreet(mode) && !$('#inspector').hidden)) walk.follow(); // hold the viewpoint while reading or typing
@@ -1245,6 +1262,15 @@ async function main() {
   if (hash.get('dow')) dow = Math.max(0, Math.min(6, +hash.get('dow')!));
   ($('#time') as HTMLInputElement).value = String(minutes);
   updateSun();
+  rightNow = new RightNow($('#app'), world, CONFIG.stations, {
+    time: (m) => {
+      if (m) { before ??= { m: { year, month, day, dow, minutes }, season, weather: atmosphere.weather }; if (m.minutes !== minutes || m.day !== day || m.month !== month || m.year !== year || season) showTime(m, null); }
+      else if (before) showTime(before.m, before.season);
+    },
+    weather: (w) => { if (w) { if (w !== atmosphere.weather) setWeather(w); } else setWeather(before?.weather ?? 'clear'); },
+    changed: () => { if (!rightNow!.on) before = null; updateHash(); },
+  });
+  if (hash.get('now') === '1') rightNow.start(false);
   const look = hash.get('look');
   setColour(look && ['plain', 'use', 'provenance', 'age', 'height'].includes(look) ? (look as ColourMode) : 'real');
   setQuality(quality);
@@ -1354,6 +1380,8 @@ async function main() {
     stats: () => ({ fps, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     get departures() { return departures; },
     get eventBoards() { return eventBoards; },
+    get rightNow() { return rightNow; },
+    sunTimes: (m: Moment) => sunTimes(world.meta.origin.lat, world.meta.origin.lon, m),
     get riders() { return riders; },
     _three: { scene, renderer, sun, camera },
     find: (re: string) => world.buildings.find((b) => b.name && new RegExp(re, 'i').test(b.name))?.id,

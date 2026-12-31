@@ -236,3 +236,8 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 - [x] A big board of local events on the station billboard, and one for children at the playground in Paulus Hook Park. Tap either for the whole list, with links.
 - [x] The first 17 events, each checked on its organizer's page on 2026-12-30.
 - [ ] The list runs out on 2027-01-23 and is refreshed by hand.
+
+## 2026-12-30: right now
+
+- [x] A button that sets the model to the real date, time and weather, with a card for the day: the reading, sunrise and sunset, and events. Adding `#now=1` to the address opens it that way.
+- [ ] Trees keep their leaves in winter, and streets are dark at night where no street lights are mapped.

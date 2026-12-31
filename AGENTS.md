@@ -11,7 +11,7 @@ Open Jersey City: a local-first 3D model of Paulus Hook and Exchange Place in Je
 
    Anything else is *illustrative* and must be labelled as such. Update `BASELINE.md` if you change a rule.
 2. **No personal data.** Do not request parcel owner names or addresses, or contact details. `npm run verify` checks parcels.
-3. **The viewer is offline at runtime.** It only fetches `public/data/*`. The one exception is the live PATH sign (`src/departures.ts`), and only when `departures` in `src/config.ts` is set. Never show made-up or old times there, and never put a key in the viewer or in `helper/`.
+3. **The viewer is offline at runtime.** It only fetches `public/data/*`. There are two exceptions. The live PATH sign (`src/departures.ts`) asks only when `departures` in `src/config.ts` is set. "Right now" (`src/now.ts`) asks the National Weather Service only after a visitor turns it on. Never show made-up or old times or weather there, and never put a key in the viewer or in `helper/`.
 4. **Keep the provenance chain intact.** Every catalog entry needs source, sourceUrl, license, snapshot, featureCount, provenance and gaps.
 
 ## Commands
@@ -58,6 +58,7 @@ Playwright's Chromium lives in `node_modules` (`PLAYWRIGHT_BROWSERS_PATH=0`).
 - `src/roofdeck.ts`: floors laid on roofs, with their doors and furniture, from `roofDecks` in `config/local_features.json`. The wall round the edge is a step of the building, so it is solid.
 - `src/departures.ts`: the live PATH sign. `helper/`: the small Cloudflare Worker that feeds it, with its own README.
 - `src/riders.ts`: people waiting for, boarding, riding and leaving the trams. `src/pedestrians.ts` draws them and walks them along the sidewalks as `guests`.
+- `src/now.ts`: "Right now", the button that sets the model to the real date, time and weather. Setting a time or weather by hand turns it off (`ownTime` in `src/main.ts`).
 - `src/clock.ts`: the Colgate Clock. `src/boats.ts`: moored and moving boats, and `FerryRuns`, the ferries' rules without graphics.
 - `src/pace.ts`: lowers the drawing quality when the graphics chip falls behind. Judge speed by finished frames, not by frame rate over a few seconds.
 - `src/inspector.ts`: inspector HTML, provenance badges, correction template.

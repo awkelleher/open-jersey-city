@@ -9,15 +9,16 @@ export const SEASONS: Record<Season, { label: string; month: number; day: number
   winter: { label: 'Winter solstice (21 December)', month: 12, day: 21 },
 };
 
-/** US Eastern daylight time rule for 2026 (8 March to 1 November). */
-export function easternOffset(month: number, day: number) {
-  const dst = (month > 3 && month < 11) || (month === 3 && day >= 8) || (month === 11 && day < 1);
+/** US Eastern daylight time: from the second Sunday of March to the first of November (8 March to 1 November in 2026). */
+export function easternOffset(month: number, day: number, year = 2026) {
+  const sunday = (m: number, n: number) => ((7 - new Date(Date.UTC(year, m - 1, 1)).getUTCDay()) % 7) + 1 + (n - 1) * 7;
+  const dst = (month > 3 && month < 11) || (month === 3 && day >= sunday(3, 2)) || (month === 11 && day < sunday(11, 1));
   return dst ? { utcOffset: -4, tz: 'EDT' } : { utcOffset: -5, tz: 'EST' };
 }
 
 /** Returns azimuth (degrees clockwise from north) and elevation (degrees) for a calendar date (month 1-12). */
 export function solarPositionOn(lat: number, lon: number, month: number, day: number, minutesLocal: number, year = 2026) {
-  const { utcOffset, tz } = easternOffset(month, day);
+  const { utcOffset, tz } = easternOffset(month, day, year);
   const date = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
   const start = Date.UTC(year, 0, 1);
   const doy = Math.floor((date.getTime() - start) / 86400000) + 1;

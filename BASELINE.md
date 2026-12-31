@@ -273,3 +273,17 @@ They cover the whole area and change how things are drawn, not the data. `?block
 - The photo textures on the walls (stock pictures of brick, stone and plaster, not these houses), wall wear, curtains and reflections.
 - Parked and moving cars, traffic light timing, the paving between sidewalk and houses, and tree limbs and leaves.
 - Weather and sunlight colours. The sun's position is calculated.
+
+## Right now
+
+"Right now" sets the model to the real date and time in New York, and to the latest reading of a National Weather Service station: the Wall Street heliport, then Central Park, then Newark Airport. A reading more than three hours old is not used. The temperature, wind and words shown are *measured*, with the station and time.
+
+The model has five kinds of weather, and which one it shows is *estimated* by this rule, in order:
+
+1. Snow, sleet or ice pellets: snow.
+2. Rain, drizzle, showers, thunder or hail: rain.
+3. Fog, mist, haze or smoke with less than 3 km of visibility: fog.
+4. A broken or overcast layer of cloud: cloudy.
+5. Anything else: clear.
+
+How each kind looks is illustrative. Snow on the ground is drawn only while snow falls, and trees keep their leaves all year. People, cars, boats and trams stay simulated.

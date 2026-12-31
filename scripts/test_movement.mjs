@@ -1031,7 +1031,56 @@ async function events() {
   await page.close();
 }
 
-const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
+/** "Right now": nothing asked before a tap, the real minute and the reading's weather, honest without one, and your own settings back. */
+async function now() {
+  const page = await open(), asked = [];
+  let answer = {}, down = false;
+  const reading = (o = {}) => ({ timestamp: new Date().toISOString(), textDescription: 'Clear', temperature: { value: 0 }, windSpeed: { value: 16.09 }, windDirection: { value: 270 }, visibility: { value: 16000 }, presentWeather: [], cloudLayers: [{ amount: 'CLR' }], ...o });
+  await page.route('https://api.weather.gov/**', (r) => { asked.push(r.request().url().split('/')[4]); return down ? r.fulfill({ status: 200, json: { properties: {} }, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ json: { properties: answer }, headers: { 'access-control-allow-origin': '*' } }); });
+  const state = () => page.evaluate(() => ({ ...ob.sunState(), weather: ob._three.scene && new URLSearchParams(location.hash.slice(1)).get('weather'), hash: location.hash, on: ob.rightNow.on, kind: ob.rightNow.reading?.kind, lines: ob.rightNow.lines(), pressed: document.querySelector('[data-weather].active').dataset.weather }));
+  const ny = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((q) => [q.type, +q.value])); return [p.month, p.day, p.hour * 60 + p.minute]; };
+  await page.evaluate(() => { ob.setTime(700); ob.setWeather('fog'); });
+  await page.waitForTimeout(800);
+  assert.deepEqual(asked, [], 'nothing is asked before it is turned on');
+  const cases = [[{}, 'clear'], [{ cloudLayers: [{ amount: 'FEW' }, { amount: 'BKN' }], textDescription: 'Mostly Cloudy' }, 'overcast'], [{ presentWeather: [{ weather: 'rain' }], textDescription: 'Light Rain' }, 'rain'],
+    [{ presentWeather: [{ weather: 'snow' }], textDescription: 'Light Snow' }, 'snow'], [{ presentWeather: [{ weather: 'fog_mist' }], textDescription: 'Fog', visibility: { value: 400 } }, 'fog'], [{ presentWeather: [{ weather: 'fog_mist' }], textDescription: 'Fog/Mist', visibility: { value: 9000 } }, 'clear']];
+  for (const [o, kind] of cases) {
+    answer = reading(o); asked.length = 0;
+    await page.evaluate(() => ob.rightNow.start());
+    await page.waitForFunction((k) => ob.rightNow.reading?.kind === k, kind, { timeout: 5000 });
+    const s = await state(), [month, day, minutes] = ny();
+    assert(s.month === month && s.day === day && Math.abs(s.minutes - minutes) <= 1, `the real date and time: ${JSON.stringify(s)}`);
+    assert.equal(s.pressed, kind); assert.match(s.hash, /now=1/); assert.doesNotMatch(s.hash, /time=|weather=/);
+    assert.match(s.lines[0], /^32°F, .*wind 10 mph from the west$/); assert.deepEqual(asked, ['KJRB']);
+    await page.evaluate(() => ob.rightNow.stop());
+    const back = await state();
+    assert(!back.on && back.minutes === 700 && back.pressed === 'fog' && back.season === 'equinox', `your own time and weather come back: ${JSON.stringify(back)}`);
+  }
+  // an old reading is not used, nor is an empty one; the time still follows
+  answer = reading({ timestamp: new Date(Date.now() - 5 * 3600_000).toISOString() }); asked.length = 0;
+  await page.evaluate(() => ob.rightNow.start());
+  await page.waitForFunction(() => ob.rightNow.lines()[0] === 'No weather reading right now', null, { timeout: 5000 });
+  assert.deepEqual(asked, ['KJRB', 'KNYC', 'KEWR']);
+  assert.equal((await state()).pressed, 'fog');
+  await page.evaluate(() => ob.rightNow.stop()); down = true;
+  await page.evaluate(() => ob.rightNow.start());
+  await page.waitForFunction(() => ob.rightNow.lines()[0] === 'No weather reading right now', null, { timeout: 5000 });
+  await page.evaluate(() => ob.rightNow.stop()); down = false; answer = reading();
+  // the button, and a time of your own turning it off
+  await page.locator('#now-pill').click();
+  assert(await page.locator('#now-card').isVisible());
+  await page.waitForFunction(() => ob.rightNow.reading);
+  await page.evaluate(() => { const t = document.querySelector('#time'); t.value = '600'; t.dispatchEvent(new Event('input')); });
+  const own = await state();
+  assert(!own.on && own.minutes === 600, 'moving the time turns it off and keeps your time');
+  // sunrise and sunset in New York on the shortest and longest days, and on the day the clocks change, from the US Naval Observatory, to two minutes
+  const sun = await page.evaluate(() => [[2026, 12, 21], [2027, 6, 21], [2027, 3, 14]].map(([year, month, day]) => ob.sunTimes({ year, month, day, dow: 0, minutes: 0 })));
+  for (const [i, [rise, set]] of [[7 * 60 + 17, 16 * 60 + 32], [5 * 60 + 25, 20 * 60 + 31], [7 * 60 + 10, 19 * 60 + 2]].entries()) assert(Math.abs(sun[i].rise - rise) <= 2 && Math.abs(sun[i].set - set) <= 2, `sunrise and sunset: ${JSON.stringify(sun[i])}`);
+  await page.close();
+  console.log('right now passed: nothing asked before a tap, six skies, old readings refused, your settings back');
+}
+
+const wanted = process.argv.slice(2), parts = [routes, rides, phoneRides, phone, desktop, history, speedAndFence, streetLife, streetDetail, traffic, plaza, events, now, departures, riders, statue, walls].filter((f) => !wanted.length || wanted.includes(f.name));
 let failed = false;
 try {
   for (const r of await Promise.allSettled(parts.map((run) => run()))) if (r.status === 'rejected') { failed = true; console.error(`  ✗ ${r.reason.message}`); }

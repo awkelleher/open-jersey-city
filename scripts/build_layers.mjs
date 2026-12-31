@@ -1227,7 +1227,7 @@ const layers = [
     gaps: 'Nine stops, not a full history. Where the sources disagree on a date or a number, the stop says so. Secondary sources were not checked against original documents. Published accounts give the monument as 25 feet (7.6 m), less than the lidar shows.',
   }]),
   {
-    id: 'events', title: 'Things to do', file: 'public/data/events.json', group: 'Community', source: 'Events named by residents or announced by their organizers, each with its own source', sourceUrl: 'config/events.json', license: 'CC0-1.0',
+    id: 'events', title: 'Things to do', file: 'public/data/events.json', group: 'Community', source: 'Events named by residents or announced by their organizers, each with its own source', sourceUrl: 'config/events.json', license: 'Dates, places and links only; no organizer text or pictures are copied',
     snapshot: EVENTS.events.map((e) => e.added).sort().at(-1) ?? osmSnap, featureCount: events.events.length, provenance: 'community-verified+illustrative',
     notes: 'The boards are illustrative: the station billboard really shows advertising, and the playground has no such board. Events follow the real date, not the model\'s clock, and leave the board when they are over.',
     gaps: 'A short list chosen by hand, not a calendar of everything on. Changes and cancellations are not followed.',

@@ -234,4 +234,5 @@ The history before this fork is in the [Open Brookline](https://github.com/citiz
 ## 2026-12-30: event boards
 
 - [x] A big board of local events on the station billboard, and one for children at the playground in Paulus Hook Park. Tap either for the whole list, with links.
-- [ ] No events are listed yet. They go in `config/events.json`.
+- [x] The first 17 events, each checked on its organizer's page on 2026-12-30.
+- [ ] The list runs out on 2027-01-23 and is refreshed by hand.

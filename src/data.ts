@@ -252,7 +252,7 @@ export interface StreetLife {
 /** events.json: things to do, and the boards that list them (illustrative). Only events someone has given or announced. */
 export interface LocalEvent {
   id: string; title: string; /** every day it happens, soonest first */ dates: string[]; /** local time, 24-hour */ start?: string; end?: string;
-  place: string; kids?: boolean; cost?: string; url?: string; source: string; added: string;
+  place: string; kids?: boolean; /** who it is for, when the organizer says */ ages?: string; cost?: string; note?: string; url?: string; source: string; added: string;
 }
 export interface EventBoard {
   id: string; title: string; kids: boolean; why: string; /** on a landmark, or standing at x, y */ landmark?: string;

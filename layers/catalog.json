@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T02:47:38.772Z",
+  "generated": "2026-12-31T02:56:50.698Z",
   "project": "Open Jersey City",
   "counts": {
     "buildings": 584,
@@ -56,7 +56,7 @@
     "fences": 1,
     "openFronts": 1,
     "eventBoards": 2,
-    "events": 0
+    "events": 17
   },
   "layers": [
     {
@@ -384,9 +384,9 @@
       "group": "Community",
       "source": "Events named by residents or announced by their organizers, each with its own source",
       "sourceUrl": "config/events.json",
-      "license": "CC0-1.0",
-      "snapshot": "2026-12-29",
-      "featureCount": 0,
+      "license": "Dates, places and links only; no organizer text or pictures are copied",
+      "snapshot": "2026-12-30",
+      "featureCount": 17,
       "provenance": "community-verified+illustrative",
       "notes": "The boards are illustrative: the station billboard really shows advertising, and the playground has no such board. Events follow the real date, not the model's clock, and leave the board when they are over.",
       "gaps": "A short list chosen by hand, not a calendar of everything on. Changes and cancellations are not followed.",

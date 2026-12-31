@@ -81,3 +81,7 @@ Google Street View, Google 3D Tiles, Yelp photos, or anything else that cannot b
 ## Coordinates
 
 Local metres east and north of 40.715, −74.0375, on an equirectangular tangent plane. Heights are NAVD88.
+
+## Events
+
+`config/events.json` lists things to do, each checked on its organizer's own page: the [Jersey City Free Public Library calendar](https://jclibrary.libcal.com/), [Liberty Science Center](https://lsc.org/) and [Saint Peter's University Athletics](https://saintpeterspeacocks.com/). Only the date, time, place, age range and a link are kept. The library asks automated readers to wait 10 seconds between requests. Resale sites and other listings are not used as sources.

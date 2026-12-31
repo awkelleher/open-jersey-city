@@ -92,7 +92,7 @@ class Board {
         c.fillStyle = k.chip; c.beginPath(); c.roundRect(pad, y + step * .16, chip, step * .72, step * .12); c.fill();
         c.fillStyle = k.chipText; c.textAlign = 'center'; font(Math.min(step * .34, H * .062), 700); text(day(on, today), pad + chip / 2, y + step * .53, chip * .9);
         c.textAlign = 'left'; c.fillStyle = k.title; font(Math.min(step * .4, H * .095), 650); text(e.title, x, y + step * .35, W - x - pad);
-        c.fillStyle = k.small; font(Math.min(step * .3, H * .066), 500); text([hours(e), e.place, e.cost].filter(Boolean).join('  ·  '), x, y + step * .73, W - x - pad);
+        c.fillStyle = k.small; font(Math.min(step * .3, H * .066), 500); text([hours(e), e.ages, e.place, e.cost].filter(Boolean).join('  ·  '), x, y + step * .73, W - x - pad);
         if (i) { c.fillStyle = k.rule; c.fillRect(pad, y + 1, W - pad * 2, 2); }
       });
     }
@@ -140,7 +140,7 @@ export class EventBoards {
     const [today] = newYork(now);
     for (const b of this.boards) {
       const o = this.boards.find((q) => q !== b), n = o ? this.of(o, now).length : 0;
-      b.draw(this.of(b, now), today, !o || !n ? '' : o.spec.kids ? 'Kids\' events: the playground in Paulus Hook Park' : 'More to do: the board at Exchange Place station');
+      b.draw(this.of(b, now), today, !o || !n ? '' : o.spec.kids ? 'Kids\' events: the playground in Paulus Hook Park' : 'More at Exchange Place station');
     }
   }
   /** For the tests: other events, or another moment. */
@@ -153,7 +153,7 @@ export class EventBoards {
     const [today] = newYork(now), list = this.of(b, now);
     return `<div class="events"><h2>${esc(b.spec.title)}</h2>${list.length ? `<ul>${list.map(({ e, on }) => {
       const later = e.dates.filter((d) => d > on);
-      return `<li><b>${esc(e.title)}</b><span>${esc([day(on, today), hours(e), e.place, e.cost].filter(Boolean).join(' · '))}</span>${later.length ? `<span>Also ${esc(later.slice(0, 4).map((d) => say(d, { month: 'short', day: 'numeric' })).join(', '))}${later.length > 4 ? ' and later' : ''}</span>` : ''}${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Details</a>` : ''}<small>From ${esc(e.source)}, added ${esc(say(e.added, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></li>`;
+      return `<li><b>${esc(e.title)}</b><span>${esc([day(on, today), hours(e), e.place, e.ages, e.cost].filter(Boolean).join(' · '))}</span>${e.note ? `<span>${esc(e.note)}</span>` : ''}${later.length ? `<span>Also ${esc(later.slice(0, 4).map((d) => say(d, { month: 'short', day: 'numeric' })).join(', '))}${later.length > 4 ? ' and later' : ''}</span>` : ''}${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Details</a>` : ''}<small>From ${esc(e.source)}, added ${esc(say(e.added, { month: 'short', day: 'numeric', year: 'numeric' }))}</small></li>`;
     }).join('')}</ul><p class="fine">Plans change. Check with the organizer before you go.</p>` : '<p>Nothing listed right now.</p>'}<p class="fine">${esc(b.spec.why)}</p></div>`;
   }
 
